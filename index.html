@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>CS2 Pro Manager v9</title>
+<title>CS2 Pro Manager v10</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -489,7 +489,7 @@ const SafeStorage = (() => {
     remove(k) { try { window.localStorage.removeItem(k); } catch (e) { delete mem[k]; } }
   };
 })();
-const SAVE_KEY = 'cs2_pro_manager_save_v9';
+const SAVE_KEY = 'cs2_pro_manager_save_v10';
 
 /* =========================================================
    2. CONSTANTS & 2026 PRO DATABASE (CLEAR TIER GAP)
@@ -610,7 +610,7 @@ let G = null;
 let activeTab = 'home';
 let historySubTab = 'tournaments';
 let swapSelectedId = null;
-let marketState = { filter: 'FA', role: 'ALL', age: 'ALL', price: 'ALL', sort: 'OVR', search: '', page: 1 };
+let marketState = { filter: 'FA', role: 'ALL', age: 'ALL', price: 'ALL', contract: 'ALL', sort: 'OVR', search: '', page: 1 };
 let matchState = null;
 
 function rand(min, max) { return Math.floor(Math.random() * (max - min + 1)) + min; }
@@ -1164,6 +1164,57 @@ function getAllRankings() {
 }
 function getUserRank() { return getAllRankings().findIndex(r => r.isUser) + 1; }
 
+function getPlayerInterest(p, isBenchAI = false) {
+  const userRank = getUserRank();
+  const isFA = !p.teamTag;
+
+  // Base max acceptable rank by OVR
+  let maxRank = 50;
+  if (p.ovr >= 85) maxRank = 12;
+  else if (p.ovr >= 78) maxRank = 20;
+  else if (p.ovr >= 72) maxRank = 28;
+  else if (p.ovr >= 65) maxRank = 36;
+  else maxRank = 50;
+
+  // Age tolerance (Ambition vs Veteran/Decline)
+  if (p.age <= 21) maxRank -= 3;       // Prodígio: muito exigente
+  else if (p.age <= 24) maxRank -= 1;  // Ascensão: exigente
+  else if (p.age <= 27) maxRank += 2;  // Auge: tolerância moderada
+  else if (p.age <= 30) maxRank += 12; // Veterano: alta tolerância
+  else maxRank += 30;                  // Declínio (31+): quase sempre aceita
+
+  // Contract / Squad status tolerance
+  if (isFA) maxRank += 14;
+  else if (isBenchAI) maxRank += 10;
+
+  // If starter at a much higher-ranked club, extra resistance
+  let clubRank = 50;
+  if (!isFA && !isBenchAI) {
+    const rankings = getAllRankings();
+    const clubIdx = rankings.findIndex(r => r.tag === p.teamTag);
+    if (clubIdx !== -1) clubRank = clubIdx + 1;
+    if (clubRank <= 15 && userRank > clubRank + 10 && p.age <= 27) {
+      maxRank = Math.min(maxRank, clubRank + 8);
+    }
+  }
+
+  maxRank = clamp(maxRank, 5, 60);
+
+  if (userRank <= maxRank) {
+    return { level: 'HIGH', label: '🟢 Interessado', badge: 'badge-green', maxRank, reason: '' };
+  }
+  if (userRank <= maxRank + 6) {
+    return {
+      level: 'MED', label: '🟡 Difícil', badge: 'badge-amber', maxRank,
+      reason: `${p.name} (${p.age}a) hesita em jogar fora do Top ${maxRank} (seu clube é #${userRank}).`
+    };
+  }
+  return {
+    level: 'LOW', label: '🔴 Sem Interesse', badge: 'badge-red', maxRank,
+    reason: `${p.name} (${p.age}a, OVR ${p.ovr}) rejeitou: não tem interesse em clube fora do Top ${maxRank} (seu: #${userRank}).`
+  };
+}
+
 function initWeekEvents() {
   const rank = getUserRank();
   G.weekEvents = getEventsForWeek(G.week).map(ev => {
@@ -1687,7 +1738,7 @@ function handleSaveFileUpload(ev) {
    ========================================================= */
 function saveGame() { if (!G) return; try { SafeStorage.set(SAVE_KEY, JSON.stringify(G)); } catch (e) {} }
 function loadGame() {
-  const raw = SafeStorage.get(SAVE_KEY) || SafeStorage.get('cs2_pro_manager_save_v8') || SafeStorage.get('cs2_pro_manager_save_v7') || SafeStorage.get('cs2_pro_manager_save_v6') || SafeStorage.get('cs2_pro_manager_save_v5') || SafeStorage.get('cs2_pro_manager_save_v4');
+  const raw = SafeStorage.get(SAVE_KEY) || SafeStorage.get('cs2_pro_manager_save_v9') || SafeStorage.get('cs2_pro_manager_save_v8') || SafeStorage.get('cs2_pro_manager_save_v7') || SafeStorage.get('cs2_pro_manager_save_v6') || SafeStorage.get('cs2_pro_manager_save_v5') || SafeStorage.get('cs2_pro_manager_save_v4');
   if (!raw) return false;
   try {
     const parsed = JSON.parse(raw);
@@ -1796,9 +1847,21 @@ function renderHomeTab(el) {
 
   if (G.pendingOffers && G.pendingOffers.length) {
     G.pendingOffers.forEach((of, idx) => {
+      const pl = getAllUserPlayers().find(x => x.id === of.playerId);
+      const mktVal = of.marketValue || (pl ? getMarketValue(pl) : of.amount);
+      const diffPct = Math.round(((of.amount - mktVal) / Math.max(1, mktVal)) * 100);
+      const diffCls = diffPct >= 0 ? 'text-green' : 'text-red';
+      const diffStr = (diffPct >= 0 ? '+' : '') + diffPct + '%';
       html += `<div class="card card-accent">
-        <div class="flex-between"><strong>💼 Proposta de Compra</strong><span class="badge badge-green">${fmtMoneyFull(of.amount)}</span></div>
-        <p class="text-sm mt-6"><strong>${of.buyerName}</strong> ofereceu ${fmtMoneyFull(of.amount)} por <strong>${of.playerName}</strong>.</p>
+        <div class="flex-between">
+          <strong>💼 Proposta de Compra</strong>
+          <span class="badge ${diffPct >= 0 ? 'badge-green' : 'badge-amber'}">${fmtMoneyFull(of.amount)} (${diffStr})</span>
+        </div>
+        <p class="text-sm mt-6"><strong>${of.buyerName}</strong> enviou proposta oficial por <strong>${of.playerName}</strong>.</p>
+        <div class="flex-between text-xs mt-6" style="background:#0d121e;padding:7px 9px;border-radius:8px">
+          <span>Valor de Mercado: <strong>${fmtMoneyFull(mktVal)}</strong></span>
+          <span>Oferta Oficial: <strong class="${diffCls}">${fmtMoneyFull(of.amount)} (${diffStr})</strong></span>
+        </div>
         <div class="flex gap-8 mt-8">
           <button class="btn-green btn-sm" style="flex:1" onclick="acceptOffer(${idx})">Aceitar</button>
           <button class="btn-red btn-sm" style="flex:1" onclick="rejectOffer(${idx})">Recusar</button>
@@ -1958,13 +2021,14 @@ function advanceWeek() {
     recalcPlayerMetrics(p);
   });
 
-  // AI Offers for listed players
+  // AI Offers for listed players (65% to 115% of Market Value)
   G.pendingOffers = [];
   getAllUserPlayers().filter(p => p.listed).forEach(p => {
-    if (Math.random() < 0.45) {
+    if (Math.random() < 0.48) {
       const buyer = G.aiTeams[rand(0, G.aiTeams.length - 1)];
-      const amount = Math.round(p.value * (0.85 + Math.random() * 0.25));
-      G.pendingOffers.push({ playerId: p.id, playerName: p.name, buyerId: buyer.id, buyerName: buyer.name, amount });
+      const mktVal = getMarketValue(p);
+      const amount = Math.round(mktVal * (0.65 + Math.random() * 0.50));
+      G.pendingOffers.push({ playerId: p.id, playerName: p.name, buyerId: buyer.id, buyerName: buyer.name, amount, marketValue: mktVal });
     }
   });
 
@@ -2288,10 +2352,11 @@ function renderMarketTab(el) {
   const contractedCount = G.aiTeams.reduce((s, t) => s + t.players.length + t.bench.length, 0);
   let list = [];
   if (marketState.filter === 'FA') {
-    list = G.freeAgents.map(p => ({ ...p, clubName: p.isNewgen ? 'Free Agent (Newgen 🌟)' : 'Free Agent', clubId: null }));
+    list = G.freeAgents.map(p => ({ ...p, clubName: p.isNewgen ? 'Free Agent (Newgen 🌟)' : 'Free Agent', clubId: null, isBenchAI: false }));
   } else {
     G.aiTeams.forEach(t => {
-      [...t.players, ...t.bench].forEach(p => list.push({ ...p, clubName: `[${t.tag}] ${t.name}`, clubId: t.id }));
+      t.players.forEach(p => list.push({ ...p, clubName: `[${t.tag}] ${t.name}`, clubId: t.id, isBenchAI: false }));
+      t.bench.forEach(p => list.push({ ...p, clubName: `[${t.tag}] ${t.name} (Banco)`, clubId: t.id, isBenchAI: true }));
     });
   }
 
@@ -2308,6 +2373,13 @@ function renderMarketTab(el) {
   else if (marketState.price === '60K_200K') list = list.filter(p => getCost(p) > 60000 && getCost(p) <= 200000);
   else if (marketState.price === '200K_500K') list = list.filter(p => getCost(p) > 200000 && getCost(p) <= 500000);
   else if (marketState.price === 'O500K') list = list.filter(p => getCost(p) > 500000);
+
+  if (marketState.filter === 'CLUB' && marketState.contract !== 'ALL') {
+    if (marketState.contract === 'U12') list = list.filter(p => p.contractWeeks <= 12);
+    else if (marketState.contract === '13_26') list = list.filter(p => p.contractWeeks >= 13 && p.contractWeeks <= 26);
+    else if (marketState.contract === '27_40') list = list.filter(p => p.contractWeeks >= 27 && p.contractWeeks <= 40);
+    else if (marketState.contract === 'O40') list = list.filter(p => p.contractWeeks > 40);
+  }
 
   if (marketState.search.trim()) {
     const q = marketState.search.trim().toLowerCase();
@@ -2363,6 +2435,13 @@ function renderMarketTab(el) {
         <option value="200K_500K" ${marketState.price==='200K_500K'?'selected':''}>$200k – $500k</option>
         <option value="O500K" ${marketState.price==='O500K'?'selected':''}>Acima $500k</option>
       </select>
+      ${marketState.filter === 'CLUB' ? `<select class="form-select" style="flex:1;min-width:115px;padding:8px" onchange="setMarketOpt('contract',this.value)">
+        <option value="ALL" ${marketState.contract==='ALL'?'selected':''}>Todos Contratos</option>
+        <option value="U12" ${marketState.contract==='U12'?'selected':''}>Até 12 sem</option>
+        <option value="13_26" ${marketState.contract==='13_26'?'selected':''}>13–26 sem</option>
+        <option value="27_40" ${marketState.contract==='27_40'?'selected':''}>27–40 sem</option>
+        <option value="O40" ${marketState.contract==='O40'?'selected':''}>41+ sem</option>
+      </select>` : ''}
       <select class="form-select" style="flex:1;min-width:95px;padding:8px" onchange="setMarketOpt('sort',this.value)">
         <option value="OVR" ${marketState.sort==='OVR'?'selected':''}>Maior OVR</option>
         <option value="AGE" ${marketState.sort==='AGE'?'selected':''}>Mais Jovem</option>
@@ -2389,7 +2468,7 @@ function renderMarketTab(el) {
           <div>
             <div style="font-weight:800">${getFlag(p.nat)} ${p.name} <span class="text-xs text-muted">(${p.age}a)</span></div>
             <div class="text-xs text-muted ${p.clubId ? 'clickable-team' : ''}" ${p.clubId ? `onclick="openTeamModal('${p.clubId}')"` : ''}>${p.clubName}</div>
-            <div class="flex gap-6 mt-6"><span class="badge badge-blue">${p.role}</span><span class="badge ${ageSt.badge}">${ageSt.label}</span></div>
+            <div class="flex gap-6 mt-6 flex-wrap"><span class="badge badge-blue">${p.role}</span><span class="badge ${ageSt.badge}">${ageSt.label}</span><span class="badge ${getPlayerInterest(p, p.isBenchAI).badge}">${getPlayerInterest(p, p.isBenchAI).label}</span></div>
           </div>
         </div>
         <div class="attr-row">
@@ -2422,6 +2501,9 @@ function buyPlayer(pid, teamTag) {
     const idx = G.freeAgents.findIndex(p => p.id === pid);
     if (idx === -1) return showToast('Jogador não está mais disponível.');
     player = G.freeAgents[idx]; cost = player.salary * 2;
+    const interest = getPlayerInterest(player, false);
+    if (interest.level === 'LOW') return showToast(interest.reason);
+    if (interest.level === 'MED' && Math.random() < 0.65) return showToast('Negociação recusada: ' + interest.reason);
     if (G.cash < cost) return showToast('Caixa insuficiente.');
     G.cash -= cost; G.freeAgents.splice(idx, 1);
   } else {
@@ -2431,8 +2513,11 @@ function buyPlayer(pid, teamTag) {
     if (idx === -1) { idx = club.bench.findIndex(p => p.id === pid); fromBench = true; }
     if (idx === -1) return;
     player = fromBench ? club.bench[idx] : club.players[idx];
+    const interest = getPlayerInterest(player, fromBench);
+    if (interest.level === 'LOW') return showToast(interest.reason);
+    if (interest.level === 'MED' && Math.random() < 0.65) return showToast('Negociação recusada: ' + interest.reason);
     cost = getBuyoutCost(player);
-    if (G.cash < cost) return showToast(`Caixa insuficiente (Multa: ${fmtMoneyFull(cost)}).`);
+    if (G.cash < cost) return showToast(`Caixa insuficiente (Valor: ${fmtMoneyFull(cost)}).`);
     G.cash -= cost; club.cash += cost; origin = `[${club.tag}] ${club.name}`;
     if (fromBench) { club.bench.splice(idx, 1); }
     else {
@@ -2851,22 +2936,26 @@ function simulateSingleRound() {
 
   // 6. Halftime 1-Click Adjustment (active from Round 13 onwards)
   let htBonus = 0;
-  let kFactor = 9.5; // Logistic curve steepness (higher = more upsets/closer scores)
+  let kFactor = 14.5; // Curva logística suavizada para placares realistas (fim dos 13-0 constantes)
   if (ms.round >= 13) {
     if (ms.htPlan === 'timeout' && ms.userScore <= ms.oppScore) htBonus += 2.2;
     else if (ms.htPlan === 'star') htBonus += (Math.max(...effOvrs) - userEffOvr) * 0.28;
-    else if (ms.htPlan === 'chaos') kFactor = 13.5; // High variance for comebacks
+    else if (ms.htPlan === 'chaos') kFactor = 18.5; // Alta variância para buscar viradas
   }
 
-  // 7. Real Economy Weight (Full Buy vs Eco)
-  const uBuy = isPistol ? 0 : (ms.userMoney >= 4000 ? 5.2 : ms.userMoney >= 2100 ? 1.4 : -4.8);
-  const oBuy = isPistol ? 0 : (ms.oppMoney >= 4000 ? 5.2 : ms.oppMoney >= 2100 ? 1.4 : -4.8);
+  // 7. Calibrated Economy Weight (Full Buy vs Force vs Eco)
+  const uBuy = isPistol ? 0 : (ms.userMoney >= 4000 ? 3.0 : ms.userMoney >= 2100 ? 0.8 : -2.5);
+  const oBuy = isPistol ? 0 : (ms.oppMoney >= 4000 ? 3.0 : ms.oppMoney >= 2100 ? 0.8 : -2.5);
 
-  // 8. Logistic Win Probability (Curva S — ends unrealistic 13-0s!)
-  const ovrDiff = (userEffOvr - ms.opp.ovr) * (isPistol ? 0.50 : 1.0);
-  const delta = ovrDiff + (mapBonus - oppMapBonus) + sideBias + moraleMod + stamMod + chemMod + stageMod + htBonus + (uBuy - oBuy);
+  // 8. Anti-Snowball Tactical Adaptation (quebra sequências de 3+ derrotas seguidas)
+  const uAdapt = ms.userLossStreak >= 4 ? 2.8 : ms.userLossStreak === 3 ? 1.5 : 0;
+  const oAdapt = ms.oppLossStreak >= 4 ? 2.8 : ms.oppLossStreak === 3 ? 1.5 : 0;
+
+  // 9. Logistic Win Probability (teto 76% em armados, 70% em pistols)
+  const ovrDiff = (userEffOvr - ms.opp.ovr) * (isPistol ? 0.45 : 1.0);
+  const delta = ovrDiff + (mapBonus - oppMapBonus) + sideBias + moraleMod + stamMod + chemMod + stageMod + htBonus + (uBuy - oBuy) + (uAdapt - oAdapt);
   const rawProb = 1 / (1 + Math.exp(-delta / kFactor));
-  const winProb = isPistol ? clamp(rawProb, 0.25, 0.75) : clamp(rawProb, 0.09, 0.91);
+  const winProb = isPistol ? clamp(rawProb, 0.30, 0.70) : clamp(rawProb, 0.24, 0.76);
   const userWon = Math.random() < winProb;
 
   // Individual stats (weighted by Day Form & OVR)
@@ -2918,7 +3007,7 @@ function simulateSingleRound() {
     const mapGain = rand(1, 3);
     G.mapPool[curMap] = clamp((G.mapPool[curMap] || 50) + mapGain, 0, 100);
     G.mapLastPlayed[curMap] = curAbsWeek();
-    ms.lastMapGains = [`${curMap} +${mapGain}%`, `Química +5%`];
+    ms.lastMapGains = [`${curMap} +${mapGain}%`, `Química +1%`];
 
     const rPlayed = Math.max(1, ms.userScore + ms.oppScore);
     const mapMoraleDelta = winner === 'USER' ? 2 : -3;
@@ -2926,7 +3015,7 @@ function simulateSingleRound() {
       if (!p) return;
       p.stamina = clamp(p.stamina - rand(4, 6), 15, 100);
       p.morale = clamp(p.morale + mapMoraleDelta, 15, 100);
-      p.chem = clamp((p.chem !== undefined ? p.chem : 75) + 5, 0, 100);
+      p.chem = clamp((p.chem !== undefined ? p.chem : 75) + 1, 0, 100);
       const st = ms.stats[p.id] || { k: 0 };
       const up = grantPlayerXP(p, rand(12, 18) + ((st.k / rPlayed) > 0.75 ? 6 : 0));
       if (up) ms.lastMapGains.push(`${p.name} +1 ${up.toUpperCase()}`);
