@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>CS2 Pro Manager v16</title>
+<title>CS2 Pro Manager v17</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -649,7 +649,7 @@ const SafeStorage = (() => {
     remove(k) { try { window.localStorage.removeItem(k); } catch (e) { delete mem[k]; } }
   };
 })();
-const SAVE_KEY = 'cs2_pro_manager_save_v16';
+const SAVE_KEY = 'cs2_pro_manager_save_v17';
 
 /* =========================================================
    2. CONSTANTS & 2026 PRO DATABASE (CLEAR TIER GAP)
@@ -934,21 +934,108 @@ function recalcPlayerMetrics(p) {
 /* =========================================================
    V16: CAREER STATS, REALISTIC 5-KILL BUDGET & MAP DNA ENGINE
    ========================================================= */
+const MVP_WEIGHTS = { MAJOR: 100, TS: 60, T1: 25, RMR: 12, T2: 8 };
+const TITLE_WEIGHTS = { MAJOR: 80, TS: 45, T1: 20, RMR: 8, T2: 5 };
+
 function ensurePlayerCareerStats(p, clubTag = null) {
   if (!p) return;
   if (!p.stats || typeof p.stats !== 'object') {
     p.stats = { maps: 0, rounds: 0, kills: 0, deaths: 0, dmg: 0, mvps: 0 };
   }
+  if (!p.stats.mvpsByTier || typeof p.stats.mvpsByTier !== 'object') {
+    p.stats.mvpsByTier = { major: 0, ts: 0, t1: 0, t2: 0 };
+  }
+  if (!p.yearStats || typeof p.yearStats !== 'object') {
+    p.yearStats = { maps: 0, rounds: 0, kills: 0, deaths: 0, dmg: 0, mvpScore: 0, titleScore: 0, mvps: 0 };
+  }
   if (!p.titles || typeof p.titles !== 'object') {
     p.titles = { major: 0, ts: 0, t1: 0, t2: 0 };
   }
-  if (!Array.isArray(p.clubs)) {
-    p.clubs = [];
-  }
+  if (!Array.isArray(p.top20Awards)) p.top20Awards = [];
+  if (!Array.isArray(p.clubs)) p.clubs = [];
   const tagToUse = clubTag || (p.teamTag === 'USER' ? (G && G.org ? G.org.tag : 'USER') : p.teamTag);
   if (tagToUse && p.clubs[p.clubs.length - 1] !== tagToUse) {
     p.clubs.push(tagToUse);
   }
+}
+
+function getWeightedMvpScore(p) {
+  ensurePlayerCareerStats(p);
+  const m = p.stats.mvpsByTier;
+  return (m.major || 0) * MVP_WEIGHTS.MAJOR + (m.ts || 0) * MVP_WEIGHTS.TS + (m.t1 || 0) * MVP_WEIGHTS.T1 + (m.t2 || 0) * MVP_WEIGHTS.T2;
+}
+
+function computeHLTVTop20List() {
+  const rankings = getAllRankings();
+  const rankByTag = {};
+  rankings.forEach((r, idx) => { rankByTag[r.tag] = idx + 1; });
+
+  const all = [];
+  getAllUserPlayers().forEach(p => all.push({ p, clubTag: G.org.tag }));
+  G.aiTeams.forEach(t => {
+    t.players.forEach(p => all.push({ p, clubTag: t.tag }));
+    t.bench.forEach(p => all.push({ p, clubTag: t.tag }));
+  });
+  G.freeAgents.forEach(p => all.push({ p, clubTag: 'FA' }));
+
+  const scored = [];
+  all.forEach(({ p, clubTag }) => {
+    ensurePlayerCareerStats(p);
+    const ys = p.yearStats;
+    if (!ys || ys.maps < 3 || ys.rounds < 30) return;
+    const rating = calcRating20(ys.kills, ys.deaths, ys.dmg, ys.rounds);
+    const adr = ys.dmg / ys.rounds;
+    const kd = ys.kills / Math.max(1, ys.deaths);
+    const teamRank = rankByTag[clubTag] || 40;
+    const teamBonus = teamRank <= 5 ? 28 : teamRank <= 12 ? 18 : teamRank <= 20 ? 10 : 0;
+    const sampleMult = Math.min(1.0, ys.maps / 18); // Evita jogador com 3 mapas vencer Top 20
+
+    // Score combinado: Performance Individual + MVPs com peso de Tier + Títulos + Prestígio do Time
+    const indivScore = ((rating - 0.85) * 160 + (adr - 60) * 0.9) * sampleMult;
+    const totalScore = indivScore + (ys.mvpScore || 0) * 0.85 + (ys.titleScore || 0) * 0.55 + teamBonus;
+
+    scored.push({
+      id: p.id, name: p.name, nat: p.nat, role: p.role, teamTag: clubTag, ovr: p.ovr,
+      maps: ys.maps, rating: Number(rating.toFixed(2)), adr: Number(adr.toFixed(1)),
+      kd: Number(kd.toFixed(2)), mvps: ys.mvps || 0, mvpScore: ys.mvpScore || 0,
+      score: Number(totalScore.toFixed(1))
+    });
+  });
+
+  scored.sort((a, b) => b.score - a.score);
+  return scored.slice(0, 20).map((item, idx) => ({ ...item, rank: idx + 1 }));
+}
+
+function finalizeAnnualHLTVTop20(completedYear) {
+  if (!Array.isArray(G.hltvTop20History)) G.hltvTop20History = [];
+  const top20 = computeHLTVTop20List();
+  if (top20.length) {
+    G.hltvTop20History.push({ year: completedYear, list: top20 });
+    // Registrar honra nos jogadores premiados
+    top20.forEach(entry => {
+      let pl = getAllUserPlayers().find(x => x.id === entry.id) || G.freeAgents.find(x => x.id === entry.id);
+      if (!pl) {
+        for (const t of G.aiTeams) {
+          const f = [...t.players, ...t.bench].find(x => x.id === entry.id);
+          if (f) { pl = f; break; }
+        }
+      }
+      if (pl) {
+        ensurePlayerCareerStats(pl);
+        pl.top20Awards.push({ year: completedYear, rank: entry.rank });
+      }
+    });
+    const best = top20[0];
+    G.newsLog.push({ year: completedYear + 1, week: 1, text: `🌟 HLTV TOP 20 (Ano ${completedYear}): #1 ${best.name} [${best.teamTag}] (Rating ${best.rating.toFixed(2)})!` });
+  }
+  // Resetar estatísticas anuais de todos os jogadores para o novo ano
+  const resetYr = p => {
+    if (!p) return;
+    p.yearStats = { maps: 0, rounds: 0, kills: 0, deaths: 0, dmg: 0, mvpScore: 0, titleScore: 0, mvps: 0 };
+  };
+  getAllUserPlayers().forEach(resetYr);
+  G.aiTeams.forEach(t => { t.players.forEach(resetYr); t.bench.forEach(resetYr); });
+  G.freeAgents.forEach(resetYr);
 }
 
 function recordClubHistory(p, tag) {
@@ -958,6 +1045,7 @@ function recordClubHistory(p, tag) {
 }
 
 function awardTeamTitle(players, tier) {
+  const tw = TITLE_WEIGHTS[tier] || 5;
   (players || []).forEach(p => {
     if (!p) return;
     ensurePlayerCareerStats(p);
@@ -965,6 +1053,7 @@ function awardTeamTitle(players, tier) {
     else if (tier === 'TS') p.titles.ts++;
     else if (tier === 'T1') p.titles.t1++;
     else if (tier === 'T2') p.titles.t2++;
+    p.yearStats.titleScore = (p.yearStats.titleScore || 0) + tw;
   });
 }
 
@@ -1101,6 +1190,11 @@ function commitMapStatsToCareer(players, statsMap, roundsPlayed, tourneyStats = 
     p.stats.kills += st.k;
     p.stats.deaths += st.d;
     p.stats.dmg += st.dmg;
+    p.yearStats.maps += 1;
+    p.yearStats.rounds += roundsPlayed;
+    p.yearStats.kills += st.k;
+    p.yearStats.deaths += st.d;
+    p.yearStats.dmg += st.dmg;
 
     if (tourneyStats) {
       if (!tourneyStats[p.id]) {
@@ -1204,7 +1298,7 @@ function simulateFastAIMatch(teamA, teamB, mapsToWin, isPlayoffStage, tourneySta
   };
 }
 
-function electTournamentMVP(tourneyStats, champTag, semiTags) {
+function electTournamentMVP(tourneyStats, champTag, semiTags, tier = 'T2') {
   const entries = Object.values(tourneyStats || {}).filter(e => e.rounds >= 10);
   if (!entries.length) return null;
   let eligible = entries.filter(e => semiTags.includes(e.teamTag));
@@ -1229,6 +1323,12 @@ function electTournamentMVP(tourneyStats, champTag, semiTags) {
   if (realPlayer) {
     ensurePlayerCareerStats(realPlayer);
     realPlayer.stats.mvps = (realPlayer.stats.mvps || 0) + 1;
+    if (tier === 'MAJOR') realPlayer.stats.mvpsByTier.major++;
+    else if (tier === 'TS') realPlayer.stats.mvpsByTier.ts++;
+    else if (tier === 'T1') realPlayer.stats.mvpsByTier.t1++;
+    else realPlayer.stats.mvpsByTier.t2++;
+    realPlayer.yearStats.mvps = (realPlayer.yearStats.mvps || 0) + 1;
+    realPlayer.yearStats.mvpScore = (realPlayer.yearStats.mvpScore || 0) + (MVP_WEIGHTS[tier] || 8);
   }
   return {
     id: best.id, name: best.name, nat: best.nat, teamTag: best.teamTag,
@@ -1270,7 +1370,7 @@ function runAITournamentBracket(ev) {
   const runner = gf.loserTeam;
   const semis = [sf[0].loserTeam, sf[1].loserTeam];
   const semiTags = [champ.tag, runner.tag, semis[0].tag, semis[1].tag];
-  const mvp = electTournamentMVP(tourneyStats, champ.tag, semiTags);
+  const mvp = electTournamentMVP(tourneyStats, champ.tag, semiTags, ev.tier);
 
   const stripMatch = m => ({
     teamAId: m.teamAId, teamATag: m.teamATag, teamAName: m.teamAName,
@@ -1442,8 +1542,12 @@ function shouldRetire(age) {
 function getEventsForWeek(week) {
   const events = [];
   const t2Names = ['CCT Series', 'ESL Challenger', 'Elisa Invitational', 'RES Regional', 'Thunderpick Cup'];
-  const t1Names = ['ESL Pro League', 'BLAST Open', 'IEM Dallas', 'PGL Bucharest', 'YaLLa Compass', 'FISSURE Playground'];
-  const tsNames = ['IEM Katowice', 'BLAST Premier World', 'IEM Cologne', 'Esports World Cup', 'BLAST Fall Final', 'IEM Rio'];
+  const t1Names = [
+    'ESL Pro League', 'BLAST Open', 'IEM Dallas', 'PGL Bucharest', 'YaLLa Compass',
+    'FISSURE Playground', 'PGL Astana', 'IEM Melbourne', 'BLAST Rivals', 'BetBoom Dacha',
+    'Skyesports Masters', 'CS Asia Championships', 'IEM Chengdu', 'PGL Cluj-Napoca'
+  ];
+  const tsNames = ['IEM Katowice', 'BLAST Premier World', 'IEM Cologne', 'Esports World Cup', 'BLAST Fall Final', 'IEM Rio', 'BLAST World Final'];
 
   // Majors & RMRs
   if (week === 23) {
@@ -1455,17 +1559,14 @@ function getEventsForWeek(week) {
   } else if (week === 45) {
     events.push({ id: 'RMR_2', name: 'RMR Classificatório (Year-End)', tier: 'RMR', prize: 85000, pts: 90, openToAll: true });
   } else {
-    // Rich Tier S & Tier 1 calendar — NEVER in the same week!
     // Tier S weeks: 4, 10, 16, 28, 34, 40, 51 (7 Tier S + 2 Majors = 9 elite events/year)
     const tsWeeks = [4, 10, 16, 28, 34, 40, 51];
-    // Tier 1 weeks: every 3rd week that is not TS/Major/RMR
-    const t1Weeks = [2, 6, 8, 12, 14, 18, 25, 30, 32, 36, 38, 42, 46, 50];
     if (tsWeeks.includes(week)) {
       const idx = tsWeeks.indexOf(week);
       events.push({ id: 'TS_' + week, name: tsNames[idx % tsNames.length], tier: 'TS', prize: 600000, pts: 320, minRank: 16 });
-    } else if (t1Weeks.includes(week)) {
-      const idx = t1Weeks.indexOf(week);
-      events.push({ id: 'T1_' + week, name: t1Names[idx % t1Names.length], tier: 'T1', prize: 250000, pts: 180, minRank: 28 });
+    } else {
+      // TODA semana sem Tier S / Major / RMR possui um torneio Tier 1 (fim das semanas mortas!)
+      events.push({ id: 'T1_' + week, name: t1Names[week % t1Names.length] + ' S' + week, tier: 'T1', prize: 250000, pts: 180, minRank: 28 });
     }
   }
 
@@ -1615,6 +1716,7 @@ function startNewCareer() {
     selectedEventId: null,
     activeTournament: null,
     globalHistory: seedGlobalHistory(aiTeams),
+    hltvTop20History: [],
     transferLog: [],
     newsLog: [{ year: 1, week: 1, text: `Organização ${name} [${tag}] iniciou sua jornada no cenário profissional!` }],
     pendingOffers: [],
@@ -2401,12 +2503,16 @@ function openPlayerModal(pid) {
           <span>🏅 MVPs: <strong class="text-amber">${cs.mvps}</strong></span>
         </div>
         <div class="flex gap-6 flex-wrap mt-8">
-          ${cs.mvps > 0 ? `<span class="badge badge-amber">🏅 ${cs.mvps}x MVP</span>` : ''}
+          ${(p.top20Awards || []).map(a => `<span class="badge badge-amber">🌟 #${a.rank} HLTV (A${a.year})</span>`).join('')}
+          ${(p.stats.mvpsByTier.major > 0) ? `<span class="badge badge-purple">🏅 ${p.stats.mvpsByTier.major}x MVP Major</span>` : ''}
+          ${(p.stats.mvpsByTier.ts > 0) ? `<span class="badge badge-purple">🏅 ${p.stats.mvpsByTier.ts}x MVP Tier S</span>` : ''}
+          ${(p.stats.mvpsByTier.t1 > 0) ? `<span class="badge badge-blue">🏅 ${p.stats.mvpsByTier.t1}x MVP Tier 1</span>` : ''}
+          ${(p.stats.mvpsByTier.t2 > 0) ? `<span class="badge badge-green">🏅 ${p.stats.mvpsByTier.t2}x MVP Tier 2</span>` : ''}
           ${t.major > 0 ? `<span class="badge badge-purple">🏆 ${t.major}x Major</span>` : ''}
           ${t.ts > 0 ? `<span class="badge badge-purple">⭐ ${t.ts}x Tier S</span>` : ''}
           ${t.t1 > 0 ? `<span class="badge badge-blue">🥇 ${t.t1}x Tier 1</span>` : ''}
           ${t.t2 > 0 ? `<span class="badge badge-green">🥈 ${t.t2}x Tier 2</span>` : ''}
-          ${(!cs.mvps && !t.major && !t.ts && !t.t1 && !t.t2) ? '<span class="text-xs text-muted">Sem troféus ou prêmios individuais ainda.</span>' : ''}
+          ${(!cs.mvps && !(p.top20Awards && p.top20Awards.length) && !t.major && !t.ts && !t.t1 && !t.t2) ? '<span class="text-xs text-muted">Sem troféus ou prêmios individuais ainda.</span>' : ''}
         </div>
       </div>
       <div class="card mt-8" style="background:#0d121e">
@@ -2609,7 +2715,7 @@ function handleSaveFileUpload(ev) {
    ========================================================= */
 function saveGame() { if (!G) return; try { SafeStorage.set(SAVE_KEY, JSON.stringify(G)); } catch (e) {} }
 function loadGame() {
-  const raw = SafeStorage.get(SAVE_KEY) || SafeStorage.get('cs2_pro_manager_save_v15') || SafeStorage.get('cs2_pro_manager_save_v14') || SafeStorage.get('cs2_pro_manager_save_v13') || SafeStorage.get('cs2_pro_manager_save_v12') || SafeStorage.get('cs2_pro_manager_save_v11') || SafeStorage.get('cs2_pro_manager_save_v10') || SafeStorage.get('cs2_pro_manager_save_v9') || SafeStorage.get('cs2_pro_manager_save_v8') || SafeStorage.get('cs2_pro_manager_save_v7') || SafeStorage.get('cs2_pro_manager_save_v6') || SafeStorage.get('cs2_pro_manager_save_v5') || SafeStorage.get('cs2_pro_manager_save_v4');
+  const raw = SafeStorage.get(SAVE_KEY) || SafeStorage.get('cs2_pro_manager_save_v16') || SafeStorage.get('cs2_pro_manager_save_v15') || SafeStorage.get('cs2_pro_manager_save_v14') || SafeStorage.get('cs2_pro_manager_save_v13') || SafeStorage.get('cs2_pro_manager_save_v12') || SafeStorage.get('cs2_pro_manager_save_v11') || SafeStorage.get('cs2_pro_manager_save_v10') || SafeStorage.get('cs2_pro_manager_save_v9') || SafeStorage.get('cs2_pro_manager_save_v8') || SafeStorage.get('cs2_pro_manager_save_v7') || SafeStorage.get('cs2_pro_manager_save_v6') || SafeStorage.get('cs2_pro_manager_save_v5') || SafeStorage.get('cs2_pro_manager_save_v4');
   if (!raw) return false;
   try {
     const parsed = JSON.parse(raw);
@@ -2927,9 +3033,10 @@ function advanceWeek() {
   G.week++;
   let yrMsg = '';
   if (G.week > 52) {
+    finalizeAnnualHLTVTop20(G.year);
     G.week = 1; G.year++; G.qualifiedMajor = false;
     processAnnualAgingAndRetirements();
-    yrMsg = ` Ano ${G.year} iniciado!`;
+    yrMsg = ` 🌟 HLTV Top 20 premiado! Ano ${G.year} iniciado!`;
   }
   G.weekTrainMode = 'NONE';
   sanitizeAllPlayerIds();
@@ -3090,7 +3197,7 @@ function renderPlayerCard(p, isStarter, slotIdx = -1) {
       <div class="flex gap-8" style="align-items:center">
         <div class="ovr-circle ovr-clickable ${getOvrTier(displayOvr).cls}" title="Ver Gráfico Radar (${getOvrTier(displayOvr).label})" onclick="openPlayerModal('${p.id}')">${displayOvr}</div>
         <div>
-          <div style="font-weight:800">${getFlag(p.nat)} ${p.name} <span class="text-xs text-muted">(${p.age}a)</span></div>
+          <div style="font-weight:800">${getFlag(p.nat)} <span class="clickable-team" onclick="openPlayerModal('${p.id}')">${p.name}</span> <span class="text-xs text-muted">(${p.age}a)</span></div>
           <div class="flex gap-6 mt-6 flex-wrap">
             <span class="badge badge-blue">${p.role}</span>
             <span class="badge ${ageSt.badge}">${ageSt.label}</span>
@@ -3446,7 +3553,7 @@ function renderMarketTab(el) {
         <div class="flex gap-8" style="align-items:center">
           <div class="ovr-circle ovr-clickable ${getOvrTier(p.ovr).cls}" title="Ver Gráfico Radar (${getOvrTier(p.ovr).label})" onclick="openPlayerModal('${p.id}')">${p.ovr}</div>
           <div>
-            <div style="font-weight:800">${getFlag(p.nat)} ${p.name} <span class="text-xs text-muted">(${p.age}a)</span></div>
+            <div style="font-weight:800">${getFlag(p.nat)} <span class="clickable-team" onclick="openPlayerModal('${p.id}')">${p.name}</span> <span class="text-xs text-muted">(${p.age}a)</span></div>
             <div class="text-xs text-muted ${p.clubId ? 'clickable-team' : ''}" ${p.clubId ? `onclick="openTeamModal('${p.clubId}')"` : ''}>${p.clubName}</div>
             <div class="flex gap-6 mt-6 flex-wrap">
               <span class="badge badge-blue">${p.role}</span>
@@ -3665,13 +3772,14 @@ function renderRankingTab(el) {
   </div>`;
 
   html += `<div class="card"><div class="table-wrap"><table class="data-table">
-    <thead><tr><th>#</th><th>Jogador</th><th>Time</th><th>OVR</th><th>Mapas</th><th>ADR</th><th>K/D</th><th>Rating</th><th>MVP</th></tr></thead>
+    <thead><tr><th>#</th><th>Jogador</th><th>Pos.</th><th>Time</th><th>OVR</th><th>Mapas</th><th>ADR</th><th>K/D</th><th>Rating</th><th>MVP</th></tr></thead>
     <tbody>`;
   pageItems.forEach((x, idx) => {
     const rCls = x.rating >= 1.15 ? 'text-green' : x.rating >= 0.95 ? 'text-blue' : x.maps ? 'text-amber' : 'text-muted';
     html += `<tr class="${x.isUser ? 'user-row' : ''}">
       <td>${startIdx + idx + 1}</td>
       <td>${getFlag(x.p.nat)} <strong class="clickable-team" onclick="openPlayerModal('${x.p.id}')">${x.p.name}</strong></td>
+      <td><span class="badge badge-blue">${x.p.role === 'Entry Fragger' ? 'Entry' : x.p.role}</span></td>
       <td class="text-xs text-muted">${x.clubTag}</td>
       <td><span class="ovr-pill ${getOvrTier(x.p.ovr).cls}">${x.p.ovr}</span></td>
       <td>${x.maps}</td>
@@ -3689,6 +3797,7 @@ function renderHistoryTab(el) {
   let html = `<div class="subtab-bar">
     <button class="subtab-btn ${historySubTab==='tournaments'?'active':''}" onclick="setHistorySubTab('tournaments')">🏆 Campeões</button>
     <button class="subtab-btn ${historySubTab==='transfers'?'active':''}" onclick="setHistorySubTab('transfers')">🔄 Transferências</button>
+    <button class="subtab-btn ${historySubTab==='top20'?'active':''}" onclick="setHistorySubTab('top20')">🌟 Top 20 HLTV</button>
     <button class="subtab-btn ${historySubTab==='orgs'?'active':''}" onclick="setHistorySubTab('orgs')">👑 Hall da Fama</button>
     <button class="subtab-btn ${historySubTab==='charts'?'active':''}" onclick="setHistorySubTab('charts')">📈 Gráficos</button>
   </div>`;
@@ -3747,6 +3856,57 @@ function renderHistoryTab(el) {
       </tr>`;
     });
     html += `</tbody></table></div></div>`;
+  } else if (historySubTab === 'top20') {
+    const hist20 = G.hltvTop20History || [];
+    const proj = computeHLTVTop20List();
+    html += `<div class="card">
+      <div class="flex-between mb-6"><h3>🌟 HLTV Top 20 — Corrida do Ano ${G.year} (Projeção)</h3><span class="badge badge-purple">Sem ${G.week}/52</span></div>
+      <p class="text-xs text-muted mb-8">Premia o melhor combinado de <strong>Rating 2.0, ADR, MVPs (peso por Tier) e Títulos</strong>. O ranking oficial é congelado e premiado ao final da Semana 52.</p>`;
+    if (!proj.length) {
+      html += `<p class="text-sm text-muted">Ainda não há mapas suficientes disputados no Ano ${G.year} para gerar a projeção.</p>`;
+    } else {
+      html += `<div class="table-wrap"><table class="data-table">
+        <thead><tr><th>#</th><th>Jogador</th><th>Pos.</th><th>Time</th><th>Rating</th><th>ADR</th><th>MVPs</th><th>Score</th></tr></thead>
+        <tbody>`;
+      proj.forEach(x => {
+        const isU = x.teamTag === G.org.tag;
+        html += `<tr class="${isU ? 'user-row' : ''}">
+          <td><strong>#${x.rank}</strong></td>
+          <td>${getFlag(x.nat)} <strong class="clickable-team" onclick="openPlayerModal('${x.id}')">${x.name}</strong></td>
+          <td><span class="badge badge-blue">${x.role === 'Entry Fragger' ? 'Entry' : x.role}</span></td>
+          <td class="text-xs text-muted">${x.teamTag}</td>
+          <td><strong class="text-green">${x.rating.toFixed(2)}</strong></td>
+          <td>${x.adr.toFixed(1)}</td>
+          <td class="${x.mvps > 0 ? 'text-amber' : 'text-muted'}">${x.mvps > 0 ? '🏅' + x.mvps : '—'}</td>
+          <td><strong>${x.score}</strong></td>
+        </tr>`;
+      });
+      html += `</tbody></table></div>`;
+    }
+    html += `</div>`;
+
+    if (hist20.length) {
+      hist20.slice().reverse().forEach(yrObj => {
+        html += `<div class="card card-accent">
+          <div class="flex-between mb-8"><h3>🏆 HLTV Top 20 Oficial — Ano ${yrObj.year}</h3><span class="badge badge-amber">Premiado</span></div>
+          <div class="table-wrap"><table class="data-table">
+            <thead><tr><th>#</th><th>Jogador</th><th>Pos.</th><th>Time</th><th>Rating</th><th>ADR</th><th>MVPs</th></tr></thead>
+            <tbody>`;
+        yrObj.list.forEach(x => {
+          const isU = x.teamTag === G.org.tag;
+          html += `<tr class="${isU ? 'user-row' : ''}">
+            <td><strong class="${x.rank <= 3 ? 'text-amber' : ''}">#${x.rank}</strong></td>
+            <td>${getFlag(x.nat)} <strong class="clickable-team" onclick="openPlayerModal('${x.id}')">${x.name}</strong></td>
+            <td><span class="badge badge-blue">${x.role === 'Entry Fragger' ? 'Entry' : x.role}</span></td>
+            <td class="text-xs text-muted">${x.teamTag}</td>
+            <td><strong class="text-green">${x.rating.toFixed(2)}</strong></td>
+            <td>${x.adr.toFixed(1)}</td>
+            <td class="${x.mvps > 0 ? 'text-amber' : 'text-muted'}">${x.mvps > 0 ? '🏅' + x.mvps : '—'}</td>
+          </tr>`;
+        });
+        html += `</tbody></table></div></div>`;
+      });
+    }
   } else if (historySubTab === 'charts') {
     html += `<div class="card">
       <div class="flex-between mb-6"><h3>Fluxo de Caixa ($)</h3><span class="badge badge-green">${fmtMoneyFull(G.cash)}</span></div>
@@ -3819,7 +3979,7 @@ function renderVetoUI(el) {
     html += `<button class="map-veto-card map-bg-${m} ${cls}" ${(!isUser || st) ? 'disabled' : ''} onclick="userVetoSelect('${m}')">
       <div class="map-name-white">${m}</div>
       <div class="text-xs text-muted">${meta.label} • <strong style="color:#fff">${prof}%</strong></div>
-      <div class="text-xs text-blue mb-6">${meta.styleLabel || ''}</div>
+      <div class="mb-6" style="font-size:0.67rem;color:#94a3b8;opacity:0.9;margin-top:2px">${meta.styleLabel || ''}</div>
       <div class="bar-wrap mb-8"><div class="bar-fill" style="width:${prof}%;background:#38bdf8"></div></div>
       <div class="flex-between">${badge || '<span class="text-xs text-muted">Disponível</span>'}${oppStrong ? '<span class="text-xs text-amber">★ Adv</span>' : ''}</div>
     </button>`;
@@ -4263,7 +4423,7 @@ function finishSeries() {
       else champObj.titles.t2++;
     }
 
-    const mvp = electTournamentMVP(t.tourneyStats, champTag, semiTags);
+    const mvp = electTournamentMVP(t.tourneyStats, champTag, semiTags, t.tier);
     G.globalHistory.push({
       id: 'hist_' + aw + '_' + t.id,
       year: G.year, week: G.week, absWeek: aw, event: t.name, tier: t.tier, prize: t.prize,
