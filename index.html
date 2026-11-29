@@ -3,7 +3,11 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>CS2 Pro Manager v8</title>
+<title>CS2 Pro Manager v9</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js" defer></script>
 <style>
 :root {
   --bg: #070a10;
@@ -28,7 +32,7 @@
 }
 * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
 body {
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
   background: radial-gradient(circle at top right, rgba(var(--accent-rgb), 0.12), transparent 45%), var(--bg);
   color: var(--text);
   min-height: 100vh;
@@ -305,6 +309,37 @@ button:disabled { opacity: 0.42; cursor: not-allowed; transform: none; }
 .slot-ok { border-left: 3px solid #22c55e; color: #cbd5e1; }
 .slot-warn { border-left: 3px solid #ef4444; color: #fca5a5; background: rgba(239,68,68,0.12); }
 
+
+/* v9 Broadcast Typography, Flags, Vector Icons, Map Themes & Charts */
+h1, h2, h3, .score-big, .ovr-circle, .stat-chip, .map-name-white, .org-name-top, .team-tag-highlight, .badge {
+  font-family: "Chakra Petch", "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
+}
+.ico { width: 18px; height: 18px; display: inline-block; vertical-align: -3px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.dock-btn .ico { width: 20px; height: 20px; vertical-align: middle; }
+.flag-img { width: 18px; height: 13px; border-radius: 2px; object-fit: cover; vertical-align: -2px; margin-right: 4px; box-shadow: 0 0 0 1px rgba(255,255,255,0.18); }
+.ovr-clickable { cursor: pointer; transition: transform 0.14s, box-shadow 0.14s; }
+.ovr-clickable:hover { transform: scale(1.07); }
+
+/* Stylized Map Themes (High Contrast Preserved) */
+.map-veto-card { position: relative; overflow: hidden; }
+.map-bg-Dust2    { background: linear-gradient(145deg, rgba(161, 98, 7, 0.42), #151c2c 72%); }
+.map-bg-Mirage   { background: linear-gradient(145deg, rgba(194, 65, 12, 0.38), #151c2c 72%); }
+.map-bg-Inferno  { background: linear-gradient(145deg, rgba(185, 28, 28, 0.36), #151c2c 72%); }
+.map-bg-Nuke     { background: linear-gradient(145deg, rgba(3, 105, 161, 0.42), #151c2c 72%); }
+.map-bg-Ancient  { background: linear-gradient(145deg, rgba(21, 128, 61, 0.40), #151c2c 72%); }
+.map-bg-Train    { background: linear-gradient(145deg, rgba(71, 85, 105, 0.48), #151c2c 72%); }
+.map-bg-Overpass { background: linear-gradient(145deg, rgba(15, 118, 110, 0.40), #151c2c 72%); }
+.map-veto-card.state-banned    { background: #261419 !important; border-color: #dc2626; opacity: 0.70; }
+.map-veto-card.state-pick-user { background: linear-gradient(145deg, rgba(22, 163, 74, 0.42), #10241a 75%) !important; border-color: #22c55e; }
+.map-veto-card.state-pick-opp  { background: linear-gradient(145deg, rgba(217, 119, 6, 0.42), #241b0e 75%) !important; border-color: #f59e0b; }
+.map-veto-card.state-decider   { background: linear-gradient(145deg, rgba(2, 132, 199, 0.42), #0f2033 75%) !important; border-color: #38bdf8; }
+
+.chart-box { position: relative; height: 210px; width: 100%; margin-top: 8px; }
+.radar-box { position: relative; height: 240px; width: 100%; max-width: 300px; margin: 6px auto; }
+.file-drop-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
+details.save-adv { margin-top: 10px; background: #0d121e; border: 1px solid var(--border); border-radius: 10px; padding: 10px; }
+details.save-adv summary { cursor: pointer; font-size: 0.78rem; color: var(--muted); font-weight: 700; }
+
 /* Tables */
 .table-wrap { overflow-x: auto; }
 .data-table { width: 100%; border-collapse: collapse; font-size: 0.79rem; }
@@ -367,7 +402,10 @@ button:disabled { opacity: 0.42; cursor: not-allowed; transform: none; }
       </div>
     </div>
     <button class="btn-primary btn-full" onclick="startNewCareer()">INICIAR CARREIRA</button>
-    <button class="btn-secondary btn-full mt-8" onclick="openSaveModal()">IMPORTAR SAVE (BASE64)</button>
+    <div class="flex gap-8 mt-8">
+      <button class="btn-blue" style="flex:1" onclick="triggerLoadSaveFile()">Carregar Save (.txt)</button>
+      <button class="btn-secondary" style="flex:1" onclick="openSaveModal()">Código Base64</button>
+    </div>
   </div>
 </div>
 
@@ -385,7 +423,7 @@ button:disabled { opacity: 0.42; cursor: not-allowed; transform: none; }
       <div class="top-stats">
         <div class="stat-chip" id="top-cash">$75k</div>
         <div class="stat-chip" id="top-rank">#36</div>
-        <button class="btn-secondary btn-sm" onclick="openSaveModal()">💾 Save</button>
+        <button class="btn-secondary btn-sm" onclick="openSaveModal()"><svg class="ico" viewBox="0 0 24 24"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg> Save</button>
       </div>
     </div>
   </div>
@@ -393,30 +431,45 @@ button:disabled { opacity: 0.42; cursor: not-allowed; transform: none; }
   <div id="main-content"></div>
 
   <div id="bottom-dock">
-    <button class="dock-btn active" data-tab="home" onclick="switchTab('home')"><span class="dock-icon">🏆</span><span>Torneios</span></button>
-    <button class="dock-btn" data-tab="roster" onclick="switchTab('roster')"><span class="dock-icon">👥</span><span>Elenco</span></button>
-    <button class="dock-btn" data-tab="training" onclick="switchTab('training')"><span class="dock-icon">🎯</span><span>Treino</span></button>
-    <button class="dock-btn" data-tab="market" onclick="switchTab('market')"><span class="dock-icon">💼</span><span>Mercado</span></button>
-    <button class="dock-btn" data-tab="ranking" onclick="switchTab('ranking')"><span class="dock-icon">📊</span><span>Ranking</span></button>
-    <button class="dock-btn" data-tab="history" onclick="switchTab('history')"><span class="dock-icon">📜</span><span>Histórico</span></button>
+    <button class="dock-btn active" data-tab="home" onclick="switchTab('home')"><svg class="ico" viewBox="0 0 24 24"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg><span>Torneios</span></button>
+    <button class="dock-btn" data-tab="roster" onclick="switchTab('roster')"><svg class="ico" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg><span>Elenco</span></button>
+    <button class="dock-btn" data-tab="training" onclick="switchTab('training')"><svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg><span>Treino</span></button>
+    <button class="dock-btn" data-tab="market" onclick="switchTab('market')"><svg class="ico" viewBox="0 0 24 24"><rect width="20" height="14" x="2" y="7" rx="2" ry="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></svg><span>Mercado</span></button>
+    <button class="dock-btn" data-tab="ranking" onclick="switchTab('ranking')"><svg class="ico" viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg><span>Ranking</span></button>
+    <button class="dock-btn" data-tab="history" onclick="switchTab('history')"><svg class="ico" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg><span>Histórico</span></button>
   </div>
 </div>
 
+<!-- HIDDEN FILE INPUT FOR .TXT SAVE -->
+<input type="file" id="save-file-input" accept=".txt,text/plain" class="hidden" onchange="handleSaveFileUpload(event)">
+
 <!-- SAVE MODAL -->
-<div id="save-modal" class="modal-backdrop hidden">
+<div id="save-modal" class="modal-backdrop hidden" onclick="if(event.target===this) closeSaveModal()">
   <div class="modal-box">
     <div class="flex-between mb-12">
-      <h3>Gerenciar Save Offline</h3>
+      <h3>Gerenciar Save (.txt)</h3>
       <button class="btn-secondary btn-sm" onclick="closeSaveModal()">✕</button>
     </div>
-    <p class="text-xs text-muted mb-8">Copie o código Base64 abaixo para transferir seu progresso entre celular e tablet, ou cole um código salvo para importar.</p>
-    <textarea id="save-code-area" class="form-input" rows="5" placeholder="Código Base64 do save..."></textarea>
-    <div class="flex gap-8 mt-12">
-      <button class="btn-primary" style="flex:1" onclick="exportSaveCode()">Copiar Código</button>
-      <button class="btn-green" style="flex:1" onclick="importSaveCode()">Importar Save</button>
+    <p class="text-xs text-muted mb-12">Baixe seu progresso como um arquivo <strong>.txt</strong> para guardar ou transferir entre celular, tablet e PC, ou carregue um arquivo salvo.</p>
+    <div class="file-drop-row">
+      <button class="btn-primary" onclick="downloadSaveFile()">⬇️ Baixar Save (.txt)</button>
+      <button class="btn-green" onclick="triggerLoadSaveFile()">⬆️ Carregar Save (.txt)</button>
     </div>
+    <details class="save-adv">
+      <summary>Opção avançada: Copiar / Colar código Base64</summary>
+      <textarea id="save-code-area" class="form-input mt-8" rows="4" placeholder="Código Base64 do save..."></textarea>
+      <div class="flex gap-8 mt-8">
+        <button class="btn-secondary btn-sm" style="flex:1" onclick="exportSaveCode()">Copiar Código</button>
+        <button class="btn-blue btn-sm" style="flex:1" onclick="importSaveCode()">Importar Código</button>
+      </div>
+    </details>
     <button class="btn-red btn-full mt-12" onclick="resetCareerConfirm()">Iniciar Nova Carreira (Apagar Atual)</button>
   </div>
+</div>
+
+<!-- PLAYER RADAR PROFILE MODAL -->
+<div id="player-modal" class="modal-backdrop hidden" onclick="if(event.target===this) closePlayerModal()">
+  <div class="modal-box" id="player-modal-body"></div>
 </div>
 
 <!-- TEAM INSPECTION MODAL -->
@@ -436,7 +489,7 @@ const SafeStorage = (() => {
     remove(k) { try { window.localStorage.removeItem(k); } catch (e) { delete mem[k]; } }
   };
 })();
-const SAVE_KEY = 'cs2_pro_manager_save_v8';
+const SAVE_KEY = 'cs2_pro_manager_save_v9';
 
 /* =========================================================
    2. CONSTANTS & 2026 PRO DATABASE (CLEAR TIER GAP)
@@ -569,7 +622,13 @@ function fmtMoney(n) {
 }
 function fmtMoneyFull(n) { return '$' + Math.round(n).toLocaleString('pt-BR'); }
 function getAbsWeek(year, week) { return (year - 1) * 52 + week; }
-function getFlag(code) { return FLAG_MAP[code] || '🌍'; }
+function getFlagEmoji(code) { return FLAG_MAP[code] || '🌍'; }
+function getFlag(code) {
+  const emoji = FLAG_MAP[code] || '🌍';
+  if (!code || code.length !== 2) return emoji;
+  const lc = code.toLowerCase();
+  return `<img class="flag-img" src="https://flagcdn.com/24x18/${lc}.png" alt="${code}" onerror="this.replaceWith(document.createTextNode('${emoji}'))">`;
+}
 
 function showToast(msg) {
   const t = document.getElementById('toast');
@@ -995,10 +1054,13 @@ function startNewCareer() {
     newsLog: [{ year: 1, week: 1, text: `Organização ${name} [${tag}] iniciou sua jornada no cenário profissional!` }],
     pendingOffers: [],
     lossStreak: 0,
-    declineAlerts: []
+    declineAlerts: [],
+    rankHistory: [],
+    cashHistory: []
   };
 
   sanitizeAllPlayerIds();
+  recordWeeklyAnalyticsSnapshot();
   initWeekEvents();
   saveGame();
   launchGameUI();
@@ -1240,7 +1302,7 @@ function simulateAIEcosystemForWeek() {
         const subNote = sub
           ? `${sub.name} assumiu o slot ${ROLES[targetIdx]}.`
           : `Sem reservas: o slot ${ROLES[targetIdx]} ficou VAZIO!`;
-        const msg = `🚨 MULTA PAGA! [${buyer.tag}] ${buyer.name} pagou ${fmtMoneyFull(buyout)} e tirou ${getFlag(p.nat)} ${p.name} (OVR ${p.ovr}, ${p.role})! ${subNote} (-30% Química do elenco)`;
+        const msg = `🚨 MULTA PAGA! [${buyer.tag}] ${buyer.name} pagou ${fmtMoneyFull(buyout)} e tirou ${getFlagEmoji(p.nat)} ${p.name} (OVR ${p.ovr}, ${p.role})! ${subNote} (-30% Química do elenco)`;
         G.poachAlerts.push(msg);
         G.transferLog.push({ year: G.year, week: G.week, text: msg, buyerId: buyer.id });
         G.newsLog.push({ year: G.year, week: G.week, text: msg });
@@ -1277,7 +1339,7 @@ function simulateAIEcosystemForWeek() {
         buyer.players[weakIdx] = bought;
         buyer.ovr = Math.round(buyer.players.reduce((s, p) => s + p.ovr, 0) / 5);
 
-        const msg = `💼 [${buyer.tag}] ${buyer.name} contratou ${getFlag(bought.nat)} ${bought.name} (${bought.role}, OVR ${bought.ovr}) de [${seller.tag}] ${seller.name} por ${fmtMoney(fee)}!`;
+        const msg = `💼 [${buyer.tag}] ${buyer.name} contratou ${getFlagEmoji(bought.nat)} ${bought.name} (${bought.role}, OVR ${bought.ovr}) de [${seller.tag}] ${seller.name} por ${fmtMoney(fee)}!`;
         G.transferLog.push({ year: G.year, week: G.week, text: msg, buyerId: buyer.id });
         G.newsLog.push({ year: G.year, week: G.week, text: msg });
       }
@@ -1302,7 +1364,7 @@ function simulateAIEcosystemForWeek() {
         ai.players[weakIdx] = signed;
         G.freeAgents.push(weak);
         ai.ovr = Math.round(ai.players.reduce((s, p) => s + p.ovr, 0) / 5);
-        const msg = `🔄 [${ai.tag}] ${ai.name} contratou ${getFlag(signed.nat)} ${signed.name} (OVR ${signed.ovr}, ${signed.role}) como Free Agent (luvas ${fmtMoney(fee)}) e liberou ${weak.name}.`;
+        const msg = `🔄 [${ai.tag}] ${ai.name} contratou ${getFlagEmoji(signed.nat)} ${signed.name} (OVR ${signed.ovr}, ${signed.role}) como Free Agent (luvas ${fmtMoney(fee)}) e liberou ${weak.name}.`;
         G.transferLog.push({ year: G.year, week: G.week, text: msg, buyerId: ai.id });
         G.newsLog.push({ year: G.year, week: G.week, text: msg });
       }
@@ -1395,17 +1457,242 @@ function openTeamModal(teamId) {
 }
 function closeTeamModal() { document.getElementById('team-modal').classList.add('hidden'); }
 
+
+/* =========================================================
+   CHART.JS HELPERS (WITH GRACEFUL OFFLINE FALLBACK)
+   ========================================================= */
+const _charts = {};
+function destroyChart(id) {
+  if (_charts[id]) { try { _charts[id].destroy(); } catch (e) {} delete _charts[id]; }
+}
+
+function recordWeeklyAnalyticsSnapshot() {
+  if (!G) return;
+  if (!Array.isArray(G.rankHistory)) G.rankHistory = [];
+  if (!Array.isArray(G.cashHistory)) G.cashHistory = [];
+  const label = `A${G.year} S${G.week}`;
+  const rank = getUserRank();
+  const pts = getUserPoints();
+  if (!G.rankHistory.length || G.rankHistory[G.rankHistory.length - 1].label !== label) {
+    G.rankHistory.push({ label, rank, pts });
+    if (G.rankHistory.length > 52) G.rankHistory.shift();
+  }
+  if (!G.cashHistory.length || G.cashHistory[G.cashHistory.length - 1].label !== label) {
+    G.cashHistory.push({ label, cash: Math.round(G.cash) });
+    if (G.cashHistory.length > 52) G.cashHistory.shift();
+  }
+}
+
+function renderLineChart(canvasId, labels, values, opts = {}) {
+  const el = document.getElementById(canvasId);
+  if (!el) return;
+  if (typeof Chart === 'undefined') {
+    el.parentElement.innerHTML = '<div class="text-xs text-muted flex-center" style="height:100%">Gráfico interativo disponível com conexão à internet.</div>';
+    return;
+  }
+  destroyChart(canvasId);
+  _charts[canvasId] = new Chart(el.getContext('2d'), {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [{
+        label: opts.label || '',
+        data: values,
+        borderColor: opts.color || '#38bdf8',
+        backgroundColor: opts.fill || 'rgba(56, 189, 248, 0.14)',
+        borderWidth: 2.5,
+        pointRadius: values.length > 20 ? 1.5 : 3.5,
+        pointBackgroundColor: opts.color || '#38bdf8',
+        tension: 0.28,
+        fill: true
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { ticks: { color: '#9aa8c4', font: { size: 10 }, maxTicksLimit: 8 }, grid: { color: 'rgba(255,255,255,0.05)' } },
+        y: {
+          reverse: !!opts.reverse,
+          suggestedMin: opts.min,
+          suggestedMax: opts.max,
+          ticks: {
+            color: '#9aa8c4', font: { size: 10 },
+            callback: opts.tickFmt || (v => v)
+          },
+          grid: { color: 'rgba(255,255,255,0.06)' }
+        }
+      }
+    }
+  });
+}
+
+function openPlayerModal(pid) {
+  let p = getAllUserPlayers().find(x => x.id === pid);
+  let clubLabel = `[${G.org.tag}] ${G.org.name}`;
+  if (!p) {
+    p = G.freeAgents.find(x => x.id === pid);
+    if (p) clubLabel = p.isNewgen ? 'Free Agent (Newgen)' : 'Free Agent';
+  }
+  if (!p) {
+    for (const t of G.aiTeams) {
+      const found = [...t.players, ...t.bench].find(x => x.id === pid);
+      if (found) { p = found; clubLabel = `[${t.tag}] ${t.name}`; break; }
+    }
+  }
+  if (!p) return;
+
+  const ageSt = getAgeStage(p.age);
+  const ovrT = getOvrTier(p.ovr);
+  const chem = p.chem !== undefined ? p.chem : 75;
+  const ren = getRenewalInfo(p);
+
+  document.getElementById('player-modal-body').innerHTML = `
+    <div class="flex-between mb-8">
+      <div class="flex gap-8" style="align-items:center">
+        <div class="ovr-circle ${ovrT.cls}">${p.ovr}</div>
+        <div>
+          <h3 style="font-size:1.15rem">${getFlag(p.nat)} ${p.name}</h3>
+          <div class="text-xs text-muted">${clubLabel} • ${p.age} anos</div>
+          <div class="flex gap-6 mt-6"><span class="badge badge-blue">${p.role}</span><span class="badge ${ageSt.badge}">${ageSt.label}</span></div>
+        </div>
+      </div>
+      <button class="btn-secondary btn-sm" onclick="closePlayerModal()">✕</button>
+    </div>
+    <div class="radar-box"><canvas id="player-radar-canvas"></canvas></div>
+    <div class="attr-row">
+      <div class="attr-box"><span>MIRA</span><strong>${p.aim}</strong></div>
+      <div class="attr-box"><span>NOÇÃO</span><strong>${p.gs}</strong></div>
+      <div class="attr-box"><span>UTIL</span><strong>${p.util}</strong></div>
+      <div class="attr-box"><span>CLUTCH</span><strong>${p.clutch}</strong></div>
+    </div>
+    <div class="card mt-8" style="margin-bottom:0;background:#0d121e">
+      <div class="flex-between text-xs"><span class="text-muted">Salário Semanal</span><strong>${fmtMoneyFull(p.salary)}</strong></div>
+      <div class="flex-between text-xs mt-6"><span class="text-muted">Valor de Mercado</span><strong class="text-green">${fmtMoneyFull(getMarketValue(p))}</strong></div>
+      <div class="flex-between text-xs mt-6"><span class="text-muted">Contrato Restante</span><strong>${p.contractWeeks} semanas</strong></div>
+      ${p.teamTag === 'USER' ? `<div class="flex-between text-xs mt-6"><span class="text-muted">Stamina / Moral / Química</span><strong>${p.stamina}% / ${p.morale}% / ${chem}%</strong></div>
+      <div class="flex-between text-xs mt-6"><span class="text-muted">Custo Renovação (+${ren.raisePct}% | ${ren.bonusWeeks}s)</span><strong class="text-blue">${fmtMoneyFull(ren.signBonus)}</strong></div>` : ''}
+    </div>`;
+
+  document.getElementById('player-modal').classList.remove('hidden');
+
+  setTimeout(() => {
+    const cv = document.getElementById('player-radar-canvas');
+    if (!cv) return;
+    if (typeof Chart === 'undefined') {
+      cv.parentElement.innerHTML = '<div class="text-xs text-muted flex-center" style="height:100%">Gráfico radar disponível com internet.</div>';
+      return;
+    }
+    destroyChart('player-radar-canvas');
+    _charts['player-radar-canvas'] = new Chart(cv.getContext('2d'), {
+      type: 'radar',
+      data: {
+        labels: ['Mira', 'Noção', 'Utilitários', 'Clutch'],
+        datasets: [{
+          label: p.name,
+          data: [p.aim, p.gs, p.util, p.clutch],
+          backgroundColor: 'rgba(56, 189, 248, 0.22)',
+          borderColor: '#38bdf8',
+          borderWidth: 2,
+          pointBackgroundColor: '#f8fafc',
+          pointBorderColor: '#38bdf8',
+          pointRadius: 4
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: { legend: { display: false } },
+        scales: {
+          r: {
+            min: 40, max: 100,
+            ticks: { stepSize: 20, backdropColor: 'transparent', color: '#9aa8c4', font: { size: 9 } },
+            grid: { color: 'rgba(255,255,255,0.10)' },
+            angleLines: { color: 'rgba(255,255,255,0.10)' },
+            pointLabels: { color: '#f8fafc', font: { size: 11, weight: '700' } }
+          }
+        }
+      }
+    });
+  }, 20);
+}
+function closePlayerModal() {
+  destroyChart('player-radar-canvas');
+  document.getElementById('player-modal').classList.add('hidden');
+}
+
+/* =========================================================
+   .TXT FILE SAVE / LOAD (WORKS ONLINE & OFFLINE)
+   ========================================================= */
+function getEncodedSaveString() {
+  if (!G) return '';
+  return btoa(unescape(encodeURIComponent(JSON.stringify(G))));
+}
+
+function downloadSaveFile() {
+  if (!G) return showToast('Nenhuma carreira ativa para salvar.');
+  try {
+    const content = getEncodedSaveString();
+    const safeTag = (G.org.tag || 'CS2').replace(/[^a-zA-Z0-9_-]/g, '');
+    const filename = `cs2_save_${safeTag}_Ano${G.year}_Sem${G.week}.txt`;
+    const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
+    showToast(`Arquivo ${filename} baixado!`);
+  } catch (e) {
+    showToast('Erro ao gerar arquivo .txt. Use a opção Base64.');
+  }
+}
+
+function triggerLoadSaveFile() {
+  const inp = document.getElementById('save-file-input');
+  inp.value = '';
+  inp.click();
+}
+
+function handleSaveFileUpload(ev) {
+  const file = ev.target.files && ev.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = function(e) {
+    const raw = (e.target.result || '').trim();
+    if (!raw) return showToast('Arquivo .txt vazio.');
+    try {
+      const parsed = JSON.parse(decodeURIComponent(escape(atob(raw))));
+      if (!parsed.org || !parsed.weekEvents) throw new Error('Invalid');
+      G = parsed;
+      sanitizeAllPlayerIds();
+      recordWeeklyAnalyticsSnapshot();
+      applyAccentColor(G.org.color);
+      saveGame();
+      closeSaveModal();
+      launchGameUI();
+      showToast(`Save "${file.name}" carregado com sucesso!`);
+    } catch (err) {
+      showToast('Erro: Arquivo .txt inválido ou corrompido.');
+    }
+  };
+  reader.readAsText(file);
+}
+
 /* =========================================================
    10. SAVE / LOAD (BASE64)
    ========================================================= */
 function saveGame() { if (!G) return; try { SafeStorage.set(SAVE_KEY, JSON.stringify(G)); } catch (e) {} }
 function loadGame() {
-  const raw = SafeStorage.get(SAVE_KEY) || SafeStorage.get('cs2_pro_manager_save_v7') || SafeStorage.get('cs2_pro_manager_save_v6') || SafeStorage.get('cs2_pro_manager_save_v5') || SafeStorage.get('cs2_pro_manager_save_v4');
+  const raw = SafeStorage.get(SAVE_KEY) || SafeStorage.get('cs2_pro_manager_save_v8') || SafeStorage.get('cs2_pro_manager_save_v7') || SafeStorage.get('cs2_pro_manager_save_v6') || SafeStorage.get('cs2_pro_manager_save_v5') || SafeStorage.get('cs2_pro_manager_save_v4');
   if (!raw) return false;
   try {
     const parsed = JSON.parse(raw);
     if (!parsed.weekEvents || !parsed.mapLastPlayed) return false;
-    G = parsed; sanitizeAllPlayerIds(); applyAccentColor(G.org.color); return true;
+    G = parsed; sanitizeAllPlayerIds(); recordWeeklyAnalyticsSnapshot(); applyAccentColor(G.org.color); return true;
   } catch (e) { return false; }
 }
 function openSaveModal() {
@@ -1426,7 +1713,7 @@ function importSaveCode() {
   try {
     const parsed = JSON.parse(decodeURIComponent(escape(atob(val))));
     if (!parsed.org || !parsed.weekEvents) throw new Error('Invalid');
-    G = parsed; sanitizeAllPlayerIds(); applyAccentColor(G.org.color); saveGame(); closeSaveModal(); launchGameUI();
+    G = parsed; sanitizeAllPlayerIds(); recordWeeklyAnalyticsSnapshot(); applyAccentColor(G.org.color); saveGame(); closeSaveModal(); launchGameUI();
     showToast('Save importado!');
   } catch (e) { showToast('Erro: Código Base64 inválido ou de versão anterior.'); }
 }
@@ -1690,6 +1977,7 @@ function advanceWeek() {
   }
   G.trainedThisWeek = false;
   sanitizeAllPlayerIds();
+  recordWeeklyAnalyticsSnapshot();
   initWeekEvents();
   saveGame();
   renderCurrentTab();
@@ -1826,7 +2114,7 @@ function renderPlayerCard(p, isStarter, slotIdx = -1) {
     ${slotBanner}
     <div class="flex-between">
       <div class="flex gap-8" style="align-items:center">
-        <div class="ovr-circle ${getOvrTier(displayOvr).cls}" title="${getOvrTier(displayOvr).label}">${displayOvr}</div>
+        <div class="ovr-circle ovr-clickable ${getOvrTier(displayOvr).cls}" title="Ver Gráfico Radar (${getOvrTier(displayOvr).label})" onclick="openPlayerModal('${p.id}')">${displayOvr}</div>
         <div>
           <div style="font-weight:800">${getFlag(p.nat)} ${p.name} <span class="text-xs text-muted">(${p.age}a)</span></div>
           <div class="flex gap-6 mt-6 flex-wrap">
@@ -2097,7 +2385,7 @@ function renderMarketTab(el) {
       const ageSt = getAgeStage(p.age);
       html += `<div class="player-card">
         <div class="flex gap-8" style="align-items:center">
-          <div class="ovr-circle ${getOvrTier(p.ovr).cls}" title="${getOvrTier(p.ovr).label}">${p.ovr}</div>
+          <div class="ovr-circle ovr-clickable ${getOvrTier(p.ovr).cls}" title="Ver Gráfico Radar (${getOvrTier(p.ovr).label})" onclick="openPlayerModal('${p.id}')">${p.ovr}</div>
           <div>
             <div style="font-weight:800">${getFlag(p.nat)} ${p.name} <span class="text-xs text-muted">(${p.age}a)</span></div>
             <div class="text-xs text-muted ${p.clubId ? 'clickable-team' : ''}" ${p.clubId ? `onclick="openTeamModal('${p.clubId}')"` : ''}>${p.clubName}</div>
@@ -2166,7 +2454,7 @@ function buyPlayer(pid, teamTag) {
   } else {
     G.bench.push(player);
   }
-  const msg = `✅ [${G.org.tag}] ${G.org.name} contratou ${getFlag(player.nat)} ${player.name} (OVR ${player.ovr}) de ${origin} por ${fmtMoneyFull(cost)}.`;
+  const msg = `✅ [${G.org.tag}] ${G.org.name} contratou ${getFlagEmoji(player.nat)} ${player.name} (OVR ${player.ovr}) de ${origin} por ${fmtMoneyFull(cost)}.`;
   G.transferLog.push({ year: G.year, week: G.week, text: msg, buyerId: 'USER' });
   saveGame(); renderCurrentTab();
   showToast(`${player.name} contratado! ${destNote}`);
@@ -2178,6 +2466,13 @@ function buyPlayer(pid, teamTag) {
 function renderRankingTab(el) {
   const rows = getAllRankings();
   let html = `<div class="card">
+    <div class="flex-between mb-6">
+      <h3>Evolução no Ranking HLTV</h3>
+      <span class="badge badge-accent">#${getUserRank()} Atual</span>
+    </div>
+    <div class="chart-box"><canvas id="rank-evo-chart"></canvas></div>
+  </div>
+  <div class="card">
     <h3 class="mb-6">Ranking Mundial HLTV (52 Semanas)</h3>
     <p class="text-xs text-muted mb-12">Toque em qualquer equipe para inspecionar seu <strong>elenco titular e banco</strong>.</p>
     <div class="table-wrap"><table class="data-table">
@@ -2194,6 +2489,13 @@ function renderRankingTab(el) {
   });
   html += `</tbody></table></div></div>`;
   el.innerHTML = html;
+  setTimeout(() => {
+    const rh = G.rankHistory || [];
+    renderLineChart('rank-evo-chart', rh.map(x => x.label), rh.map(x => x.rank), {
+      label: 'Posição HLTV', color: '#38bdf8', fill: 'rgba(56,189,248,0.16)',
+      reverse: true, min: 1, max: 43, tickFmt: v => '#' + v
+    });
+  }, 20);
 }
 
 function renderHistoryTab(el) {
@@ -2201,6 +2503,7 @@ function renderHistoryTab(el) {
     <button class="subtab-btn ${historySubTab==='tournaments'?'active':''}" onclick="setHistorySubTab('tournaments')">🏆 Campeões</button>
     <button class="subtab-btn ${historySubTab==='transfers'?'active':''}" onclick="setHistorySubTab('transfers')">🔄 Transferências</button>
     <button class="subtab-btn ${historySubTab==='orgs'?'active':''}" onclick="setHistorySubTab('orgs')">👑 Hall da Fama</button>
+    <button class="subtab-btn ${historySubTab==='charts'?'active':''}" onclick="setHistorySubTab('charts')">📈 Gráficos</button>
   </div>`;
 
   if (historySubTab === 'tournaments') {
@@ -2233,7 +2536,7 @@ function renderHistoryTab(el) {
       });
     }
     html += `</div>`;
-  } else {
+  } else if (historySubTab === 'orgs') {
     const all = getAllRankings().sort((a, b) => (b.titles.major*100 + (b.titles.ts||0)*30 + b.titles.t1*15 + b.titles.t2*3) - (a.titles.major*100 + (a.titles.ts||0)*30 + a.titles.t1*15 + a.titles.t2*3));
     html += `<div class="card"><h3 class="mb-8">Hall da Fama das Organizações</h3>
       <div class="table-wrap"><table class="data-table">
@@ -2247,8 +2550,29 @@ function renderHistoryTab(el) {
       </tr>`;
     });
     html += `</tbody></table></div></div>`;
+  } else if (historySubTab === 'charts') {
+    html += `<div class="card">
+      <div class="flex-between mb-6"><h3>Fluxo de Caixa ($)</h3><span class="badge badge-green">${fmtMoneyFull(G.cash)}</span></div>
+      <div class="chart-box"><canvas id="cash-evo-chart"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="flex-between mb-6"><h3>Evolução de Pontos HLTV (52 Semanas)</h3><span class="badge badge-amber">${getUserPoints()} pts</span></div>
+      <div class="chart-box"><canvas id="pts-evo-chart"></canvas></div>
+    </div>`;
   }
   el.innerHTML = html;
+  if (historySubTab === 'charts') {
+    setTimeout(() => {
+      const ch = G.cashHistory || [];
+      const rh = G.rankHistory || [];
+      renderLineChart('cash-evo-chart', ch.map(x => x.label), ch.map(x => x.cash), {
+        label: 'Caixa ($)', color: '#22c55e', fill: 'rgba(34,197,94,0.16)', tickFmt: v => fmtMoney(v)
+      });
+      renderLineChart('pts-evo-chart', rh.map(x => x.label), rh.map(x => x.pts), {
+        label: 'Pontos HLTV', color: '#f59e0b', fill: 'rgba(245,158,11,0.16)', min: 0
+      });
+    }, 20);
+  }
 }
 function setHistorySubTab(s) { historySubTab = s; renderCurrentTab(); }
 
@@ -2295,7 +2619,7 @@ function renderVetoUI(el) {
     else if (st === 'pick-user') { cls = 'state-pick-user'; badge = '<span class="badge badge-green">Seu Pick</span>'; }
     else if (st === 'pick-opp') { cls = 'state-pick-opp'; badge = '<span class="badge badge-amber">Pick Adv.</span>'; }
     else if (st === 'decider') { cls = 'state-decider'; badge = '<span class="badge badge-blue">Decider</span>'; }
-    html += `<button class="map-veto-card ${cls}" ${(!isUser || st) ? 'disabled' : ''} onclick="userVetoSelect('${m}')">
+    html += `<button class="map-veto-card map-bg-${m} ${cls}" ${(!isUser || st) ? 'disabled' : ''} onclick="userVetoSelect('${m}')">
       <div class="map-name-white">${m}</div>
       <div class="text-xs text-muted mb-6">${meta.label} • <strong style="color:#fff">${prof}%</strong></div>
       <div class="bar-wrap mb-8"><div class="bar-fill" style="width:${prof}%;background:#38bdf8"></div></div>
