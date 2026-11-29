@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>CS2 Pro Manager v12</title>
+<title>CS2 Pro Manager v13</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -547,7 +547,7 @@ const SafeStorage = (() => {
     remove(k) { try { window.localStorage.removeItem(k); } catch (e) { delete mem[k]; } }
   };
 })();
-const SAVE_KEY = 'cs2_pro_manager_save_v12';
+const SAVE_KEY = 'cs2_pro_manager_save_v13';
 
 /* =========================================================
    2. CONSTANTS & 2026 PRO DATABASE (CLEAR TIER GAP)
@@ -775,8 +775,17 @@ function getBuyoutCost(p) {
   if (p.teamTag === 'USER') {
     return Math.max(0, Math.round((p.contractWeeks || 0) * p.salary));
   }
-  // Jogadores de clubes da IA: preço de transferência = Valor de Mercado dinâmico
-  return getMarketValue(p);
+  // Jogadores de clubes da IA: Valor de Mercado (com 20% de desconto se estiverem listados como excedentes)
+  const base = getMarketValue(p);
+  return p.listed ? Math.round(base * 0.80) : base;
+}
+
+function isTransferLocked(p) {
+  return (p.transferLockWeeks || 0) > 0 && !p.listed;
+}
+
+function isShuffleWindow(week) {
+  return (week >= 24 && week <= 26) || (week >= 49 && week <= 52);
 }
 
 function getRenewalRaisePct(ovr) {
@@ -1302,55 +1311,82 @@ function getAllRankings() {
 }
 function getUserRank() { return getAllRankings().findIndex(r => r.isUser) + 1; }
 
-function getPlayerInterest(p, isBenchAI = false) {
-  const userRank = getUserRank();
+function getClubInterestForPlayer(p, buyerRank, buyerOvr, isBenchAI = false) {
   const isFA = !p.teamTag;
 
-  // Base max acceptable rank by OVR
+  // 1. Limite rígido de diferença de OVR (evita estrela 86 em declínio ir para time <70 OVR)
+  let maxOvrGap = 4;
+  if (p.age <= 21) maxOvrGap = 4;       // Prodígio
+  else if (p.age <= 24) maxOvrGap = 6;  // Ascensão
+  else if (p.age <= 27) maxOvrGap = 8;  // Auge
+  else if (p.age <= 30) maxOvrGap = 10; // Veterano
+  else maxOvrGap = 12;                  // Declínio (31+): ainda exige clube próximo do seu nível
+
+  if (isFA) maxOvrGap += 2;
+  else if (isBenchAI || p.listed) maxOvrGap += 2;
+
+  const ovrGap = p.ovr - buyerOvr;
+  if (ovrGap > maxOvrGap + 3) {
+    const minReqOvr = p.ovr - maxOvrGap;
+    return {
+      level: 'LOW', label: '🔴 Sem Interesse', badge: 'badge-red', maxRank: 1,
+      reason: `${p.name} (OVR ${p.ovr}, ${p.age}a) rejeitou: exige um elenco de pelo menos ~${minReqOvr} OVR (seu: ${buyerOvr}).`
+    };
+  }
+
+  // 2. Exigência de Ranking HLTV por OVR e Idade
   let maxRank = 50;
-  if (p.ovr >= 85) maxRank = 12;
-  else if (p.ovr >= 78) maxRank = 20;
-  else if (p.ovr >= 72) maxRank = 28;
-  else if (p.ovr >= 65) maxRank = 36;
+  if (p.ovr >= 85) maxRank = 10;
+  else if (p.ovr >= 78) maxRank = 18;
+  else if (p.ovr >= 72) maxRank = 26;
+  else if (p.ovr >= 65) maxRank = 34;
   else maxRank = 50;
 
-  // Age tolerance (Ambition vs Veteran/Decline)
-  if (p.age <= 21) maxRank -= 3;       // Prodígio: muito exigente
-  else if (p.age <= 24) maxRank -= 1;  // Ascensão: exigente
-  else if (p.age <= 27) maxRank += 2;  // Auge: tolerância moderada
-  else if (p.age <= 30) maxRank += 12; // Veterano: alta tolerância
-  else maxRank += 30;                  // Declínio (31+): quase sempre aceita
+  if (p.age <= 21) maxRank -= 2;
+  else if (p.age <= 24) maxRank -= 1;
+  else if (p.age <= 27) maxRank += 2;
+  else if (p.age <= 30) maxRank += 7;
+  else maxRank += 12; // Declínio: tolerância moderada, não aceita qualquer time
 
-  // Contract / Squad status tolerance
-  if (isFA) maxRank += 14;
-  else if (isBenchAI) maxRank += 10;
+  if (isFA) maxRank += 8;
+  else if (isBenchAI || p.listed) maxRank += 6;
 
-  // If starter at a much higher-ranked club, extra resistance
-  let clubRank = 50;
-  if (!isFA && !isBenchAI) {
+  // Resistência extra se for titular em clube muito acima no ranking
+  if (!isFA && !isBenchAI && !p.listed) {
     const rankings = getAllRankings();
     const clubIdx = rankings.findIndex(r => r.tag === p.teamTag);
-    if (clubIdx !== -1) clubRank = clubIdx + 1;
-    if (clubRank <= 15 && userRank > clubRank + 10 && p.age <= 27) {
+    const clubRank = clubIdx !== -1 ? clubIdx + 1 : 50;
+    if (clubRank <= 15 && buyerRank > clubRank + 10 && p.age <= 29) {
       maxRank = Math.min(maxRank, clubRank + 8);
     }
   }
 
-  maxRank = clamp(maxRank, 5, 60);
+  maxRank = clamp(maxRank, 5, 55);
 
-  if (userRank <= maxRank) {
-    return { level: 'HIGH', label: '🟢 Interessado', badge: 'badge-green', maxRank, reason: '' };
-  }
-  if (userRank <= maxRank + 6) {
+  if (ovrGap > maxOvrGap) {
     return {
       level: 'MED', label: '🟡 Difícil', badge: 'badge-amber', maxRank,
-      reason: `${p.name} (${p.age}a) hesita em jogar fora do Top ${maxRank} (seu clube é #${userRank}).`
+      reason: `${p.name} (OVR ${p.ovr}) acha o nível do elenco (${buyerOvr} OVR) abaixo do ideal.`
+    };
+  }
+
+  if (buyerRank <= maxRank) {
+    return { level: 'HIGH', label: '🟢 Interessado', badge: 'badge-green', maxRank, reason: '' };
+  }
+  if (buyerRank <= maxRank + 5) {
+    return {
+      level: 'MED', label: '🟡 Difícil', badge: 'badge-amber', maxRank,
+      reason: `${p.name} (${p.age}a) hesita em jogar fora do Top ${maxRank} (seu clube é #${buyerRank}).`
     };
   }
   return {
     level: 'LOW', label: '🔴 Sem Interesse', badge: 'badge-red', maxRank,
-    reason: `${p.name} (${p.age}a, OVR ${p.ovr}) rejeitou: não tem interesse em clube fora do Top ${maxRank} (seu: #${userRank}).`
+    reason: `${p.name} (${p.age}a, OVR ${p.ovr}) rejeitou: não tem interesse em clube fora do Top ${maxRank} (seu: #${buyerRank}).`
   };
+}
+
+function getPlayerInterest(p, isBenchAI = false) {
+  return getClubInterestForPlayer(p, getUserRank(), getUserOvr(), isBenchAI);
 }
 
 function initWeekEvents() {
@@ -1436,47 +1472,78 @@ function simulateAIEcosystemForWeek() {
     }
   });
 
-  // 2. AI Economy, Weekly Training, XP & Proactive Starter Renewals
+  // 2. AI Economy, Weekly Training, XP, Lock Countdown, Surplus Listing & Proactive Renewals
   G.aiTeams.forEach(ai => {
     const payroll = ai.players.reduce((s, p) => s + p.salary, 0) + ai.bench.reduce((s, p) => s + Math.round(p.salary * 0.5), 0);
     ai.cash = clamp(ai.cash + Math.round(payroll * 0.86) - payroll, 15000, 3500000);
     ai.players.forEach(p => {
       grantPlayerXP(p, rand(18, 32), null, ai.ovr);
       if (p.contractWeeks > 0) p.contractWeeks--;
-      // Proactively renew starters before contract drops below 32 weeks so buyout stays high
-      if (p.contractWeeks < 32 && Math.random() < 0.72) {
-        p.contractWeeks = rand(46, 56);
-      } else if (p.contractWeeks <= 0) {
-        p.contractWeeks = rand(42, 54);
-      }
+    if ((p.transferLockWeeks || 0) > 0) p.transferLockWeeks--;
+      if ((p.transferLockWeeks || 0) > 0) p.transferLockWeeks--;
+      if (p.contractWeeks < 32 && Math.random() < 0.72) p.contractWeeks = rand(46, 56);
+      else if (p.contractWeeks <= 0) p.contractWeeks = rand(42, 54);
+      p.listed = false;
       recalcPlayerMetrics(p);
     });
-    ai.bench.forEach(p => {
+    ai.bench.forEach((p, bIdx) => {
       grantPlayerXP(p, rand(12, 22), null, ai.ovr);
       if (p.contractWeeks > 0) p.contractWeeks--;
+      if ((p.transferLockWeeks || 0) > 0) p.transferLockWeeks--;
       if (p.contractWeeks <= 0) p.contractWeeks = rand(26, 44);
+      // Listagem automática de excedentes do banco (gera barganhas com 20% de desconto)
+      if (!p.listed && (ai.bench.length >= 2 || Math.random() < 0.25)) {
+        p.listed = true;
+      }
       recalcPlayerMetrics(p);
     });
     ai.ovr = Math.round(ai.players.reduce((s, p) => s + p.ovr, 0) / 5);
   });
 
-  // 3A. AI Poaching User's Starters via Buyout (NO cash restriction for AI!)
+  const shuffleActive = isShuffleWindow(G.week);
+  const rankingsNow = getAllRankings();
+  const getAIRank = (aiId) => {
+    const idx = rankingsNow.findIndex(r => r.id === aiId);
+    return idx !== -1 ? idx + 1 : 35;
+  };
+
+  // Detector de carências de um time da IA (posição errada ou jogador mais fraco)
+  const detectAINeed = (ai) => {
+    // 1. Posição improvisada / faltando
+    for (let i = 0; i < ai.players.length; i++) {
+      if (ai.players[i].role !== ROLES[i]) {
+        return { weakIdx: i, weak: ai.players[i], neededRole: ROLES[i], urgent: true };
+      }
+    }
+    // 2. Elo mais fraco em OVR
+    const weakIdx = ai.players.reduce((mi, p, i, arr) => p.ovr < arr[mi].ovr ? i : mi, 0);
+    const weak = ai.players[weakIdx];
+    return { weakIdx, weak, neededRole: ROLES[weakIdx], urgent: (ai.ovr - weak.ovr) >= 4 };
+  };
+
+  // 3A. AI Poaching User's Starters via Buyout (respeita trava de 10 semanas e interesse!)
   G.poachAlerts = [];
   const activeStarterIndices = G.starters.map((p, i) => p ? i : -1).filter(i => i !== -1);
-  if (activeStarterIndices.length > 0 && Math.random() < 0.24) {
+  const poachChance = shuffleActive ? 0.32 : 0.18;
+  if (activeStarterIndices.length > 0 && Math.random() < poachChance) {
     const topAIs = G.aiTeams.filter(t => t.tier === 'TS' || t.tier === 'T1');
     const buyer = topAIs[rand(0, topAIs.length - 1)];
     if (buyer) {
-      const weakIdx = buyer.players.reduce((mi, p, i, arr) => p.ovr < arr[mi].ovr ? i : mi, 0);
-      const neededRole = buyer.players[weakIdx].role;
-      const weakOvr = buyer.players[weakIdx].ovr;
-      const canBuyFromUser = (pl) => pl && !(pl.noBuybackTags && pl.noBuybackTags.includes(buyer.tag));
-      let targetIdx = G.starters.findIndex(p => canBuyFromUser(p) && p.role === neededRole && p.ovr >= weakOvr - 2);
+      const need = detectAINeed(buyer);
+      const buyerRank = getAIRank(buyer.id);
+      const canBuyFromUser = (pl) => {
+        if (!pl) return false;
+        if (isTransferLocked(pl)) return false; // Respeita trava de 10 semanas!
+        if (pl.noBuybackTags && pl.noBuybackTags.includes(buyer.tag)) return false;
+        const intr = getClubInterestForPlayer(pl, buyerRank, buyer.ovr, false);
+        return intr.level === 'HIGH';
+      };
+      let targetIdx = G.starters.findIndex(p => canBuyFromUser(p) && p.role === need.neededRole && p.ovr >= need.weak.ovr - 1);
       if (targetIdx === -1) {
         const eligibleIndices = activeStarterIndices.filter(idx => canBuyFromUser(G.starters[idx]));
         if (eligibleIndices.length) {
           const bestUserIdx = eligibleIndices.reduce((bi, idx) => G.starters[idx].ovr > G.starters[bi].ovr ? idx : bi, eligibleIndices[0]);
-          if (G.starters[bestUserIdx].ovr >= weakOvr - 1) targetIdx = bestUserIdx;
+          if (G.starters[bestUserIdx].ovr >= need.weak.ovr) targetIdx = bestUserIdx;
         }
       }
       if (targetIdx !== -1) {
@@ -1485,11 +1552,13 @@ function simulateAIEcosystemForWeek() {
         G.cash += buyout;
         const sub = removeStarterAtSlot(targetIdx);
 
-        const replaced = buyer.players[weakIdx];
-        replaced.teamTag = buyer.tag;
+        const replaced = buyer.players[need.weakIdx];
+        replaced.teamTag = buyer.tag; replaced.listed = true;
         buyer.bench.push(replaced);
-        p.teamTag = buyer.tag; p.contractWeeks = rand(44, 54); p.listed = false; recalcPlayerMetrics(p);
-        buyer.players[weakIdx] = p;
+        p.teamTag = buyer.tag; p.contractWeeks = rand(44, 54); p.listed = false;
+        p.transferLockWeeks = 10; // Trava de 10 semanas!
+        recalcPlayerMetrics(p);
+        buyer.players[need.weakIdx] = p;
         buyer.ovr = Math.round(buyer.players.reduce((s, x) => s + x.ovr, 0) / 5);
 
         const subNote = sub
@@ -1503,52 +1572,65 @@ function simulateAIEcosystemForWeek() {
     }
   }
 
-  // Helper for AI-to-AI active recruitment (supports urgent replacements & domino market)
+  // Helper para transferências IA -> IA (com Trava 10s, Interesse Realista e Seleção Variada Top 3-5)
   const executeAIToAITransfer = (buyer, isUrgent = false) => {
-    const weakIdx = buyer.players.reduce((mi, p, i, arr) => p.ovr < arr[mi].ovr ? i : mi, 0);
-    const weak = buyer.players[weakIdx];
-    const neededRole = weak.role;
+    const need = detectAINeed(buyer);
+    const buyerRank = getAIRank(buyer.id);
     const sellers = G.aiTeams.filter(t => t.id !== buyer.id).sort(() => Math.random() - 0.5);
-    const scanLimit = isUrgent ? sellers.length : 8;
+    const candidates = [];
 
-    let bestMatch = null;
-    for (let s = 0; s < Math.min(scanLimit, sellers.length); s++) {
+    for (let s = 0; s < sellers.length; s++) {
       const seller = sellers[s];
-      // Look for a strong starter in the same role (or any strong upgrade if urgent)
-      for (let i = 0; i < seller.players.length; i++) {
-        const cand = seller.players[i];
-        const roleOk = cand.role === neededRole || (isUrgent && cand.ovr >= weak.ovr + 6);
+      const checkPool = [
+        ...seller.players.map((p, idx) => ({ p, idx, fromBench: false })),
+        ...seller.bench.map((p, idx) => ({ p, idx, fromBench: true }))
+      ];
+      for (const item of checkPool) {
+        const cand = item.p;
+        if (isTransferLocked(cand)) continue; // Trava de 10 semanas!
+        const roleOk = cand.role === need.neededRole || (isUrgent && cand.ovr >= need.weak.ovr + 5);
+        if (!roleOk || cand.ovr < need.weak.ovr + 2) continue;
         const fee = getBuyoutCost(cand);
         const canAfford = buyer.cash >= fee || (isUrgent && buyer.cash >= fee * 0.65);
-        if (roleOk && cand.ovr >= weak.ovr + 2 && canAfford) {
-          if (!bestMatch || cand.ovr > bestMatch.cand.ovr) {
-            bestMatch = { seller, candIdx: i, cand, fee };
-          }
-        }
+        if (!canAfford) continue;
+        // Regra de Interesse/Prestígio também entre clubes da IA!
+        const intr = getClubInterestForPlayer(cand, buyerRank, buyer.ovr, item.fromBench);
+        if (intr.level === 'LOW') continue;
+        if (intr.level === 'MED' && Math.random() < 0.55) continue;
+        candidates.push({ seller, candIdx: item.idx, fromBench: item.fromBench, cand, fee });
       }
-      if (bestMatch && !isUrgent) break;
+      if (candidates.length >= 10) break;
     }
 
-    if (!bestMatch) return false;
-    const { seller, candIdx, cand: bought, fee } = bestMatch;
+    if (!candidates.length) return false;
+    // Escolhe aleatoriamente entre os 3 a 5 melhores candidatos (evita monopólio de 1 único jogador!)
+    candidates.sort((a, b) => b.cand.ovr - a.cand.ovr);
+    const topSlice = candidates.slice(0, Math.min(5, candidates.length));
+    const chosen = topSlice[rand(0, topSlice.length - 1)];
+    const { seller, candIdx, fromBench, cand: bought, fee } = chosen;
+
     buyer.cash = Math.max(15000, buyer.cash - fee);
     seller.cash += fee;
 
-    // Seller replaces temporarily from bench or newgen, and triggers domino urgency if they lost a strong player!
-    const lostStrong = bought.ovr >= seller.ovr - 1;
-    const sellerRep = seller.bench.length ? seller.bench.shift() : generateNewgen(50, 60);
-    sellerRep.teamTag = seller.tag; sellerRep.contractWeeks = rand(36, 52); recalcPlayerMetrics(sellerRep);
-    seller.players[candIdx] = sellerRep;
-    seller.ovr = Math.round(seller.players.reduce((s, p) => s + p.ovr, 0) / 5);
-    if (lostStrong && (seller.tier === 'TS' || seller.tier === 'T1')) {
-      seller.transferUrgency = Math.max(seller.transferUrgency || 0, 2);
+    if (fromBench) {
+      seller.bench.splice(candIdx, 1);
+    } else {
+      const lostStrong = bought.ovr >= seller.ovr - 1;
+      const sellerRep = seller.bench.length ? seller.bench.shift() : generateNewgen(50, 60);
+      sellerRep.teamTag = seller.tag; sellerRep.contractWeeks = rand(36, 52); sellerRep.listed = false;
+      recalcPlayerMetrics(sellerRep);
+      seller.players[candIdx] = sellerRep;
+      seller.ovr = Math.round(seller.players.reduce((s, p) => s + p.ovr, 0) / 5);
+      if (lostStrong) seller.transferUrgency = Math.max(seller.transferUrgency || 0, 2);
     }
 
-    // Buyer installs new signing and releases/benches the weak link
-    weak.teamTag = null; weak.contractWeeks = 0; recalcPlayerMetrics(weak);
-    G.freeAgents.push(weak);
-    bought.teamTag = buyer.tag; bought.contractWeeks = rand(44, 54); recalcPlayerMetrics(bought);
-    buyer.players[weakIdx] = bought;
+    // Buyer move jogador substituído para banco (listado) ou FA
+    need.weak.teamTag = null; need.weak.contractWeeks = 0; need.weak.listed = false; recalcPlayerMetrics(need.weak);
+    G.freeAgents.push(need.weak);
+    bought.teamTag = buyer.tag; bought.contractWeeks = rand(44, 54); bought.listed = false;
+    bought.transferLockWeeks = 10; // Trava de 10 semanas!
+    recalcPlayerMetrics(bought);
+    buyer.players[need.weakIdx] = bought;
     buyer.ovr = Math.round(buyer.players.reduce((s, p) => s + p.ovr, 0) / 5);
 
     const tagIcon = isUrgent ? '🔥' : '💼';
@@ -1558,51 +1640,74 @@ function simulateAIEcosystemForWeek() {
     return true;
   };
 
-  // 3B.1 Urgent Replacements (clubs that recently lost a good player aggressively hunt replacements!)
+  // Helper para IA contratar Free Agent para carência específica
+  const executeAIFreeAgentSigning = (ai) => {
+    if (G.freeAgents.length < 3) return false;
+    const need = detectAINeed(ai);
+    const aiRank = getAIRank(ai.id);
+    const validFAs = G.freeAgents
+      .map((fa, idx) => ({ fa, idx }))
+      .filter(({ fa }) => {
+        if (isTransferLocked(fa)) return false;
+        if (ai.cash < fa.salary * 2) return false;
+        const roleOk = fa.role === need.neededRole || fa.ovr >= need.weak.ovr + 3;
+        if (!roleOk || fa.ovr < need.weak.ovr + 1) return false;
+        const intr = getClubInterestForPlayer(fa, aiRank, ai.ovr, false);
+        return intr.level !== 'LOW';
+      })
+      .sort((a, b) => b.fa.ovr - a.fa.ovr);
+
+    if (!validFAs.length) return false;
+    const pick = validFAs[rand(0, Math.min(2, validFAs.length - 1))];
+    const signed = G.freeAgents.splice(pick.idx, 1)[0];
+    const fee = signed.salary * 2;
+    ai.cash = Math.max(10000, ai.cash - fee);
+    signed.teamTag = ai.tag; signed.contractWeeks = rand(36, 52); signed.listed = false;
+    signed.transferLockWeeks = 10; // Trava de 10 semanas!
+    recalcPlayerMetrics(signed);
+    need.weak.teamTag = null; need.weak.contractWeeks = 0; need.weak.listed = false; recalcPlayerMetrics(need.weak);
+    ai.players[need.weakIdx] = signed;
+    G.freeAgents.push(need.weak);
+    ai.ovr = Math.round(ai.players.reduce((s, p) => s + p.ovr, 0) / 5);
+    const msg = `🔄 [${ai.tag}] ${ai.name} contratou ${getFlagEmoji(signed.nat)} ${signed.name} (OVR ${signed.ovr}, ${signed.role}) como Free Agent (luvas ${fmtMoney(fee)}) e liberou ${need.weak.name}.`;
+    G.transferLog.push({ year: G.year, week: G.week, text: msg, buyerId: ai.id });
+    G.newsLog.push({ year: G.year, week: G.week, text: msg });
+    return true;
+  };
+
+  // 3B.1 Urgent Replacements (clubes de qualquer tier que perderam titular forte)
   let urgentDone = 0;
+  const maxUrgent = shuffleActive ? 5 : 3;
   G.aiTeams.forEach(ai => {
-    if ((ai.transferUrgency || 0) > 0 && urgentDone < 3) {
+    if ((ai.transferUrgency || 0) > 0 && urgentDone < maxUrgent) {
       if (Math.random() < 0.85) {
-        const boughtOk = executeAIToAITransfer(ai, true);
-        if (boughtOk) {
-          ai.transferUrgency = Math.max(0, ai.transferUrgency - 2);
-          urgentDone++;
-        } else {
-          ai.transferUrgency--;
-        }
-      } else {
-        ai.transferUrgency--;
-      }
+        const boughtOk = executeAIToAITransfer(ai, true) || executeAIFreeAgentSigning(ai);
+        if (boughtOk) { ai.transferUrgency = Math.max(0, ai.transferUrgency - 2); urgentDone++; }
+        else ai.transferUrgency--;
+      } else ai.transferUrgency--;
     }
   });
 
-  // 3B.2 Regular AI-to-AI Transfers (keeping the market active)
-  if (Math.random() < 0.65) {
-    const buyer = G.aiTeams[rand(0, G.aiTeams.length - 1)];
-    executeAIToAITransfer(buyer, false);
+  // 3B.2 Atividade dedicada para Tier 1 / Tier S (dobrada em janelas de Roster Shuffle!)
+  const eliteTries = shuffleActive ? 3 : 1;
+  const eliteTeams = G.aiTeams.filter(t => t.tier === 'TS' || t.tier === 'T1');
+  for (let i = 0; i < eliteTries; i++) {
+    if (Math.random() < (shuffleActive ? 0.85 : 0.55) && eliteTeams.length) {
+      const buyer = eliteTeams[rand(0, eliteTeams.length - 1)];
+      if (!executeAIToAITransfer(buyer, false)) executeAIFreeAgentSigning(buyer);
+    }
   }
 
-  // 3C. AI Free Agent Signings (targeting positional weakness)
-  for (let tries = 0; tries < 2; tries++) {
-    if (Math.random() < 0.45 && G.freeAgents.length > 5) {
-      const ai = G.aiTeams[rand(0, G.aiTeams.length - 1)];
-      const weakIdx = ai.players.reduce((mi, p, i, arr) => p.ovr < arr[mi].ovr ? i : mi, 0);
-      const weak = ai.players[weakIdx];
-      const neededRole = weak.role;
-      let faIdx = G.freeAgents.findIndex(fa => fa.role === neededRole && fa.ovr >= weak.ovr + 1 && ai.cash >= fa.salary * 2);
-      if (faIdx === -1) faIdx = G.freeAgents.findIndex(fa => fa.ovr >= weak.ovr + 2 && ai.cash >= fa.salary * 2);
-      if (faIdx !== -1) {
-        const signed = G.freeAgents.splice(faIdx, 1)[0];
-        const fee = signed.salary * 2;
-        ai.cash -= fee;
-        signed.teamTag = ai.tag; signed.contractWeeks = rand(36, 52); recalcPlayerMetrics(signed);
-        weak.teamTag = null; weak.contractWeeks = 0; recalcPlayerMetrics(weak);
-        ai.players[weakIdx] = signed;
-        G.freeAgents.push(weak);
-        ai.ovr = Math.round(ai.players.reduce((s, p) => s + p.ovr, 0) / 5);
-        const msg = `🔄 [${ai.tag}] ${ai.name} contratou ${getFlagEmoji(signed.nat)} ${signed.name} (OVR ${signed.ovr}, ${signed.role}) como Free Agent (luvas ${fmtMoney(fee)}) e liberou ${weak.name}.`;
-        G.transferLog.push({ year: G.year, week: G.week, text: msg, buyerId: ai.id });
-        G.newsLog.push({ year: G.year, week: G.week, text: msg });
+  // 3B.3 Piso de Atividade Dedicado para Clubes Tier 2 (garante mercado vivo na base!)
+  const t2Tries = shuffleActive ? 4 : 2;
+  const t2Teams = G.aiTeams.filter(t => t.tier === 'T2');
+  for (let i = 0; i < t2Tries; i++) {
+    if (Math.random() < (shuffleActive ? 0.90 : 0.72) && t2Teams.length) {
+      const buyer = t2Teams[rand(0, t2Teams.length - 1)];
+      if (Math.random() < 0.55) {
+        if (!executeAIToAITransfer(buyer, false)) executeAIFreeAgentSigning(buyer);
+      } else {
+        if (!executeAIFreeAgentSigning(buyer)) executeAIToAITransfer(buyer, false);
       }
     }
   }
@@ -1923,7 +2028,7 @@ function handleSaveFileUpload(ev) {
    ========================================================= */
 function saveGame() { if (!G) return; try { SafeStorage.set(SAVE_KEY, JSON.stringify(G)); } catch (e) {} }
 function loadGame() {
-  const raw = SafeStorage.get(SAVE_KEY) || SafeStorage.get('cs2_pro_manager_save_v11') || SafeStorage.get('cs2_pro_manager_save_v10') || SafeStorage.get('cs2_pro_manager_save_v9') || SafeStorage.get('cs2_pro_manager_save_v8') || SafeStorage.get('cs2_pro_manager_save_v7') || SafeStorage.get('cs2_pro_manager_save_v6') || SafeStorage.get('cs2_pro_manager_save_v5') || SafeStorage.get('cs2_pro_manager_save_v4');
+  const raw = SafeStorage.get(SAVE_KEY) || SafeStorage.get('cs2_pro_manager_save_v12') || SafeStorage.get('cs2_pro_manager_save_v11') || SafeStorage.get('cs2_pro_manager_save_v10') || SafeStorage.get('cs2_pro_manager_save_v9') || SafeStorage.get('cs2_pro_manager_save_v8') || SafeStorage.get('cs2_pro_manager_save_v7') || SafeStorage.get('cs2_pro_manager_save_v6') || SafeStorage.get('cs2_pro_manager_save_v5') || SafeStorage.get('cs2_pro_manager_save_v4');
   if (!raw) return false;
   try {
     const parsed = JSON.parse(raw);
@@ -2053,6 +2158,16 @@ function renderHomeTab(el) {
         </div>
       </div>`;
     });
+  }
+
+  if (isShuffleWindow(G.week)) {
+    html += `<div class="card card-accent" style="background:linear-gradient(145deg, rgba(168,85,247,0.18), #111624)">
+      <div class="flex-between">
+        <strong style="color:#d8b4fe">🔥 JANELA DE ROSTER SHUFFLE ABERTA</strong>
+        <span class="badge badge-purple">Pós-Major</span>
+      </div>
+      <p class="text-xs text-muted mt-6">O mercado mundial está aquecido! Clubes de todos os tiers estão reformulando seus elencos.</p>
+    </div>`;
   }
 
   html += `<div class="card">
@@ -2397,7 +2512,7 @@ function renderPlayerCard(p, isStarter, slotIdx = -1) {
           <div class="flex gap-6 mt-6 flex-wrap">
             <span class="badge badge-blue">${p.role}</span>
             <span class="badge ${ageSt.badge}">${ageSt.label}</span>
-            ${p.listed ? '<span class="badge badge-amber">Listado</span>' : ''}
+            ${p.listed ? '<span class="badge badge-amber">Listado</span>' : ''}${(p.transferLockWeeks > 0 && !p.listed) ? `<span class="badge badge-gray">🔒 ${p.transferLockWeeks}s</span>` : ''}
             ${lowMorale ? '<span class="badge badge-red">⚠️ Moral Baixa</span>' : ''}${(ageSt.growthMult > 0 && getTeamEnvXpMult(p, getUserOvr()) > 1) ? `<span class="badge badge-purple">🚀 Mentoria ${getTeamEnvXpMult(p, getUserOvr())}x</span>` : ''}
           </div>
         </div>
@@ -2731,13 +2846,21 @@ function renderMarketTab(el) {
     pageItems.forEach(p => {
       const cost = getCost(p);
       const ageSt = getAgeStage(p.age);
+      const locked = isTransferLocked(p);
+      const intr = getPlayerInterest(p, p.isBenchAI);
       html += `<div class="player-card">
         <div class="flex gap-8" style="align-items:center">
           <div class="ovr-circle ovr-clickable ${getOvrTier(p.ovr).cls}" title="Ver Gráfico Radar (${getOvrTier(p.ovr).label})" onclick="openPlayerModal('${p.id}')">${p.ovr}</div>
           <div>
             <div style="font-weight:800">${getFlag(p.nat)} ${p.name} <span class="text-xs text-muted">(${p.age}a)</span></div>
             <div class="text-xs text-muted ${p.clubId ? 'clickable-team' : ''}" ${p.clubId ? `onclick="openTeamModal('${p.clubId}')"` : ''}>${p.clubName}</div>
-            <div class="flex gap-6 mt-6 flex-wrap"><span class="badge badge-blue">${p.role}</span><span class="badge ${ageSt.badge}">${ageSt.label}</span><span class="badge ${getPlayerInterest(p, p.isBenchAI).badge}">${getPlayerInterest(p, p.isBenchAI).label}</span></div>
+            <div class="flex gap-6 mt-6 flex-wrap">
+              <span class="badge badge-blue">${p.role}</span>
+              <span class="badge ${ageSt.badge}">${ageSt.label}</span>
+              <span class="badge ${intr.badge}">${intr.label}</span>
+              ${p.teamTag && p.listed ? '<span class="badge badge-green">🏷️ Listado (-20%)</span>' : ''}
+              ${locked ? `<span class="badge badge-red">🔒 Recém-contratado (${p.transferLockWeeks}s)</span>` : ''}
+            </div>
           </div>
         </div>
         <div class="attr-row">
@@ -2747,8 +2870,8 @@ function renderMarketTab(el) {
           <div class="attr-box"><span>CLUTCH</span><strong>${p.clutch}</strong></div>
         </div>
         <div class="text-xs text-muted">Salário: ${fmtMoneyFull(p.salary)}/sem ${p.teamTag ? `• Contrato: ${p.contractWeeks} sem` : ''}</div>
-        <div class="text-xs mt-6">${p.teamTag ? `Valor de Mercado: <strong>${fmtMoneyFull(cost)}</strong>` : `Luvas (2x sal.): <strong>${fmtMoneyFull(cost)}</strong>`}</div>
-        <button class="btn-green btn-sm btn-full mt-8" onclick="buyPlayer('${p.id}', ${p.teamTag ? `'${p.teamTag}'` : 'null'})">CONTRATAR (${fmtMoney(cost)})</button>
+        <div class="text-xs mt-6">${p.teamTag ? `Valor de Mercado${p.listed ? ' (-20%)' : ''}: <strong>${fmtMoneyFull(cost)}</strong>` : `Luvas (2x sal.): <strong>${fmtMoneyFull(cost)}</strong>`}</div>
+        <button class="btn-green btn-sm btn-full mt-8" ${locked ? 'disabled' : ''} onclick="buyPlayer('${p.id}', ${p.teamTag ? `'${p.teamTag}'` : 'null'})">${locked ? `🔒 BLOQUEADO (${p.transferLockWeeks}s)` : `CONTRATAR (${fmtMoney(cost)})`}</button>
       </div>`;
     });
     html += `</div>`;
@@ -2782,6 +2905,7 @@ function buyPlayer(pid, teamTag) {
     if (idx === -1) { idx = club.bench.findIndex(p => p.id === pid); fromBench = true; }
     if (idx === -1) return;
     player = fromBench ? club.bench[idx] : club.players[idx];
+    if (isTransferLocked(player)) return showToast(`${player.name} foi contratado recentemente (trava de ${player.transferLockWeeks} sem).`);
     const interest = getPlayerInterest(player, fromBench);
     if (interest.level === 'LOW') return showToast(interest.reason);
     if (interest.level === 'MED' && Math.random() < 0.65) return showToast('Negociação recusada: ' + interest.reason);
@@ -2805,7 +2929,7 @@ function buyPlayer(pid, teamTag) {
       }
     }
   }
-  player.teamTag = 'USER'; player.contractWeeks = 36; player.listed = false; player.chem = 20; recalcPlayerMetrics(player);
+  player.teamTag = 'USER'; player.contractWeeks = 36; player.listed = false; player.chem = 20; player.transferLockWeeks = 10; recalcPlayerMetrics(player);
   ensureFiveStarterSlots();
   // Se houver slot titular vazio, preenche automaticamente (preferindo mesma função)
   let emptyIdx = G.starters.findIndex((s, i) => !s && ROLES[i] === player.role);
