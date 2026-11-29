@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>CS2 Pro Manager v17</title>
+<title>CS2 Pro Manager v18</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -649,7 +649,7 @@ const SafeStorage = (() => {
     remove(k) { try { window.localStorage.removeItem(k); } catch (e) { delete mem[k]; } }
   };
 })();
-const SAVE_KEY = 'cs2_pro_manager_save_v17';
+const SAVE_KEY = 'cs2_pro_manager_save_v18';
 
 /* =========================================================
    2. CONSTANTS & 2026 PRO DATABASE (CLEAR TIER GAP)
@@ -738,10 +738,10 @@ const REAL_TEAMS_DATA = [
 ];
 
 const STAGES = [
-  { name: 'Fase de Grupos', format: 'MD1', prizeMult: 0.10, ptsMult: 0.15 },
-  { name: 'Quartas de Final', format: 'MD3', prizeMult: 0.20, ptsMult: 0.30 },
-  { name: 'Semifinal', format: 'MD3', prizeMult: 0.40, ptsMult: 0.55 },
-  { name: 'Grande Final', format: 'MD3', prizeMult: 1.00, ptsMult: 1.00 }
+  { name: 'Fase de Grupos', format: 'MD1', prizeMult: 0.06, ptsMult: 0.10 },
+  { name: 'Quartas de Final', format: 'MD3', prizeMult: 0.12, ptsMult: 0.25 },
+  { name: 'Semifinal', format: 'MD3', prizeMult: 0.20, ptsMult: 0.40 },
+  { name: 'Grande Final', format: 'MD3', prizeMult: 0.44, ptsMult: 0.65 }
 ];
 
 // DNA completo de cada mapa: Tendência CT/TR + Estilo (Mira vs Utilitários)
@@ -1354,6 +1354,12 @@ function runAITournamentBracket(ev) {
   const tourneyStats = {};
   const isElite = ev.tier === 'MAJOR' || ev.tier === 'TS';
 
+  const gs = [
+    simulateFastAIMatch(field[0], field[4], 1, false, tourneyStats),
+    simulateFastAIMatch(field[1], field[5], 1, false, tourneyStats),
+    simulateFastAIMatch(field[2], field[6], 1, false, tourneyStats),
+    simulateFastAIMatch(field[3], field[7], 1, false, tourneyStats)
+  ];
   const qf = [
     simulateFastAIMatch(field[0], field[7], 2, false, tourneyStats),
     simulateFastAIMatch(field[3], field[4], 2, false, tourneyStats),
@@ -1380,7 +1386,7 @@ function runAITournamentBracket(ev) {
 
   return {
     champ, runner, semis, mvp,
-    bracket: { qf: qf.map(stripMatch), sf: sf.map(stripMatch), gf: stripMatch(gf) }
+    bracket: { gs: gs.map(stripMatch), qf: qf.map(stripMatch), sf: sf.map(stripMatch), gf: stripMatch(gf) }
   };
 }
 
@@ -2629,7 +2635,11 @@ function openTournamentModal(histIndex) {
       <div class="bracket-section">
         <div class="bracket-title">Quartas de Final</div>
         ${(h.bracket.qf || []).map(renderMatchBox).join('')}
-      </div>`;
+      </div>
+      ${(h.bracket.gs && h.bracket.gs.length) ? `<div class="bracket-section">
+        <div class="bracket-title">Fase de Grupos (MD1)</div>
+        ${h.bracket.gs.map(renderMatchBox).join('')}
+      </div>` : ''}`;
   }
 
   document.getElementById('tournament-modal-body').innerHTML = `
@@ -2715,7 +2725,7 @@ function handleSaveFileUpload(ev) {
    ========================================================= */
 function saveGame() { if (!G) return; try { SafeStorage.set(SAVE_KEY, JSON.stringify(G)); } catch (e) {} }
 function loadGame() {
-  const raw = SafeStorage.get(SAVE_KEY) || SafeStorage.get('cs2_pro_manager_save_v16') || SafeStorage.get('cs2_pro_manager_save_v15') || SafeStorage.get('cs2_pro_manager_save_v14') || SafeStorage.get('cs2_pro_manager_save_v13') || SafeStorage.get('cs2_pro_manager_save_v12') || SafeStorage.get('cs2_pro_manager_save_v11') || SafeStorage.get('cs2_pro_manager_save_v10') || SafeStorage.get('cs2_pro_manager_save_v9') || SafeStorage.get('cs2_pro_manager_save_v8') || SafeStorage.get('cs2_pro_manager_save_v7') || SafeStorage.get('cs2_pro_manager_save_v6') || SafeStorage.get('cs2_pro_manager_save_v5') || SafeStorage.get('cs2_pro_manager_save_v4');
+  const raw = SafeStorage.get(SAVE_KEY) || SafeStorage.get('cs2_pro_manager_save_v17') || SafeStorage.get('cs2_pro_manager_save_v16') || SafeStorage.get('cs2_pro_manager_save_v15') || SafeStorage.get('cs2_pro_manager_save_v14') || SafeStorage.get('cs2_pro_manager_save_v13') || SafeStorage.get('cs2_pro_manager_save_v12') || SafeStorage.get('cs2_pro_manager_save_v11') || SafeStorage.get('cs2_pro_manager_save_v10') || SafeStorage.get('cs2_pro_manager_save_v9') || SafeStorage.get('cs2_pro_manager_save_v8') || SafeStorage.get('cs2_pro_manager_save_v7') || SafeStorage.get('cs2_pro_manager_save_v6') || SafeStorage.get('cs2_pro_manager_save_v5') || SafeStorage.get('cs2_pro_manager_save_v4');
   if (!raw) return false;
   try {
     const parsed = JSON.parse(raw);
@@ -4377,10 +4387,16 @@ function finishSeries() {
       scoreA: m.scoreA, scoreB: m.scoreB, mapScores: m.mapScores
     });
 
-    // Construir chaveamento completo integrando as partidas reais do usuário
+    // Construir chaveamento completo integrando as partidas reais do usuário (incluindo Fase de Grupos!)
+    const gsUser = t.userMatches.find(m => m.stage === 0);
     const qfUser = t.userMatches.find(m => m.stage === 1);
     const sfUser = t.userMatches.find(m => m.stage === 2);
     const gfUser = t.userMatches.find(m => m.stage === 3);
+
+    const gs1 = gsUser || stripM(simulateFastAIMatch(fillers[0] || G.aiTeams[0], fillers[4] || G.aiTeams[4], 1, false, t.tourneyStats));
+    const gs2 = stripM(simulateFastAIMatch(fillers[1] || G.aiTeams[1], fillers[5] || G.aiTeams[5], 1, false, t.tourneyStats));
+    const gs3 = stripM(simulateFastAIMatch(fillers[2] || G.aiTeams[2], fillers[6] || G.aiTeams[6], 1, false, t.tourneyStats));
+    const gs4 = stripM(simulateFastAIMatch(fillers[3] || G.aiTeams[3], fillers[7] || G.aiTeams[7], 1, false, t.tourneyStats));
 
     const qf1 = qfUser || stripM(simulateFastAIMatch(fillers[0], fillers[1], 2, false, t.tourneyStats));
     const qf2Raw = simulateFastAIMatch(fillers[1] || G.aiTeams[0], fillers[2] || G.aiTeams[1], 2, false, t.tourneyStats);
@@ -4431,6 +4447,7 @@ function finishSeries() {
       userResult: resultLabel, userPrize: prize, userPts: pts,
       mvp,
       bracket: {
+        gs: [gs1, gs2, gs3, gs4],
         qf: [qf1, stripM(qf2Raw), stripM(qf3Raw), stripM(qf4Raw)],
         sf: [sf1, stripM(sf2Raw)],
         gf: gfMatch
@@ -4469,7 +4486,7 @@ function finishSeries() {
     G.lossStreak = (G.lossStreak || 0) + 1;
     const elimMoraleDrop = t.stage === 0 ? 6 : t.stage === 1 ? 4 : 2;
     getActiveStarters().forEach(p => p.morale = clamp(p.morale - elimMoraleDrop, 15, 100));
-    finalizeUserTournamentRecord(false, stage.name, prize, pts);
+    finalizeUserTournamentRecord(false, t.stage === 3 ? 'Vice-Campeão 🥈' : stage.name, prize, pts);
     showToast(`Eliminado em ${stage.name}. +${fmtMoneyFull(prize)} e +${pts} pts.`);
   }
   saveGame(); renderCurrentTab();
