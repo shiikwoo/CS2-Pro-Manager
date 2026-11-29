@@ -1,0 +1,2711 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>CS2 Pro Manager v8</title>
+<style>
+:root {
+  --bg: #070a10;
+  --bg2: #0f1420;
+  --card: #151d2e;
+  --card2: #1e283f;
+  --border: #2e3c5c;
+  --text: #f8fafc;
+  --muted: #a8b5cf;
+  /* Paleta fixa de alto contraste da interface (nao muda com a cor do time) */
+  --accent: #38bdf8;
+  --accent-rgb: 56, 189, 248;
+  /* Cor exclusiva da organizacao do jogador */
+  --team-color: #f59e0b;
+  --team-rgb: 245, 158, 11;
+  --ct: #3b82f6;
+  --tr: #f59e0b;
+  --green: #22c55e;
+  --red: #ef4444;
+  --blue: #38bdf8;
+  --purple: #a855f7;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  background: radial-gradient(circle at top right, rgba(var(--accent-rgb), 0.12), transparent 45%), var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  overflow-x: hidden;
+  line-height: 1.4;
+}
+button, input, select, textarea { font-family: inherit; color: var(--text); }
+button {
+  cursor: pointer; border: none; border-radius: 10px; font-weight: 700;
+  transition: transform 0.1s, opacity 0.15s, background 0.15s;
+}
+button:active { transform: scale(0.97); }
+button:disabled { opacity: 0.42; cursor: not-allowed; transform: none; }
+
+.hidden { display: none !important; }
+.flex { display: flex; }
+.flex-between { display: flex; justify-content: space-between; align-items: center; }
+.flex-center { display: flex; justify-content: center; align-items: center; }
+.flex-wrap { flex-wrap: wrap; }
+.gap-6 { gap: 6px; }
+.gap-8 { gap: 8px; }
+.gap-12 { gap: 12px; }
+.mt-6 { margin-top: 6px; }
+.mt-8 { margin-top: 8px; }
+.mt-12 { margin-top: 12px; }
+.mb-6 { margin-bottom: 6px; }
+.mb-8 { margin-bottom: 8px; }
+.mb-12 { margin-bottom: 12px; }
+.text-muted { color: var(--muted); }
+.text-sm { font-size: 0.82rem; }
+.text-xs { font-size: 0.72rem; }
+.text-green { color: #4ade80; }
+.text-red { color: #f87171; }
+.text-amber { color: #fbbf24; }
+.text-blue { color: #7dd3fc; }
+.clickable-team { cursor: pointer; text-decoration: underline; text-decoration-color: rgba(255,255,255,0.25); text-underline-offset: 2px; }
+.clickable-team:hover { color: var(--accent); }
+
+/* Buttons */
+.btn-primary {
+  background: linear-gradient(135deg, #38bdf8, #0284c7);
+  color: #04101d; padding: 12px 16px; font-size: 0.9rem; font-weight: 800;
+  box-shadow: 0 4px 14px rgba(56, 189, 248, 0.28);
+}
+.btn-secondary {
+  background: var(--card2); color: var(--text); border: 1px solid var(--border);
+  padding: 10px 14px; font-size: 0.84rem;
+}
+.btn-green { background: #16a34a; color: #fff; padding: 10px 14px; font-size: 0.84rem; }
+.btn-red { background: #dc2626; color: #fff; padding: 10px 14px; font-size: 0.84rem; }
+.btn-blue { background: #2563eb; color: #fff; padding: 10px 14px; font-size: 0.84rem; }
+.btn-sm { padding: 7px 10px; font-size: 0.75rem; border-radius: 8px; }
+.btn-xs { padding: 5px 8px; font-size: 0.7rem; border-radius: 7px; }
+.btn-full { width: 100%; }
+
+/* Cards */
+.card {
+  background: linear-gradient(180deg, var(--card), var(--bg2));
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 14px;
+  margin-bottom: 12px;
+}
+.card-accent {
+  border-color: rgba(var(--accent-rgb), 0.55);
+  box-shadow: 0 0 20px rgba(var(--accent-rgb), 0.08);
+}
+
+/* Badges */
+.badge {
+  display: inline-block; padding: 3px 7px; border-radius: 6px;
+  font-size: 0.68rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.35px;
+}
+.badge-accent { background: rgba(var(--accent-rgb), 0.2); color: var(--accent); border: 1px solid rgba(var(--accent-rgb), 0.45); }
+.badge-green { background: rgba(34,197,94,0.2); color: #4ade80; border: 1px solid rgba(34,197,94,0.45); }
+.badge-red { background: rgba(239,68,68,0.2); color: #f87171; border: 1px solid rgba(239,68,68,0.45); }
+.badge-blue { background: rgba(56,189,248,0.2); color: #7dd3fc; border: 1px solid rgba(56,189,248,0.45); }
+.badge-amber { background: rgba(245,158,11,0.2); color: #fbbf24; border: 1px solid rgba(245,158,11,0.45); }
+.badge-purple { background: rgba(168,85,247,0.2); color: #d8b4fe; border: 1px solid rgba(168,85,247,0.45); }
+.badge-gray { background: rgba(148,163,184,0.16); color: #cbd5e1; border: 1px solid rgba(148,163,184,0.35); }
+
+/* Setup */
+#setup-screen { max-width: 540px; margin: 0 auto; padding: 20px 16px 40px; }
+.setup-hero {
+  text-align: center; padding: 22px 14px;
+  background: linear-gradient(145deg, #161f33, #0d121d);
+  border: 2px solid var(--team-color);
+  border-radius: 18px; margin-bottom: 16px;
+}
+.setup-hero h1 { font-size: 1.7rem; letter-spacing: 1px; margin-top: 8px; }
+.form-group { margin-bottom: 14px; }
+.form-group label { display: block; font-size: 0.78rem; color: var(--muted); font-weight: 700; margin-bottom: 6px; text-transform: uppercase; }
+.form-input, .form-select {
+  width: 100%; background: #0d121c; border: 1px solid var(--border);
+  border-radius: 10px; padding: 10px 12px; font-size: 0.9rem; color: #fff;
+}
+.color-palette { display: flex; gap: 10px; flex-wrap: wrap; }
+.color-dot { width: 38px; height: 38px; border-radius: 50%; cursor: pointer; border: 3px solid transparent; transition: transform 0.15s; }
+.color-dot.selected { border-color: #fff; transform: scale(1.12); box-shadow: 0 0 12px rgba(255,255,255,0.45); }
+.tier-grid { display: grid; gap: 10px; }
+.tier-card { background: #101624; border: 2px solid var(--border); border-radius: 12px; padding: 12px; cursor: pointer; text-align: left; }
+.tier-card.selected { border-color: var(--accent); background: rgba(var(--accent-rgb), 0.1); }
+
+/* Top Bar */
+#top-bar {
+  position: sticky; top: 0; z-index: 50;
+  background: rgba(8, 11, 17, 0.95); backdrop-filter: blur(8px);
+  border-bottom: 1px solid var(--border); padding: 9px 12px;
+}
+.top-bar-inner { max-width: 940px; margin: 0 auto; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+
+.org-name-top { font-weight: 800; font-size: 0.9rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 145px; }
+.top-stats { display: flex; gap: 6px; align-items: center; font-size: 0.76rem; font-weight: 700; }
+.stat-chip { background: var(--card); border: 1px solid var(--border); padding: 4px 8px; border-radius: 8px; white-space: nowrap; }
+
+#main-content { max-width: 940px; margin: 0 auto; padding: 14px 12px 92px; }
+
+/* Bottom Dock */
+#bottom-dock {
+  position: fixed; bottom: 0; left: 0; right: 0; z-index: 60;
+  background: rgba(12, 17, 27, 0.98); border-top: 1px solid var(--border);
+  display: flex; justify-content: space-around; padding: 6px 4px 10px;
+}
+.dock-btn {
+  background: transparent; color: var(--muted);
+  display: flex; flex-direction: column; align-items: center; gap: 3px;
+  font-size: 0.67rem; padding: 6px 6px; border-radius: 10px; min-width: 52px;
+}
+.dock-btn .dock-icon { font-size: 1.12rem; }
+.dock-btn.active { color: var(--accent); background: rgba(var(--accent-rgb), 0.12); }
+
+/* Bars */
+.bar-wrap { background: #0a0e17; border-radius: 6px; height: 8px; overflow: hidden; width: 100%; }
+.bar-fill { height: 100%; border-radius: 6px; transition: width 0.25s; }
+
+/* Player Cards */
+.player-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(275px, 1fr)); gap: 10px; }
+.player-card {
+  background: var(--card); border: 1px solid var(--border);
+  border-radius: 12px; padding: 12px; position: relative;
+}
+.player-card.swap-selected { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(var(--accent-rgb), 0.5); }
+.ovr-circle {
+  width: 44px; height: 44px; border-radius: 11px;
+  display: flex; align-items: center; justify-content: center;
+  font-weight: 900; font-size: 1.12rem;
+  flex-shrink: 0; letter-spacing: -0.5px;
+}
+.ovr-bronze {
+  background: linear-gradient(145deg, rgba(205, 127, 50, 0.28), rgba(146, 64, 14, 0.22));
+  color: #f0a366;
+  border: 2px solid #cd7f32;
+}
+.ovr-silver {
+  background: linear-gradient(145deg, rgba(226, 232, 240, 0.24), rgba(148, 163, 184, 0.18));
+  color: #f1f5f9;
+  border: 2px solid #cbd5e1;
+}
+.ovr-gold {
+  background: linear-gradient(145deg, rgba(251, 191, 36, 0.26), rgba(217, 119, 6, 0.22));
+  color: #fde047;
+  border: 2px solid #f59e0b;
+  box-shadow: 0 0 10px rgba(245, 158, 11, 0.22);
+}
+.ovr-elite {
+  background: linear-gradient(145deg, rgba(168, 85, 247, 0.34), rgba(107, 33, 168, 0.30));
+  color: #e9d5ff;
+  border: 2px solid #c084fc;
+  box-shadow: 0 0 14px rgba(168, 85, 247, 0.42);
+}
+.ovr-pill {
+  display: inline-block; padding: 2px 7px; border-radius: 6px; font-weight: 900; font-size: 0.78rem;
+}
+.org-pill {
+  display: flex; align-items: center; gap: 8px; min-width: 0;
+  padding: 3px 10px 3px 4px; border-radius: 12px;
+  border-left: 3px solid var(--team-color);
+  background: rgba(var(--team-rgb), 0.10);
+}
+.team-tag-highlight {
+  color: var(--team-color);
+  font-weight: 900;
+}
+.attr-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 8px 0; text-align: center; }
+.attr-box { background: #0d121e; border-radius: 8px; padding: 5px 4px; }
+.attr-box span { display: block; font-size: 0.63rem; color: var(--muted); }
+.attr-box strong { font-size: 0.85rem; }
+
+/* Pagination */
+.pagination-bar {
+  display: flex; justify-content: space-between; align-items: center;
+  flex-wrap: wrap; gap: 8px; background: var(--card);
+  border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px;
+}
+.page-nums { display: flex; gap: 5px; flex-wrap: wrap; align-items: center; }
+.page-btn {
+  min-width: 34px; height: 34px; padding: 0 8px;
+  background: var(--card2); color: #fff; border: 1px solid var(--border);
+  border-radius: 8px; font-size: 0.8rem; font-weight: 800;
+}
+.page-btn.active { background: var(--accent); color: #090c12; border-color: var(--accent); }
+
+/* Subtabs */
+.subtab-bar { display: flex; gap: 6px; margin-bottom: 12px; flex-wrap: wrap; }
+.subtab-btn {
+  flex: 1; min-width: 95px; padding: 9px 10px; font-size: 0.78rem;
+  background: var(--card2); color: var(--muted); border: 1px solid var(--border);
+}
+.subtab-btn.active { background: rgba(var(--accent-rgb), 0.2); color: var(--accent); border-color: var(--accent); }
+
+/* Veto Cards */
+.veto-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin-top: 12px; }
+.map-veto-card {
+  background: #172033; border: 2px solid #33415e; border-radius: 12px;
+  padding: 12px; text-align: left; color: #ffffff;
+}
+.map-veto-card:hover:not(:disabled) { border-color: var(--accent); transform: translateY(-2px); }
+.map-veto-card.state-banned { background: #261419; border-color: #dc2626; opacity: 0.72; }
+.map-veto-card.state-pick-user { background: #12291e; border-color: #22c55e; }
+.map-veto-card.state-pick-opp { background: #2b2110; border-color: #f59e0b; }
+.map-veto-card.state-decider { background: #102438; border-color: #38bdf8; }
+.map-name-white { color: #ffffff; font-size: 1rem; font-weight: 800; margin-bottom: 6px; }
+
+/* Live Match Arena */
+.arena-shell { border-radius: 16px; padding: 14px; border: 2px solid var(--border); transition: background 0.35s, border-color 0.35s; }
+.arena-ct { background: radial-gradient(circle at top, rgba(59, 130, 246, 0.22), #0d1320 65%); border-color: rgba(59, 130, 246, 0.65); }
+.arena-tr { background: radial-gradient(circle at top, rgba(245, 158, 11, 0.22), #18130c 65%); border-color: rgba(245, 158, 11, 0.65); }
+.scoreboard-banner {
+  display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px;
+  background: rgba(9, 12, 18, 0.8); border: 1px solid rgba(255,255,255,0.12);
+  border-radius: 12px; padding: 12px; text-align: center;
+}
+.score-big { font-size: 2.05rem; font-weight: 900; letter-spacing: 2px; }
+.killfeed-box {
+  background: rgba(8, 11, 17, 0.88); border: 1px solid var(--border);
+  border-radius: 10px; padding: 10px; height: 170px; overflow-y: auto; font-size: 0.79rem;
+}
+.kf-line { padding: 4px 6px; border-bottom: 1px solid rgba(255,255,255,0.05); }
+.kf-highlight { background: rgba(var(--accent-rgb), 0.14); border-left: 3px solid var(--accent); font-weight: 700; }
+.tactic-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin: 10px 0; }
+.tactic-btn { background: rgba(17, 22, 34, 0.9); border: 1px solid var(--border); color: #fff; padding: 10px 8px; font-size: 0.77rem; text-align: left; }
+.tactic-btn.selected { border-color: var(--accent); background: rgba(var(--accent-rgb), 0.2); }
+
+
+/* Round Tape & Halftime Adjustment */
+.round-tape {
+  display: flex; flex-wrap: wrap; gap: 4px; align-items: center;
+  background: rgba(8, 11, 17, 0.85); border: 1px solid var(--border);
+  border-radius: 10px; padding: 8px; margin-bottom: 10px;
+}
+.rt-dot {
+  width: 22px; height: 22px; border-radius: 5px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 0.62rem; font-weight: 900; color: #fff;
+}
+.rt-win { background: #16a34a; border: 1px solid #4ade80; }
+.rt-loss { background: #b91c1c; border: 1px solid #f87171; }
+.rt-div { width: 2px; height: 20px; background: var(--accent); margin: 0 3px; }
+.ht-panel {
+  background: rgba(15, 23, 42, 0.94); border: 2px solid var(--accent);
+  border-radius: 12px; padding: 12px; margin-bottom: 12px;
+}
+.ht-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-top: 8px; }
+.ht-btn {
+  background: var(--card2); border: 1px solid var(--border); color: #fff;
+  padding: 9px 8px; font-size: 0.76rem; text-align: left; border-radius: 9px;
+}
+.ht-btn.selected { border-color: var(--accent); background: rgba(var(--accent-rgb), 0.22); }
+.slot-banner {
+  display: flex; justify-content: space-between; align-items: center;
+  background: #0c121e; border-radius: 8px; padding: 4px 8px;
+  margin-bottom: 8px; font-size: 0.7rem; font-weight: 800; letter-spacing: 0.4px;
+}
+.slot-ok { border-left: 3px solid #22c55e; color: #cbd5e1; }
+.slot-warn { border-left: 3px solid #ef4444; color: #fca5a5; background: rgba(239,68,68,0.12); }
+
+/* Tables */
+.table-wrap { overflow-x: auto; }
+.data-table { width: 100%; border-collapse: collapse; font-size: 0.79rem; }
+.data-table th, .data-table td { padding: 8px 6px; text-align: left; border-bottom: 1px solid var(--border); white-space: nowrap; }
+.data-table th { color: var(--muted); font-size: 0.7rem; text-transform: uppercase; }
+.data-table tr.user-row { background: rgba(var(--team-rgb), 0.16); border-left: 3px solid var(--team-color); font-weight: 800; }
+
+/* Modal & Toast */
+.modal-backdrop { position: fixed; inset: 0; z-index: 100; background: rgba(0,0,0,0.82); display: flex; justify-content: center; align-items: center; padding: 14px; }
+.modal-box { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 18px; width: 100%; max-width: 540px; max-height: 88vh; overflow-y: auto; }
+#toast {
+  position: fixed; top: 64px; left: 50%; transform: translateX(-50%);
+  z-index: 120; background: #1e293b; color: #fff;
+  border: 1px solid var(--accent); padding: 10px 16px;
+  border-radius: 10px; font-size: 0.82rem; font-weight: 700;
+  box-shadow: 0 8px 24px rgba(0,0,0,0.55); max-width: 92vw; text-align: center;
+}
+</style>
+</head>
+<body>
+
+<div id="toast" class="hidden"></div>
+
+<!-- SETUP SCREEN -->
+<div id="setup-screen">
+  <div class="setup-hero">
+    <div id="setup-shield-preview" class="flex-center"></div>
+    <h1>CS2 PRO MANAGER</h1>
+    <p class="text-muted text-sm mt-8">Economia Realista • Escalada Tier 2 → Tier S • Ranking 52 Semanas</p>
+  </div>
+
+  <div class="card">
+    <div class="form-group">
+      <label>Nome da Organização</label>
+      <input id="inp-org-name" class="form-input" type="text" value="Nova Era Esports" maxlength="24">
+    </div>
+    <div class="form-group">
+      <label>Tag (até 4 letras)</label>
+      <input id="inp-org-tag" class="form-input" type="text" value="NOVA" maxlength="4" style="text-transform:uppercase;">
+    </div>
+    <div class="form-group">
+      <label>Cor Principal da Organização</label>
+      <div class="color-palette" id="color-palette"></div>
+    </div>
+    <div class="form-group">
+      <label>Nível Inicial da Carreira</label>
+      <div class="tier-grid">
+        <div class="tier-card selected" data-tier="T2" onclick="selectTier('T2')">
+          <div class="flex-between"><strong>Tier 2 (Base)</strong><span class="badge badge-blue">OVR 50–60 • Rank ~#36</span></div>
+          <div class="text-xs text-muted mt-6">Caixa: $75.000 • Elenco jovem (52–59 OVR) com evolução rápida, copas Tier 2 e acesso aos RMRs.</div>
+        </div>
+        <div class="tier-card" data-tier="T1" onclick="selectTier('T1')">
+          <div class="flex-between"><strong>Tier 1 (Competitivo)</strong><span class="badge badge-amber">OVR 72–78 • Rank ~#15</span></div>
+          <div class="text-xs text-muted mt-6">Caixa: $250.000 • Elenco sólido disputando eventos Tier 1, Tier S e RMRs.</div>
+        </div>
+        <div class="tier-card" data-tier="TS" onclick="selectTier('TS')">
+          <div class="flex-between"><strong>Tier S (Elite Mundial)</strong><span class="badge badge-purple">OVR 85–92 • Top 5</span></div>
+          <div class="text-xs text-muted mt-6">Caixa: $800.000 • Superestrelas, folha alta e cobrança por títulos Tier S e Majors.</div>
+        </div>
+      </div>
+    </div>
+    <button class="btn-primary btn-full" onclick="startNewCareer()">INICIAR CARREIRA</button>
+    <button class="btn-secondary btn-full mt-8" onclick="openSaveModal()">IMPORTAR SAVE (BASE64)</button>
+  </div>
+</div>
+
+<!-- MAIN GAME SHELL -->
+<div id="game-shell" class="hidden">
+  <div id="top-bar">
+    <div class="top-bar-inner">
+      <div class="org-pill">
+        <div id="top-shield"></div>
+        <div>
+          <div id="top-org-name" class="org-name-top" style="color:#ffffff">ORG</div>
+          <div id="top-week-info" class="text-xs text-muted">Ano 1 • Sem 1/52</div>
+        </div>
+      </div>
+      <div class="top-stats">
+        <div class="stat-chip" id="top-cash">$75k</div>
+        <div class="stat-chip" id="top-rank">#36</div>
+        <button class="btn-secondary btn-sm" onclick="openSaveModal()">💾 Save</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="main-content"></div>
+
+  <div id="bottom-dock">
+    <button class="dock-btn active" data-tab="home" onclick="switchTab('home')"><span class="dock-icon">🏆</span><span>Torneios</span></button>
+    <button class="dock-btn" data-tab="roster" onclick="switchTab('roster')"><span class="dock-icon">👥</span><span>Elenco</span></button>
+    <button class="dock-btn" data-tab="training" onclick="switchTab('training')"><span class="dock-icon">🎯</span><span>Treino</span></button>
+    <button class="dock-btn" data-tab="market" onclick="switchTab('market')"><span class="dock-icon">💼</span><span>Mercado</span></button>
+    <button class="dock-btn" data-tab="ranking" onclick="switchTab('ranking')"><span class="dock-icon">📊</span><span>Ranking</span></button>
+    <button class="dock-btn" data-tab="history" onclick="switchTab('history')"><span class="dock-icon">📜</span><span>Histórico</span></button>
+  </div>
+</div>
+
+<!-- SAVE MODAL -->
+<div id="save-modal" class="modal-backdrop hidden">
+  <div class="modal-box">
+    <div class="flex-between mb-12">
+      <h3>Gerenciar Save Offline</h3>
+      <button class="btn-secondary btn-sm" onclick="closeSaveModal()">✕</button>
+    </div>
+    <p class="text-xs text-muted mb-8">Copie o código Base64 abaixo para transferir seu progresso entre celular e tablet, ou cole um código salvo para importar.</p>
+    <textarea id="save-code-area" class="form-input" rows="5" placeholder="Código Base64 do save..."></textarea>
+    <div class="flex gap-8 mt-12">
+      <button class="btn-primary" style="flex:1" onclick="exportSaveCode()">Copiar Código</button>
+      <button class="btn-green" style="flex:1" onclick="importSaveCode()">Importar Save</button>
+    </div>
+    <button class="btn-red btn-full mt-12" onclick="resetCareerConfirm()">Iniciar Nova Carreira (Apagar Atual)</button>
+  </div>
+</div>
+
+<!-- TEAM INSPECTION MODAL -->
+<div id="team-modal" class="modal-backdrop hidden" onclick="if(event.target===this) closeTeamModal()">
+  <div class="modal-box" id="team-modal-body"></div>
+</div>
+
+<script>
+/* =========================================================
+   1. SAFE STORAGE
+   ========================================================= */
+const SafeStorage = (() => {
+  const mem = {};
+  return {
+    get(k) { try { return window.localStorage.getItem(k); } catch (e) { return mem[k] || null; } },
+    set(k, v) { try { window.localStorage.setItem(k, v); } catch (e) { mem[k] = v; } },
+    remove(k) { try { window.localStorage.removeItem(k); } catch (e) { delete mem[k]; } }
+  };
+})();
+const SAVE_KEY = 'cs2_pro_manager_save_v8';
+
+/* =========================================================
+   2. CONSTANTS & 2026 PRO DATABASE (CLEAR TIER GAP)
+   ========================================================= */
+const MAPS = ['Dust2', 'Mirage', 'Inferno', 'Nuke', 'Ancient', 'Train', 'Overpass'];
+const ROLES = ['IGL', 'AWPer', 'Entry Fragger', 'Lurker', 'Support'];
+const COLORS = [
+  { hex: '#f59e0b', rgb: '245, 158, 11' },
+  { hex: '#3b82f6', rgb: '59, 130, 246' },
+  { hex: '#22c55e', rgb: '34, 197, 94' },
+  { hex: '#ef4444', rgb: '239, 68, 68' },
+  { hex: '#a855f7', rgb: '168, 85, 247' },
+  { hex: '#06b6d4', rgb: '6, 182, 212' },
+  { hex: '#ec4899', rgb: '236, 72, 153' },
+  { hex: '#eab308', rgb: '234, 179, 8' }
+];
+
+const NATIONALITIES = [
+  { code:'BR', names:['Kauan','Breno','Tigo','Natan','Vini','Lucca','Rafa','Caio','Pietro','Davi','Guto','Mello','Zeca','Bala'] },
+  { code:'RU', names:['s1mpleX','k1ng','m0rph','d4rk','v3nom','sh4de','z0ne','f1re','kr0n','t1tan','sasha','nikoR'] },
+  { code:'UA', names:['k1ra','z3ro','v0id','l1ght','s0ra','b1adeX','m1ro','d1ma','yur1','r0st'] },
+  { code:'DK', names:['mads','soren','kasper','mikkel','emil','lukas','oskar','rasmus','frederik','tobias'] },
+  { code:'SE', names:['viktor','sven','filip','anton','axel','oliver','liam','noah','hugo','elias'] },
+  { code:'FR', names:['theo','enzo','lucas','nathan','leo','mathis','jules','clement','romain','hugoF'] },
+  { code:'PL', names:['kamil','tomek','piotr','jakub','mateusz','szymon','dawid','patryk','kuba','michal'] },
+  { code:'US', names:['jake','tyler','ryan','ethan','noahUS','caleb','hunter','mason','logan','chase'] },
+  { code:'DE', names:['felix','jonas','leon','paul','tim','moritz','jan','niklas','lukasD','ben'] },
+  { code:'TR', names:['kerem','emir','can','mert','arda','yusuf','kaan','berk','ege','tuna'] },
+  { code:'MN', names:['bat','temu','enkh','bold','gan','naran','tulga','suren','od','erden'] },
+  { code:'AR', names:['mati','nico','tomas','facu','santi','joaco','franco','lautaro','alan','enzoA'] }
+];
+
+const FLAG_MAP = {
+  FR:'🇫🇷', IL:'🇮🇱', EE:'🇪🇪', GB:'🇬🇧', RU:'🇷🇺', UA:'🇺🇦', FI:'🇫🇮', LT:'🇱🇹', RO:'🇷🇴',
+  SE:'🇸🇪', HU:'🇭🇺', PL:'🇵🇱', BA:'🇧🇦', GT:'🇬🇹', DK:'🇩🇰', LV:'🇱🇻', US:'🇺🇸', SK:'🇸🇰',
+  NO:'🇳🇴', MK:'🇲🇰', MN:'🇲🇳', TR:'🇹🇷', CA:'🇨🇦', AU:'🇦🇺', BR:'🇧🇷', KZ:'🇰🇿', ES:'🇪🇸',
+  BY:'🇧🇾', ZA:'🇿🇦', PT:'🇵🇹', DE:'🇩🇪', CZ:'🇨🇿', NL:'🇳🇱', AR:'🇦🇷', UY:'🇺🇾', CL:'🇨🇱',
+  CN:'🇨🇳', BG:'🇧🇬', RS:'🇷🇸', BE:'🇧🇪', CH:'🇨🇭'
+};
+
+// Clear skill gap: Tier S (83-97), Tier 1 (70-84), Tier 2 (50-60)
+const REAL_TEAMS_DATA = [
+  { name:'Team Vitality', tag:'VIT', tier:'TS', pts:960, cash:950000, p:[['apEX','FR',33,83],['ZywOo','FR',25,96],['flameZ','IL',23,89],['ropz','EE',26,93],['mezii','GB',27,85]] },
+  { name:'Team Spirit', tag:'SPR', tier:'TS', pts:940, cash:900000, p:[['chopper','RU',29,82],['sh1ro','RU',25,92],['donk','RU',19,97],['zont1x','UA',21,87],['magixx','RU',23,84]] },
+  { name:'MOUZ', tag:'MOUZ', tier:'TS', pts:895, cash:780000, p:[['Brollan','SE',24,85],['torzsi','HU',24,89],['xertioN','IL',22,90],['Spinx','IL',25,90],['Jimpphat','FI',20,89]] },
+  { name:'Team Falcons', tag:'FLC', tier:'TS', pts:875, cash:1200000, p:[['kyxsan','MK',25,83],['m0NESY','RU',21,95],['NiKo','BA',29,94],['TeSeS','DK',25,86],['Magisk','DK',28,85]] },
+  { name:'NAVI', tag:'NAVI', tier:'TS', pts:855, cash:820000, p:[['Aleksib','FI',29,84],['w0nderful','UA',21,88],['jL','LT',26,88],['b1t','UA',23,90],['iM','RO',26,87]] },
+  { name:'The MongolZ', tag:'MGLZ', tier:'TS', pts:825, cash:600000, p:[['bLitz','MN',25,85],['910','MN',24,88],['Senzu','MN',20,90],['Techno','MN',21,86],['mzinho','MN',19,85]] },
+  { name:'FURIA', tag:'FUR', tier:'TS', pts:805, cash:720000, p:[['FalleN','BR',35,82],['molodoy','KZ',21,89],['YEKINDAR','LV',26,87],['KSCERATO','BR',27,91],['yuurih','BR',26,86]] },
+  { name:'FaZe Clan', tag:'FAZE', tier:'TS', pts:785, cash:850000, p:[['karrigan','DK',36,81],['broky','LV',25,88],['EliGE','US',29,90],['frozen','SK',24,90],['rain','NO',32,84]] },
+  { name:'G2 Esports', tag:'G2', tier:'T1', pts:710, cash:800000, p:[['Snax','PL',33,74],['hades','PL',26,78],['malbsMd','GT',23,84],['HeavyGod','IL',23,81],['huNter-','BA',30,78]] },
+  { name:'Aurora / Eternal Fire', tag:'AUR', tier:'T1', pts:680, cash:520000, p:[['MAJ3R','TR',35,73],['woxic','TR',28,79],['XANTARES','TR',31,84],['Wicadia','TR',21,79],['jottAAA','TR',24,76]] },
+  { name:'Team Liquid', tag:'TL', tier:'T1', pts:650, cash:750000, p:[['siuhy','PL',24,78],['ultimate','PL',23,79],['NertZ','IL',27,82],['Twistzz','CA',26,82],['NAF','CA',28,79]] },
+  { name:'Astralis', tag:'AST', tier:'T1', pts:615, cash:650000, p:[['HooXi','DK',31,72],['device','DK',31,82],['jabbi','DK',23,78],['stavn','DK',24,78],['Staehr','DK',22,77]] },
+  { name:'Virtus.pro', tag:'VP', tier:'T1', pts:585, cash:680000, p:[['electroNic','RU',28,76],['ICY','KZ',21,78],['FL1T','RU',25,79],['fame','RU',23,78],['FL4MUS','RU',22,78]] },
+  { name:'paiN Gaming', tag:'PAIN', tier:'T1', pts:555, cash:420000, p:[['biguzera','BR',29,77],['nqz','BR',21,78],['snow','BR',19,77],['dav1deuS','CL',25,76],['dgt','UY',25,76]] },
+  { name:'3DMAX', tag:'3DM', tier:'T1', pts:525, cash:380000, p:[['Maka','FR',28,77],['Lucky','FR',28,75],['Graviti','FR',22,75],['Ex3rcice','FR',24,76],['bodyy','FR',29,74]] },
+  { name:'HEROIC', tag:'HERO', tier:'T1', pts:495, cash:460000, p:[['LNZ','SE',24,73],['SunPayus','ES',27,79],['tN1R','BY',25,79],['yxngstxr','SE',21,75],['xfl0ud','TR',23,75]] },
+  { name:'Complexity', tag:'COL', tier:'T1', pts:465, cash:480000, p:[['JT','ZA',27,73],['hallzerk','NO',26,77],['Grim','US',25,77],['cxzi','US',25,73],['nicx','US',21,73]] },
+  { name:'GamerLegion', tag:'GL', tier:'T1', pts:440, cash:360000, p:[['ztr','SE',23,73],['sl3nd','HU',21,76],['PR','CZ',19,77],['REZ','SE',28,77],['Tauson','DK',20,74]] },
+  { name:'MIBR', tag:'MIBR', tier:'T1', pts:415, cash:410000, p:[['exit','BR',30,73],['saffee','BR',31,74],['insani','BR',22,81],['Lucaozy','BR',24,77],['brnz4n','BR',22,74]] },
+  { name:'SAW', tag:'SAW', tier:'T1', pts:390, cash:310000, p:[['MUTiRiS','PT',33,73],['story','PT',24,77],['ag1l','PT',23,74],['cej0t','PL',19,74],['AZUWU','GB',20,73]] },
+  { name:'BIG', tag:'BIG', tier:'T1', pts:365, cash:390000, p:[['tabseN','DE',31,73],['hyped','DE',25,74],['JDC','DE',26,74],['Krimbo','DE',24,78],['kyuubii','DE',21,73]] },
+  // Tier 2 teams strictly in 50-60 OVR range
+  { name:'BetBoom', tag:'BB', tier:'T2', pts:240, cash:240000, p:[['Boombl4','RU',27,59],['zorte','RU',28,59],['Ax1Le','RU',24,60],['Magnojez','RU',21,59],['S1ren','RU',23,58]] },
+  { name:'B8', tag:'B8', tier:'T2', pts:225, cash:190000, p:[['npl','UA',21,59],['headtr1ck','UA',22,60],['alex666','UA',23,58],['esenthial','UA',20,57],['kensizor','UA',20,59]] },
+  { name:'M80', tag:'M80', tier:'T2', pts:210, cash:210000, p:[['s1n','DE',24,57],['slaxz-','DE',27,59],['Lake','US',22,60],['Swisher','US',27,58],['reck','US',22,57]] },
+  { name:'Wildcard', tag:'WC', tier:'T2', pts:198, cash:200000, p:[['stanislaw','CA',32,56],['phzy','SE',23,59],['Sonic','ZA',27,58],['JBa','US',21,58],['susp','SE',21,58]] },
+  { name:'Imperial', tag:'IMP', tier:'T2', pts:186, cash:220000, p:[['VINI','BR',27,58],['try','AR',22,60],['noway','BR',21,58],['decenty','BR',22,58],['chayJESUS','BR',24,56]] },
+  { name:'Legacy', tag:'LGC', tier:'T2', pts:174, cash:190000, p:[['lux','BR',24,59],['saadzin','BR',22,58],['dumau','BR',22,59],['latto','BR',23,58],['n1ssim','BR',24,57]] },
+  { name:'Nemiga', tag:'NEM', tier:'T2', pts:164, cash:160000, p:[['1eeR','BY',24,56],['khaN','KZ',22,57],['zweih','RU',18,60],['riskyb0b','RU',21,57],['Xant3r','RU',22,57]] },
+  { name:'Ninjas in Pyjamas', tag:'NIP', tier:'T2', pts:155, cash:300000, p:[['Snappi','DK',36,56],['r1nkle','UA',22,60],['sjuush','DK',27,58],['ewjerkz','PT',25,58],['arrozdoce','PT',24,57]] },
+  { name:'fnatic', tag:'FNC', tier:'T2', pts:146, cash:290000, p:[['fear','UA',25,57],['jambo','UA',22,59],['MATYS','SK',24,59],['blameF','DK',29,60],['KRIMZ','SE',32,56]] },
+  { name:'ENCE', tag:'ENCE', tier:'T2', pts:138, cash:240000, p:[['gla1ve','DK',31,56],['podi','FI',22,57],['xKacpersky','PL',19,60],['Neityu','FR',22,57],['sdy','UA',29,57]] },
+  { name:'Passion UA', tag:'PUA', tier:'T2', pts:130, cash:170000, p:[['Topa','UA',26,55],['Woro2k','UA',25,59],['Kvem','UA',24,57],['jackasmo','UA',19,57],['zeRRoFIX','UA',20,56]] },
+  { name:'9z Team', tag:'9Z', tier:'T2', pts:122, cash:180000, p:[['max','UY',26,56],['martinezSa','ES',25,58],['HUASOPEEK','CL',25,56],['adamS','ES',25,56],['buda','AR',23,55]] },
+  { name:'RED Canids', tag:'RED', tier:'T2', pts:114, cash:160000, p:[['coldzera','BR',31,55],['hen1','BR',31,57],['venomzera','BR',21,57],['felps','BR',29,56],['nython','BR',25,55]] },
+  { name:'Fluxo', tag:'FLX', tier:'T2', pts:106, cash:170000, p:[['arT','BR',30,55],['history','BR',22,57],['kye','BR',21,56],['piriajr','BR',23,56],['mlhzin','BR',19,55]] },
+  { name:'NRG', tag:'NRG', tier:'T2', pts:98, cash:230000, p:[['nitr0','US',31,55],['oSee','US',27,58],['HexT','CA',24,56],['Jeorge','US',22,56],['br0','DK',24,55]] },
+  { name:'OG', tag:'OG', tier:'T2', pts:90, cash:220000, p:[['Chr1zN','DK',20,56],['nicoodoz','DK',26,58],['spooke','SE',24,56],['Buzz','DK',23,55],['F1KU','PL',23,55]] },
+  { name:'Monte', tag:'MNT', tier:'T2', pts:82, cash:150000, p:[['hadesM','PL',24,55],['Gizmy','GB',21,56],['DemQQ','UA',25,56],['ryu','LT',21,55],['legoo','PL',20,54]] },
+  { name:'Lynn Vision', tag:'LVG', tier:'T2', pts:74, cash:140000, p:[['Westmelon','CN',26,54],['z4kr','CN',24,57],['Starry','CN',21,57],['EmiliaQAQ','CN',20,55],['C4LLM3SU3','CN',22,53]] },
+  { name:'Sangal', tag:'SNG', tier:'T2', pts:66, cash:135000, p:[['jottA','TR',23,54],['danistzz','RU',22,55],['yxng','SE',21,55],['SaMey','RU',21,56],['L00m1','RU',22,54]] },
+  { name:'Sharks', tag:'SHK', tier:'T2', pts:58, cash:130000, p:[['gafolo','BR',25,53],['doc','BR',20,54],['rdnzao','BR',21,55],['koala','BR',22,53],['peu','BR',22,52]] },
+  { name:'BESTIA', tag:'BST', tier:'T2', pts:50, cash:120000, p:[['Noktse','AR',31,52],['tomaszin','AR',21,54],['luchov','AR',24,54],['naz','AR',23,53],['cass1n','BR',21,51]] }
+];
+
+const STAGES = [
+  { name: 'Fase de Grupos', format: 'MD1', prizeMult: 0.10, ptsMult: 0.15 },
+  { name: 'Quartas de Final', format: 'MD3', prizeMult: 0.20, ptsMult: 0.30 },
+  { name: 'Semifinal', format: 'MD3', prizeMult: 0.40, ptsMult: 0.55 },
+  { name: 'Grande Final', format: 'MD3', prizeMult: 1.00, ptsMult: 1.00 }
+];
+
+// Identidade CT/TR de cada mapa (ctBias > 0 favorece CT; < 0 favorece TR)
+const MAP_META = {
+  Nuke:     { ctBias: 3.0,  label: 'Forte CT', aimWeight: 0.0 },
+  Train:    { ctBias: 2.5,  label: 'Forte CT', aimWeight: 0.0 },
+  Overpass: { ctBias: 2.2,  label: 'Favorável CT', aimWeight: 0.0 },
+  Inferno:  { ctBias: 1.0,  label: 'Leve CT', aimWeight: 0.0 },
+  Mirage:   { ctBias: 0.8,  label: 'Equilibrado (Leve CT)', aimWeight: 0.3 },
+  Ancient:  { ctBias: 0.4,  label: 'Equilibrado', aimWeight: 0.2 },
+  Dust2:    { ctBias: -0.5, label: 'Mira / Leve TR', aimWeight: 0.8 }
+};
+
+const HALFTIME_PLANS = [
+  { id: 'keep',    name: '📋 Manter Plano', desc: 'Segue o ritmo padrão sem risco extra.' },
+  { id: 'timeout', name: '⏸️ Timeout Tático', desc: 'Corta embalo adversário (+2.2 foco se perdendo/empatado).' },
+  { id: 'star',    name: '⭐ Jogar p/ Estrela', desc: 'Amplifica o impacto do seu titular de maior OVR.' },
+  { id: 'chaos',   name: '🔥 Ritmo Caótico', desc: 'Aumenta variância dos rounds — ideal para viradas.' }
+];
+
+/* =========================================================
+   3. GLOBAL STATE & HELPERS
+   ========================================================= */
+let setupConfig = { color: COLORS[0], tier: 'T2' };
+let G = null;
+let activeTab = 'home';
+let historySubTab = 'tournaments';
+let swapSelectedId = null;
+let marketState = { filter: 'FA', role: 'ALL', age: 'ALL', price: 'ALL', sort: 'OVR', search: '', page: 1 };
+let matchState = null;
+
+function rand(min, max) { return Math.floor(Math.random() * (max - min + 1)) + min; }
+function clamp(v, min, max) { return Math.max(min, Math.min(max, v)); }
+function fmtMoney(n) {
+  if (Math.abs(n) >= 1000000) return '$' + (n / 1000000).toFixed(2) + 'M';
+  if (Math.abs(n) >= 1000) return '$' + Math.round(n / 1000) + 'k';
+  return '$' + Math.round(n);
+}
+function fmtMoneyFull(n) { return '$' + Math.round(n).toLocaleString('pt-BR'); }
+function getAbsWeek(year, week) { return (year - 1) * 52 + week; }
+function getFlag(code) { return FLAG_MAP[code] || '🌍'; }
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.remove('hidden');
+  clearTimeout(window._toastTimer);
+  window._toastTimer = setTimeout(() => t.classList.add('hidden'), 2900);
+}
+
+function applyAccentColor(colorObj) {
+  document.documentElement.style.setProperty('--team-color', colorObj.hex);
+  document.documentElement.style.setProperty('--team-rgb', colorObj.rgb);
+}
+
+function getOvrTier(ovr) {
+  if (ovr >= 85) return { cls: 'ovr-elite', label: 'Elite' };
+  if (ovr >= 75) return { cls: 'ovr-gold', label: 'Ouro' };
+  if (ovr >= 65) return { cls: 'ovr-silver', label: 'Prata' };
+  return { cls: 'ovr-bronze', label: 'Bronze' };
+}
+
+function renderShieldSVG(tag, colorHex, size = 44) {
+  const safeTag = (tag || 'CS2').toUpperCase().slice(0, 4);
+  return `<svg width="${size}" height="${size}" viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">
+    <path d="M32 4 L56 14 V32 C56 47 45 56 32 61 C19 56 8 47 8 32 V14 Z" fill="#111827" stroke="${colorHex}" stroke-width="4"/>
+    <path d="M32 10 L50 18 V32 C50 43 42 50 32 54 C22 50 14 43 14 32 V18 Z" fill="${colorHex}" fill-opacity="0.18"/>
+    <text x="32" y="38" text-anchor="middle" fill="#ffffff" font-family="sans-serif" font-weight="900" font-size="${safeTag.length > 3 ? 13 : 15}">${safeTag}</text>
+  </svg>`;
+}
+
+/* =========================================================
+   4. AGE CURVE, NON-LINEAR XP & CONTRACT FORMULAS
+   ========================================================= */
+function getAgeStage(age) {
+  if (age <= 21) return { label: 'Prodígio', badge: 'badge-green', growthMult: 1.85, decline: 0 };
+  if (age <= 24) return { label: 'Ascensão', badge: 'badge-blue', growthMult: 1.25, decline: 0 };
+  if (age <= 27) return { label: 'Auge', badge: 'badge-accent', growthMult: 0.75, decline: 0 };
+  if (age <= 30) return { label: 'Veterano', badge: 'badge-amber', growthMult: 0.0, decline: 0.45 };
+  return { label: 'Declínio', badge: 'badge-red', growthMult: 0.0, decline: 1.0 };
+}
+
+// Higher OVR requires MUCH more XP to level up
+function getXpThreshold(ovr) {
+  if (ovr <= 60) return 100;
+  if (ovr <= 70) return 220;
+  if (ovr <= 80) return 420;
+  if (ovr <= 88) return 750;
+  return 1200;
+}
+
+function getReleaseCost(p) {
+  // Release cost = remaining contract weeks * weekly salary
+  return Math.max(0, Math.round(p.contractWeeks * p.salary));
+}
+
+function getAgeMarketMult(age) {
+  // Potencial de crescimento vs idade
+  if (age <= 21) return 1.75; // Prodígio: alto potencial
+  if (age <= 24) return 1.45; // Ascensão
+  if (age <= 27) return 1.15; // Auge
+  if (age <= 30) return 0.85; // Veterano: mais acessível
+  return 0.60;                // Declínio: custo reduzido
+}
+
+function getOvrMarketMult(ovr) {
+  if (ovr >= 85) return 1.25; // Elite
+  if (ovr >= 75) return 1.10; // Ouro
+  if (ovr >= 65) return 1.00; // Prata
+  return 0.90;                // Bronze
+}
+
+function getMarketValue(p) {
+  // Valor de mercado real considerando: idade/potencial, OVR, salário e semanas de contrato
+  const ageMult = getAgeMarketMult(p.age);
+  const ovrMult = getOvrMarketMult(p.ovr);
+  const weeks = Math.max(4, p.contractWeeks || 26);
+  return Math.max(
+    Math.round(p.salary * 4 * ageMult),
+    Math.round(weeks * p.salary * ageMult * ovrMult)
+  );
+}
+
+function getBuyoutCost(p) {
+  if (!p.teamTag) return 0;
+  // Jogadores do MEU time: multa é exatamente Salário × Semanas Restantes
+  if (p.teamTag === 'USER') {
+    return Math.max(0, Math.round((p.contractWeeks || 0) * p.salary));
+  }
+  // Jogadores de clubes da IA: preço de transferência = Valor de Mercado dinâmico
+  return getMarketValue(p);
+}
+
+function getRenewalRaisePct(ovr) {
+  // Mínimo 10% de aumento, escalando com o OVR
+  if (ovr <= 60) return 10;
+  if (ovr <= 68) return 12;
+  if (ovr <= 75) return 15;
+  if (ovr <= 82) return 19;
+  if (ovr <= 88) return 24;
+  return 30;
+}
+
+function getRenewalBonusWeeks(ovr) {
+  // Semanas de luvas exigidas na renovação, escalando com o OVR
+  if (ovr <= 60) return 3;
+  if (ovr <= 68) return 4;
+  if (ovr <= 75) return 6;
+  if (ovr <= 82) return 8;
+  if (ovr <= 88) return 10;
+  return 12;
+}
+
+function getRenewalInfo(p) {
+  const raisePct = getRenewalRaisePct(p.ovr);
+  const newSal = Math.round(p.salary * (1 + raisePct / 100));
+  const bonusWeeks = getRenewalBonusWeeks(p.ovr);
+  const signBonus = newSal * bonusWeeks;
+  return { raisePct, newSal, bonusWeeks, signBonus };
+}
+
+function recalcPlayerMetrics(p) {
+  p.ovr = clamp(Math.round((p.aim + p.gs + p.util + p.clutch) / 4), 45, 99);
+  const baseSal = Math.round(Math.pow(Math.max(1, p.ovr - 42), 2.15) * 3.1 + 320);
+  const mult = p.salaryMult || 1.0;
+  p.salary = Math.max(p.negotiatedSalary || 0, Math.round(baseSal * mult));
+  p.value = getMarketValue(p);
+  p.buyout = getBuyoutCost(p);
+}
+
+function sanitizeAllPlayerIds() {
+  if (!G) return;
+  ensureFiveStarterSlots();
+  const seen = new Set();
+  let maxNum = G.nextPid || 100;
+  const allLists = [G.starters, G.bench, G.freeAgents];
+  G.aiTeams.forEach(t => { allLists.push(t.players); allLists.push(t.bench); });
+
+  // First pass: find real maximum numeric ID
+  allLists.forEach(arr => {
+    (arr || []).forEach(p => {
+      if (p && p.id && p.id.startsWith('p_')) {
+        const n = parseInt(p.id.slice(2), 10);
+        if (!isNaN(n) && n > maxNum) maxNum = n;
+      }
+    });
+  });
+
+  // Second pass: reassign any colliding/missing IDs
+  allLists.forEach(arr => {
+    (arr || []).forEach(p => {
+      if (!p) return;
+      if (!p.id || seen.has(p.id)) {
+        maxNum++;
+        p.id = 'p_' + maxNum;
+      }
+      seen.add(p.id);
+      recalcPlayerMetrics(p);
+    });
+  });
+  G.nextPid = maxNum + 10;
+}
+
+function makePlayer(name, role, baseOvr, teamTag = null, age = null, nat = 'BR') {
+  const ovr = clamp(Math.round(baseOvr), 45, 97);
+  const a = age || rand(17, 29);
+  let dAim = 0, dGs = 0, dUtil = 0, dCl = 0;
+  if (role === 'IGL') { dAim = -3; dGs = 4; dUtil = 3; }
+  else if (role === 'AWPer') { dAim = 4; dGs = 1; dUtil = -2; dCl = 1; }
+  else if (role === 'Entry Fragger') { dAim = 4; dGs = -1; dUtil = -1; dCl = -1; }
+  else if (role === 'Lurker') { dAim = 1; dGs = 3; dCl = 3; }
+  else if (role === 'Support') { dAim = -2; dGs = 2; dUtil = 4; dCl = 1; }
+
+  const p = {
+    id: 'p_' + (G ? (++G.nextPid) : (++window._bootPid)),
+    name, role, nat, age: a, ovr,
+    aim: clamp(ovr + dAim + rand(-2, 2), 42, 99),
+    gs: clamp(ovr + dGs + rand(-2, 2), 42, 99),
+    util: clamp(ovr + dUtil + rand(-2, 2), 42, 99),
+    clutch: clamp(ovr + dCl + rand(-2, 2), 42, 99),
+    xp: 0,
+    chem: teamTag ? rand(72, 88) : 20,
+    stamina: rand(86, 100),
+    morale: rand(75, 92),
+    salary: 500, value: 10000, buyout: 0,
+    contractWeeks: teamTag ? rand(18, 52) : 0,
+    listed: false,
+    teamTag,
+    isNewgen: false
+  };
+  recalcPlayerMetrics(p);
+  return p;
+}
+
+// Newgens strictly 50-60 OVR
+function generateNewgen(minOvr = 50, maxOvr = 60) {
+  const nObj = NATIONALITIES[rand(0, NATIONALITIES.length - 1)];
+  const baseName = nObj.names[rand(0, nObj.names.length - 1)];
+  const suffix = Math.random() < 0.45 ? rand(1, 99) : (Math.random() < 0.3 ? '_' : '');
+  const p = makePlayer(baseName + suffix, ROLES[rand(0, 4)], rand(minOvr, maxOvr), null, rand(16, 19), nObj.code);
+  p.isNewgen = true;
+  return p;
+}
+
+function grantPlayerXP(p, baseXp, focusAttr = null) {
+  const stage = getAgeStage(p.age);
+  if (stage.growthMult <= 0) return null;
+  const thresh = getXpThreshold(p.ovr);
+  p.xp = (p.xp || 0) + baseXp * stage.growthMult;
+  if (p.xp >= thresh) {
+    p.xp -= thresh;
+    const attrs = focusAttr ? [focusAttr] : ['aim', 'gs', 'util', 'clutch'];
+    const attr = attrs[rand(0, attrs.length - 1)];
+    if (p[attr] < 99) {
+      p[attr]++;
+      recalcPlayerMetrics(p);
+      return attr;
+    }
+  }
+  return null;
+}
+
+function applyAnnualAgeDecline(p) {
+  const stage = getAgeStage(p.age);
+  if (stage.decline <= 0) return false;
+  let declined = false;
+  if (Math.random() < 0.65 * stage.decline && p.aim > 45) { p.aim -= rand(1, p.age >= 33 ? 2 : 1); declined = true; }
+  if (Math.random() < 0.45 * stage.decline && p.clutch > 45) { p.clutch -= 1; declined = true; }
+  if (Math.random() < 0.25 * stage.decline && p.util > 45) { p.util -= 1; declined = true; }
+  if (Math.random() < 0.20 * stage.decline && p.gs > 45) { p.gs -= 1; declined = true; }
+  if (declined) recalcPlayerMetrics(p);
+  return declined;
+}
+
+function shouldRetire(age) {
+  if (age < 32) return false;
+  if (age === 32) return Math.random() < 0.14;
+  if (age === 33) return Math.random() < 0.24;
+  if (age === 34) return Math.random() < 0.38;
+  if (age === 35) return Math.random() < 0.55;
+  if (age < 38) return Math.random() < 0.72;
+  return true;
+}
+
+/* =========================================================
+   5. MULTI-EVENT CALENDAR (T1 NEVER OVERLAPS TS; T2 PARALLEL)
+   ========================================================= */
+function getEventsForWeek(week) {
+  const events = [];
+  const t2Names = ['CCT Series', 'ESL Challenger', 'Elisa Invitational', 'RES Regional', 'Thunderpick Cup'];
+  const t1Names = ['ESL Pro League', 'BLAST Open', 'IEM Dallas', 'PGL Bucharest', 'YaLLa Compass', 'FISSURE Playground'];
+  const tsNames = ['IEM Katowice', 'BLAST Premier World', 'IEM Cologne', 'Esports World Cup', 'BLAST Fall Final', 'IEM Rio'];
+
+  // Majors & RMRs
+  if (week === 23) {
+    events.push({ id: 'MAJOR_1', name: 'Mid-Year CS2 Major', tier: 'MAJOR', prize: 1250000, pts: 500, requiresRMR: true });
+  } else if (week === 48) {
+    events.push({ id: 'MAJOR_2', name: 'Year-End CS2 Major', tier: 'MAJOR', prize: 1250000, pts: 500, requiresRMR: true });
+  } else if (week === 20) {
+    events.push({ id: 'RMR_1', name: 'RMR Classificatório (Mid-Year)', tier: 'RMR', prize: 85000, pts: 90, openToAll: true });
+  } else if (week === 45) {
+    events.push({ id: 'RMR_2', name: 'RMR Classificatório (Year-End)', tier: 'RMR', prize: 85000, pts: 90, openToAll: true });
+  } else {
+    // Rich Tier S & Tier 1 calendar — NEVER in the same week!
+    // Tier S weeks: 4, 10, 16, 28, 34, 40, 51 (7 Tier S + 2 Majors = 9 elite events/year)
+    const tsWeeks = [4, 10, 16, 28, 34, 40, 51];
+    // Tier 1 weeks: every 3rd week that is not TS/Major/RMR
+    const t1Weeks = [2, 6, 8, 12, 14, 18, 25, 30, 32, 36, 38, 42, 46, 50];
+    if (tsWeeks.includes(week)) {
+      const idx = tsWeeks.indexOf(week);
+      events.push({ id: 'TS_' + week, name: tsNames[idx % tsNames.length], tier: 'TS', prize: 600000, pts: 320, minRank: 16 });
+    } else if (t1Weeks.includes(week)) {
+      const idx = t1Weeks.indexOf(week);
+      events.push({ id: 'T1_' + week, name: t1Names[idx % t1Names.length], tier: 'T1', prize: 250000, pts: 180, minRank: 28 });
+    }
+  }
+
+  // Parallel Tier 2 event every week (except RMR weeks where everyone plays RMR)
+  if (week !== 20 && week !== 45) {
+    events.push({
+      id: 'T2_' + week,
+      name: t2Names[week % t2Names.length] + ' #' + week,
+      tier: 'T2',
+      prize: 35000,
+      pts: 35, // Much fewer HLTV points than T1 (180) and TS (320)
+      openToAll: true
+    });
+  }
+  return events;
+}
+
+/* =========================================================
+   6. ROLLING 52-WEEK HLTV POINTS
+   ========================================================= */
+function getRollingPoints(hist, curAw) {
+  return (hist || []).reduce((s, e) => (curAw - e.absWeek >= 0 && curAw - e.absWeek < 52) ? s + e.pts : s, 0);
+}
+function getPointsDefendingInWeek(hist, curAw) {
+  return (hist || []).reduce((s, e) => e.absWeek === curAw - 52 ? s + e.pts : s, 0);
+}
+function getPointsDefendingNext4Weeks(hist, curAw) {
+  return (hist || []).reduce((s, e) => (curAw - e.absWeek >= 49 && curAw - e.absWeek <= 52) ? s + e.pts : s, 0);
+}
+function seedPastYearPoints(targetPts) {
+  const hist = [];
+  const slots = [4, 8, 12, 16, 20, 23, 28, 32, 36, 40, 45, 48, 51];
+  let rem = targetPts;
+  slots.forEach((w, idx) => {
+    const isLast = idx === slots.length - 1;
+    const share = isLast ? rem : Math.max(0, Math.round((rem / (slots.length - idx)) * (0.65 + Math.random() * 0.7)));
+    const pts = Math.min(rem, share);
+    rem -= pts;
+    if (pts > 0) {
+      const ev = getEventsForWeek(w)[0];
+      hist.push({ absWeek: w - 52, year: 0, week: w, event: ev.name, pts });
+    }
+  });
+  return hist;
+}
+
+/* =========================================================
+   7. CAREER INITIALIZATION
+   ========================================================= */
+window._bootPid = 1;
+
+function buildUserRoster(tier) {
+  const base = tier === 'TS' ? 88 : tier === 'T1' ? 76 : 55;
+  const names = tier === 'TS' ? ['Valkyrie','Kronos','ViperX','Shadow','Aegis']
+    : tier === 'T1' ? ['Kael','Raptor','Lince','Frost','Atlas']
+    : ['Breno','Tigo','Kauan','Natan','Davi'];
+  const ages = tier === 'T2' ? [19, 18, 18, 20, 19] : [25, 22, 21, 24, 23];
+  const starters = ROLES.map((r, i) => makePlayer(names[i], r, base + rand(-2, 3), 'USER', ages[i], 'BR'));
+  const bench = [makePlayer('Lucca', ROLES[rand(0, 4)], Math.max(50, base - 2), 'USER', 18, 'BR')];
+  return { starters, bench };
+}
+
+function buildAITeams() {
+  return REAL_TEAMS_DATA.map((t, idx) => {
+    const players = t.p.map((pd, i) => makePlayer(pd[0], ROLES[i], pd[3], t.tag, pd[2], pd[1]));
+    const avgOvr = Math.round(players.reduce((s, p) => s + p.ovr, 0) / 5);
+    // Give each AI team 1-2 bench players so clicking any team shows starters + bench
+    const benchMin = t.tier === 'TS' ? 76 : t.tier === 'T1' ? 66 : 50;
+    const benchMax = t.tier === 'TS' ? 83 : t.tier === 'T1' ? 73 : 56;
+    const bench = [makePlayer(NATIONALITIES[rand(0,11)].names[rand(0,9)] + rand(1,9), ROLES[rand(0,4)], rand(benchMin, benchMax), t.tag, rand(18, 24), t.p[0][1])];
+    const shuffledMaps = [...MAPS].sort(() => Math.random() - 0.5);
+    return {
+      id: 'ai_' + idx, name: t.name, tag: t.tag, tier: t.tier, cash: t.cash,
+      ovr: avgOvr, strongMaps: [shuffledMaps[0], shuffledMaps[1]],
+      players, bench,
+      pointsHistory: seedPastYearPoints(t.pts),
+      titles: { major: t.tier === 'TS' && idx < 4 ? 1 : 0, ts: t.tier === 'TS' ? rand(1, 3) : 0, t1: t.tier === 'T1' ? rand(0, 2) : 0, t2: 0 }
+    };
+  });
+}
+
+function buildInitialFreeAgents() {
+  const fas = [];
+  for (let i = 0; i < 40; i++) {
+    fas.push(generateNewgen(50, 60));
+  }
+  // A few older experienced FAs in 60-68 range
+  for (let i = 0; i < 8; i++) {
+    const p = generateNewgen(60, 68);
+    p.age = rand(24, 30); p.isNewgen = false; recalcPlayerMetrics(p);
+    fas.push(p);
+  }
+  return fas;
+}
+
+function seedGlobalHistory(aiTeams) {
+  const hist = [];
+  [4, 10, 16, 23, 28, 34, 40, 48].forEach(w => {
+    const ev = getEventsForWeek(w)[0];
+    const top = aiTeams.filter(t => t.tier === 'TS' || t.tier === 'T1');
+    const champ = top[rand(0, 7)];
+    let runner = top[rand(0, 9)];
+    if (runner.tag === champ.tag) runner = top[0];
+    hist.push({
+      year: 0, week: w, absWeek: w - 52, event: ev.name, tier: ev.tier,
+      champion: `[${champ.tag}] ${champ.name}`, champId: champ.id,
+      runnerUp: `[${runner.tag}] ${runner.name}`,
+      userResult: '—', userPrize: 0, userPts: 0
+    });
+  });
+  return hist;
+}
+
+function startNewCareer() {
+  const name = document.getElementById('inp-org-name').value.trim() || 'Nova Era Esports';
+  const tag = (document.getElementById('inp-org-tag').value.trim() || 'NOVA').toUpperCase().slice(0, 4);
+  const tier = setupConfig.tier;
+  const startCash = tier === 'TS' ? 800000 : tier === 'T1' ? 250000 : 75000;
+  const startPts = tier === 'TS' ? 840 : tier === 'T1' ? 520 : 95;
+
+  G = null;
+  window._bootPid = 1;
+  const roster = buildUserRoster(tier);
+  const mapPool = {}, mapLastPlayed = {};
+  MAPS.forEach(m => {
+    mapPool[m] = tier === 'TS' ? rand(68, 84) : tier === 'T1' ? rand(58, 74) : rand(45, 62);
+    mapLastPlayed[m] = 1;
+  });
+  const aiTeams = buildAITeams();
+  const initialFAs = buildInitialFreeAgents();
+
+  G = {
+    nextPid: window._bootPid + 20,
+    org: { name, tag, color: setupConfig.color, tier },
+    year: 1, week: 1, cash: startCash,
+    pointsHistory: seedPastYearPoints(startPts),
+    titles: { major: 0, ts: 0, t1: 0, t2: 0 },
+    qualifiedMajor: false,
+    starters: roster.starters,
+    bench: roster.bench,
+    mapPool, mapLastPlayed,
+    aiTeams,
+    freeAgents: initialFAs,
+    trainedThisWeek: false,
+    weekEvents: [],
+    selectedEventId: null,
+    activeTournament: null,
+    globalHistory: seedGlobalHistory(aiTeams),
+    transferLog: [],
+    newsLog: [{ year: 1, week: 1, text: `Organização ${name} [${tag}] iniciou sua jornada no cenário profissional!` }],
+    pendingOffers: [],
+    lossStreak: 0,
+    declineAlerts: []
+  };
+
+  sanitizeAllPlayerIds();
+  initWeekEvents();
+  saveGame();
+  launchGameUI();
+  showToast('Carreira iniciada com ' + name + '!');
+}
+
+function curAbsWeek() { return getAbsWeek(G.year, G.week); }
+function getUserPoints() { return getRollingPoints(G.pointsHistory, curAbsWeek()); }
+function getTeamPoints(ai) { return getRollingPoints(ai.pointsHistory, curAbsWeek()); }
+function getSlotPenaltyInfo(player, slotIdx) {
+  const slotRole = ROLES[slotIdx];
+  if (!player || player.role === slotRole) {
+    return { slotRole, outOfPos: false, penPct: 0, effOvr: player ? player.ovr : 50 };
+  }
+  const penPct = (slotRole === 'IGL' || slotRole === 'AWPer') ? 20 : 15;
+  const effOvr = Math.max(35, Math.round(player.ovr * (1 - penPct / 100)));
+  return { slotRole, outOfPos: true, penPct, effOvr };
+}
+
+function ensureFiveStarterSlots() {
+  if (!G || !Array.isArray(G.starters)) return;
+  while (G.starters.length < 5) G.starters.push(null);
+  if (G.starters.length > 5) G.starters = G.starters.slice(0, 5);
+}
+
+function getActiveStarters() {
+  ensureFiveStarterSlots();
+  return G.starters.filter(Boolean);
+}
+
+function getAllUserPlayers() {
+  return [...getActiveStarters(), ...G.bench];
+}
+
+function isRosterComplete() {
+  return getActiveStarters().length === 5;
+}
+
+// Remove starter at exact slot without scrambling other slots; drop squad chemistry -30%; replace from bench if available
+function removeStarterAtSlot(slotIdx) {
+  ensureFiveStarterSlots();
+  G.starters[slotIdx] = null;
+
+  // Queda de 30% na química de todo o elenco restante por perder um titular
+  getAllUserPlayers().forEach(pl => {
+    pl.chem = clamp((pl.chem !== undefined ? pl.chem : 75) - 30, 0, 100);
+  });
+
+  // Substituir por um reserva mantendo as demais posições intactas (preferindo mesma função)
+  if (G.bench.length > 0) {
+    const slotRole = ROLES[slotIdx];
+    let bIdx = G.bench.findIndex(b => b.role === slotRole);
+    if (bIdx === -1) bIdx = 0;
+    const sub = G.bench.splice(bIdx, 1)[0];
+    G.starters[slotIdx] = sub;
+    return sub;
+  }
+  return null;
+}
+
+function getUserOvr() {
+  ensureFiveStarterSlots();
+  const active = [];
+  G.starters.forEach((p, idx) => { if (p) active.push(getSlotPenaltyInfo(p, idx).effOvr); });
+  if (!active.length) return 50;
+  return Math.round(active.reduce((s, v) => s + v, 0) / active.length);
+}
+
+function getUserChemistry() {
+  const active = getActiveStarters();
+  if (!active.length) return 0;
+  return Math.round(active.reduce((s, p) => s + (p.chem !== undefined ? p.chem : 75), 0) / active.length);
+}
+function getWeeklyPayroll() {
+  return getActiveStarters().reduce((s, p) => s + p.salary, 0) + G.bench.reduce((s, p) => s + Math.round(p.salary * 0.5), 0);
+}
+function getWeeklySponsor() {
+  const rank = getUserRank();
+  const mult = rank <= 5 ? 0.85 : rank <= 15 ? 0.80 : 0.76;
+  return Math.round(getWeeklyPayroll() * mult);
+}
+
+function getAllRankings() {
+  const aw = curAbsWeek();
+  const list = G.aiTeams.map(t => ({
+    id: t.id, name: t.name, tag: t.tag, ovr: t.ovr,
+    pts: getRollingPoints(t.pointsHistory, aw),
+    defendingWeek: getPointsDefendingInWeek(t.pointsHistory, aw),
+    defending4w: getPointsDefendingNext4Weeks(t.pointsHistory, aw),
+    isUser: false, titles: t.titles
+  }));
+  list.push({
+    id: 'USER', name: G.org.name, tag: G.org.tag, ovr: getUserOvr(),
+    pts: getRollingPoints(G.pointsHistory, aw),
+    defendingWeek: getPointsDefendingInWeek(G.pointsHistory, aw),
+    defending4w: getPointsDefendingNext4Weeks(G.pointsHistory, aw),
+    isUser: true, titles: G.titles
+  });
+  list.sort((a, b) => b.pts - a.pts);
+  return list;
+}
+function getUserRank() { return getAllRankings().findIndex(r => r.isUser) + 1; }
+
+function initWeekEvents() {
+  const rank = getUserRank();
+  G.weekEvents = getEventsForWeek(G.week).map(ev => {
+    let eligible = true, reason = '';
+    if (ev.requiresRMR && !G.qualifiedMajor && rank > 8) {
+      eligible = false; reason = 'Requer vaga via RMR (Sem 20/45) ou Top 8 HLTV.';
+    } else if (ev.minRank && rank > ev.minRank) {
+      eligible = false; reason = `Requer Ranking HLTV Top ${ev.minRank} (seu: #${rank}).`;
+    }
+    return { ...ev, eligible, reason };
+  });
+  G.selectedEventId = null;
+  G.activeTournament = null;
+}
+
+function selectWeekEvent(evId) {
+  if (!isRosterComplete()) return showToast(`Elenco incompleto (${getActiveStarters().length}/5)! Contrate jogadores para se inscrever.`);
+  const ev = G.weekEvents.find(e => e.id === evId);
+  if (!ev || !ev.eligible) return showToast('Você não está elegível para este evento.');
+  G.selectedEventId = evId;
+  G.activeTournament = {
+    ...ev, stage: 0, eliminated: false, wonTournament: false,
+    oppId: pickOpponentForStage(ev.tier, 0), userRecordedInGlobal: false
+  };
+  saveGame();
+  renderCurrentTab();
+  showToast(`Inscrito em ${ev.name}! Outros eventos desta semana bloqueados.`);
+}
+
+function pickOpponentForStage(evTier, stageIdx) {
+  let pool = G.aiTeams;
+  if (evTier === 'T2') pool = G.aiTeams.filter(t => t.tier === 'T2');
+  else if (evTier === 'T1') pool = G.aiTeams.filter(t => t.tier === 'T1' || (stageIdx >= 2 && t.tier === 'TS'));
+  else if (evTier === 'TS' || evTier === 'MAJOR') pool = G.aiTeams.filter(t => t.tier === 'TS' || (stageIdx === 0 && t.tier === 'T1'));
+  if (!pool.length) pool = G.aiTeams;
+  return pool[rand(0, pool.length - 1)].id;
+}
+
+/* =========================================================
+   8. LIVING AI ECOSYSTEM (ALL EVENTS + FULL TRANSFER FEED)
+   ========================================================= */
+function simulateAIEcosystemForWeek() {
+  const aw = curAbsWeek();
+
+  // 1. Simulate every event of the week that the user did NOT win
+  G.weekEvents.forEach(ev => {
+    const userWonThis = G.activeTournament && G.activeTournament.id === ev.id && G.activeTournament.wonTournament;
+    if (userWonThis) return;
+
+    let contenders = G.aiTeams;
+    if (ev.tier === 'MAJOR' || ev.tier === 'TS') contenders = G.aiTeams.filter(t => t.tier === 'TS' || t.tier === 'T1');
+    else if (ev.tier === 'T1') contenders = G.aiTeams.filter(t => t.tier === 'T1' || t.tier === 'TS');
+    else if (ev.tier === 'T2') contenders = G.aiTeams.filter(t => t.tier === 'T2');
+    if (contenders.length < 4) contenders = G.aiTeams;
+
+    const ranked = contenders.map(t => ({ t, score: t.ovr + rand(-7, 8) })).sort((a, b) => b.score - a.score);
+    const champ = ranked[0].t, runner = ranked[1].t, semi1 = ranked[2].t, semi2 = ranked[3].t;
+
+    champ.pointsHistory.push({ absWeek: aw, year: G.year, week: G.week, event: ev.name, pts: ev.pts });
+    champ.cash += Math.round(ev.prize * 0.5);
+    if (ev.tier === 'MAJOR') champ.titles.major++;
+    else if (ev.tier === 'TS') champ.titles.ts++;
+    else if (ev.tier === 'T1') champ.titles.t1++;
+    else champ.titles.t2++;
+
+    runner.pointsHistory.push({ absWeek: aw, year: G.year, week: G.week, event: ev.name, pts: Math.round(ev.pts * 0.65) });
+    runner.cash += Math.round(ev.prize * 0.22);
+    [semi1, semi2].forEach(s => {
+      s.pointsHistory.push({ absWeek: aw, year: G.year, week: G.week, event: ev.name, pts: Math.round(ev.pts * 0.4) });
+      s.cash += Math.round(ev.prize * 0.1);
+    });
+
+    const userPlayedThis = G.activeTournament && G.activeTournament.id === ev.id;
+    if (!userPlayedThis) {
+      G.globalHistory.push({
+        year: G.year, week: G.week, absWeek: aw, event: ev.name, tier: ev.tier,
+        champion: `[${champ.tag}] ${champ.name}`, champId: champ.id,
+        runnerUp: `[${runner.tag}] ${runner.name}`,
+        userResult: 'Não jogou', userPrize: 0, userPts: 0
+      });
+    }
+  });
+
+  // 2. AI Economy, Weekly Training, XP & Proactive Starter Renewals
+  G.aiTeams.forEach(ai => {
+    const payroll = ai.players.reduce((s, p) => s + p.salary, 0) + ai.bench.reduce((s, p) => s + Math.round(p.salary * 0.5), 0);
+    ai.cash = clamp(ai.cash + Math.round(payroll * 0.86) - payroll, 15000, 3500000);
+    ai.players.forEach(p => {
+      grantPlayerXP(p, rand(18, 32));
+      if (p.contractWeeks > 0) p.contractWeeks--;
+      // Proactively renew starters before contract drops below 32 weeks so buyout stays high
+      if (p.contractWeeks < 32 && Math.random() < 0.72) {
+        p.contractWeeks = rand(46, 56);
+      } else if (p.contractWeeks <= 0) {
+        p.contractWeeks = rand(42, 54);
+      }
+      recalcPlayerMetrics(p);
+    });
+    ai.bench.forEach(p => {
+      grantPlayerXP(p, rand(12, 22));
+      if (p.contractWeeks > 0) p.contractWeeks--;
+      if (p.contractWeeks <= 0) p.contractWeeks = rand(26, 44);
+      recalcPlayerMetrics(p);
+    });
+    ai.ovr = Math.round(ai.players.reduce((s, p) => s + p.ovr, 0) / 5);
+  });
+
+  // 3A. AI Poaching User's Starters via Buyout (NO cash restriction for AI!)
+  G.poachAlerts = [];
+  const activeStarterIndices = G.starters.map((p, i) => p ? i : -1).filter(i => i !== -1);
+  if (activeStarterIndices.length > 0 && Math.random() < 0.24) {
+    const topAIs = G.aiTeams.filter(t => t.tier === 'TS' || t.tier === 'T1');
+    const buyer = topAIs[rand(0, topAIs.length - 1)];
+    if (buyer) {
+      const weakIdx = buyer.players.reduce((mi, p, i, arr) => p.ovr < arr[mi].ovr ? i : mi, 0);
+      const neededRole = buyer.players[weakIdx].role;
+      const weakOvr = buyer.players[weakIdx].ovr;
+      let targetIdx = G.starters.findIndex(p => p && p.role === neededRole && p.ovr >= weakOvr - 2);
+      if (targetIdx === -1) {
+        const bestUserIdx = activeStarterIndices.reduce((bi, idx) => G.starters[idx].ovr > G.starters[bi].ovr ? idx : bi, activeStarterIndices[0]);
+        if (G.starters[bestUserIdx].ovr >= weakOvr - 1) targetIdx = bestUserIdx;
+      }
+      if (targetIdx !== -1) {
+        const p = G.starters[targetIdx];
+        const buyout = getBuyoutCost(p);
+        G.cash += buyout;
+        const sub = removeStarterAtSlot(targetIdx);
+
+        const replaced = buyer.players[weakIdx];
+        replaced.teamTag = buyer.tag;
+        buyer.bench.push(replaced);
+        p.teamTag = buyer.tag; p.contractWeeks = rand(44, 54); p.listed = false; recalcPlayerMetrics(p);
+        buyer.players[weakIdx] = p;
+        buyer.ovr = Math.round(buyer.players.reduce((s, x) => s + x.ovr, 0) / 5);
+
+        const subNote = sub
+          ? `${sub.name} assumiu o slot ${ROLES[targetIdx]}.`
+          : `Sem reservas: o slot ${ROLES[targetIdx]} ficou VAZIO!`;
+        const msg = `🚨 MULTA PAGA! [${buyer.tag}] ${buyer.name} pagou ${fmtMoneyFull(buyout)} e tirou ${getFlag(p.nat)} ${p.name} (OVR ${p.ovr}, ${p.role})! ${subNote} (-30% Química do elenco)`;
+        G.poachAlerts.push(msg);
+        G.transferLog.push({ year: G.year, week: G.week, text: msg, buyerId: buyer.id });
+        G.newsLog.push({ year: G.year, week: G.week, text: msg });
+      }
+    }
+  }
+
+  // 3B. AI-to-AI Transfers (targeting specific positional weakness)
+  if (Math.random() < 0.55) {
+    const buyer = G.aiTeams[rand(0, G.aiTeams.length - 1)];
+    const weakIdx = buyer.players.reduce((mi, p, i, arr) => p.ovr < arr[mi].ovr ? i : mi, 0);
+    const weak = buyer.players[weakIdx];
+    const neededRole = weak.role;
+    // Search another AI team for a better player in the same role
+    const sellers = G.aiTeams.filter(t => t.id !== buyer.id);
+    const seller = sellers[rand(0, sellers.length - 1)];
+    if (seller) {
+      const candIdx = seller.players.findIndex(p => p.role === neededRole && p.ovr >= weak.ovr + 2 && buyer.cash >= getBuyoutCost(p));
+      if (candIdx !== -1) {
+        const bought = seller.players[candIdx];
+        const fee = getBuyoutCost(bought);
+        buyer.cash -= fee;
+        seller.cash += fee;
+        // Seller replaces from bench or newgen
+        const sellerRep = seller.bench.length ? seller.bench.shift() : generateNewgen(50, 60);
+        sellerRep.teamTag = seller.tag; sellerRep.contractWeeks = rand(36, 52); recalcPlayerMetrics(sellerRep);
+        seller.players[candIdx] = sellerRep;
+        seller.ovr = Math.round(seller.players.reduce((s, p) => s + p.ovr, 0) / 5);
+
+        // Buyer moves old weak starter to bench or FA
+        weak.teamTag = null; weak.contractWeeks = 0; recalcPlayerMetrics(weak);
+        G.freeAgents.push(weak);
+        bought.teamTag = buyer.tag; bought.contractWeeks = rand(44, 54); recalcPlayerMetrics(bought);
+        buyer.players[weakIdx] = bought;
+        buyer.ovr = Math.round(buyer.players.reduce((s, p) => s + p.ovr, 0) / 5);
+
+        const msg = `💼 [${buyer.tag}] ${buyer.name} contratou ${getFlag(bought.nat)} ${bought.name} (${bought.role}, OVR ${bought.ovr}) de [${seller.tag}] ${seller.name} por ${fmtMoney(fee)}!`;
+        G.transferLog.push({ year: G.year, week: G.week, text: msg, buyerId: buyer.id });
+        G.newsLog.push({ year: G.year, week: G.week, text: msg });
+      }
+    }
+  }
+
+  // 3C. AI Free Agent Signings (targeting positional weakness)
+  for (let tries = 0; tries < 2; tries++) {
+    if (Math.random() < 0.45 && G.freeAgents.length > 5) {
+      const ai = G.aiTeams[rand(0, G.aiTeams.length - 1)];
+      const weakIdx = ai.players.reduce((mi, p, i, arr) => p.ovr < arr[mi].ovr ? i : mi, 0);
+      const weak = ai.players[weakIdx];
+      const neededRole = weak.role;
+      let faIdx = G.freeAgents.findIndex(fa => fa.role === neededRole && fa.ovr >= weak.ovr + 1 && ai.cash >= fa.salary * 2);
+      if (faIdx === -1) faIdx = G.freeAgents.findIndex(fa => fa.ovr >= weak.ovr + 2 && ai.cash >= fa.salary * 2);
+      if (faIdx !== -1) {
+        const signed = G.freeAgents.splice(faIdx, 1)[0];
+        const fee = signed.salary * 2;
+        ai.cash -= fee;
+        signed.teamTag = ai.tag; signed.contractWeeks = rand(36, 52); recalcPlayerMetrics(signed);
+        weak.teamTag = null; weak.contractWeeks = 0; recalcPlayerMetrics(weak);
+        ai.players[weakIdx] = signed;
+        G.freeAgents.push(weak);
+        ai.ovr = Math.round(ai.players.reduce((s, p) => s + p.ovr, 0) / 5);
+        const msg = `🔄 [${ai.tag}] ${ai.name} contratou ${getFlag(signed.nat)} ${signed.name} (OVR ${signed.ovr}, ${signed.role}) como Free Agent (luvas ${fmtMoney(fee)}) e liberou ${weak.name}.`;
+        G.transferLog.push({ year: G.year, week: G.week, text: msg, buyerId: ai.id });
+        G.newsLog.push({ year: G.year, week: G.week, text: msg });
+      }
+    }
+  }
+
+  // 4. Periodic Newgen Spawning (50-60 OVR)
+  if (G.week % 3 === 0 || G.freeAgents.length < 28) {
+    for (let i = 0; i < 3; i++) G.freeAgents.push(generateNewgen(50, 60));
+  }
+}
+
+function processAnnualAgingAndRetirements() {
+  getAllUserPlayers().forEach(p => { p.age++; applyAnnualAgeDecline(p); });
+  for (let i = 0; i < 5; i++) {
+    const p = G.starters[i];
+    if (p && shouldRetire(p.age)) {
+      G.newsLog.push({ year: G.year, week: 1, text: `🎖️ ${p.name} (${p.age}a) se aposentou! (-30% Química do elenco)` });
+      removeStarterAtSlot(i);
+    }
+  }
+  for (let i = G.bench.length - 1; i >= 0; i--) {
+    if (shouldRetire(G.bench[i].age)) {
+      G.newsLog.push({ year: G.year, week: 1, text: `🎖️ ${G.bench[i].name} (${G.bench[i].age}a) se aposentou!` });
+      G.bench.splice(i, 1);
+    }
+  }
+
+  G.aiTeams.forEach(ai => {
+    ai.players.forEach((p, idx) => {
+      p.age++; applyAnnualAgeDecline(p);
+      if (shouldRetire(p.age)) {
+        G.newsLog.push({ year: G.year, week: 1, text: `🎖️ [${ai.tag}] ${p.name} (${p.age}a) se aposentou!` });
+        let rep = ai.bench.length ? ai.bench.shift() : generateNewgen(50, 60);
+        rep.teamTag = ai.tag; rep.contractWeeks = rand(26, 52); recalcPlayerMetrics(rep);
+        ai.players[idx] = rep;
+        const bNew = generateNewgen(50, 60); bNew.teamTag = ai.tag; bNew.contractWeeks = 36; recalcPlayerMetrics(bNew);
+        ai.bench.push(bNew);
+      }
+    });
+    ai.bench.forEach(p => { p.age++; applyAnnualAgeDecline(p); });
+    ai.ovr = Math.round(ai.players.reduce((s, p) => s + p.ovr, 0) / 5);
+  });
+
+  for (let i = G.freeAgents.length - 1; i >= 0; i--) {
+    G.freeAgents[i].age++; applyAnnualAgeDecline(G.freeAgents[i]);
+    if (shouldRetire(G.freeAgents[i].age)) G.freeAgents.splice(i, 1);
+  }
+  for (let i = 0; i < 8; i++) G.freeAgents.push(generateNewgen(50, 60));
+}
+
+/* =========================================================
+   9. TEAM INSPECTION MODAL (STARTERS + BENCH)
+   ========================================================= */
+function openTeamModal(teamId) {
+  if (teamId === 'USER') { switchTab('roster'); return; }
+  const ai = G.aiTeams.find(t => t.id === teamId);
+  if (!ai) return;
+  const rank = getAllRankings().findIndex(r => r.id === ai.id) + 1;
+
+  const renderMiniRow = (p) => `<tr>
+    <td>${getFlag(p.nat)} <strong>${p.name}</strong></td>
+    <td><span class="badge badge-blue">${p.role}</span></td>
+    <td>${p.age}a</td>
+    <td><span class="ovr-pill ${getOvrTier(p.ovr).cls}">${p.ovr}</span></td>
+    <td>${fmtMoney(p.salary)}/s</td>
+    <td>${fmtMoney(getBuyoutCost(p))}</td>
+  </tr>`;
+
+  document.getElementById('team-modal-body').innerHTML = `
+    <div class="flex-between mb-12">
+      <div>
+        <h3 style="font-size:1.15rem">[${ai.tag}] ${ai.name}</h3>
+        <div class="text-xs text-muted mt-6">Rank HLTV: <strong style="color:#fff">#${rank}</strong> (${getTeamPoints(ai)} pts) • OVR: <strong class="text-amber">${ai.ovr}</strong> • Caixa: <strong class="text-green">${fmtMoney(ai.cash)}</strong></div>
+        <div class="text-xs text-muted mt-6">Mapas Fortes: <span class="badge badge-blue">${ai.strongMaps[0]}</span> <span class="badge badge-blue">${ai.strongMaps[1]}</span></div>
+      </div>
+      <button class="btn-secondary btn-sm" onclick="closeTeamModal()">✕</button>
+    </div>
+    <strong class="text-xs text-muted">LINE-UP TITULAR (5)</strong>
+    <div class="table-wrap mb-12 mt-6"><table class="data-table">
+      <thead><tr><th>Jogador</th><th>Função</th><th>Id.</th><th>OVR</th><th>Sal.</th><th>Valor</th></tr></thead>
+      <tbody>${ai.players.map(renderMiniRow).join('')}</tbody>
+    </table></div>
+    <strong class="text-xs text-muted">BANCO DE RESERVAS (${ai.bench.length})</strong>
+    <div class="table-wrap mt-6"><table class="data-table">
+      <thead><tr><th>Jogador</th><th>Função</th><th>Id.</th><th>OVR</th><th>Sal.</th><th>Valor</th></tr></thead>
+      <tbody>${ai.bench.length ? ai.bench.map(renderMiniRow).join('') : '<tr><td colspan="6" class="text-muted">Sem reservas</td></tr>'}</tbody>
+    </table></div>`;
+  document.getElementById('team-modal').classList.remove('hidden');
+}
+function closeTeamModal() { document.getElementById('team-modal').classList.add('hidden'); }
+
+/* =========================================================
+   10. SAVE / LOAD (BASE64)
+   ========================================================= */
+function saveGame() { if (!G) return; try { SafeStorage.set(SAVE_KEY, JSON.stringify(G)); } catch (e) {} }
+function loadGame() {
+  const raw = SafeStorage.get(SAVE_KEY) || SafeStorage.get('cs2_pro_manager_save_v7') || SafeStorage.get('cs2_pro_manager_save_v6') || SafeStorage.get('cs2_pro_manager_save_v5') || SafeStorage.get('cs2_pro_manager_save_v4');
+  if (!raw) return false;
+  try {
+    const parsed = JSON.parse(raw);
+    if (!parsed.weekEvents || !parsed.mapLastPlayed) return false;
+    G = parsed; sanitizeAllPlayerIds(); applyAccentColor(G.org.color); return true;
+  } catch (e) { return false; }
+}
+function openSaveModal() {
+  document.getElementById('save-modal').classList.remove('hidden');
+  if (G) { try { document.getElementById('save-code-area').value = btoa(unescape(encodeURIComponent(JSON.stringify(G)))); } catch (e) {} }
+}
+function closeSaveModal() { document.getElementById('save-modal').classList.add('hidden'); }
+function exportSaveCode() {
+  const a = document.getElementById('save-code-area');
+  if (!a.value) return showToast('Nenhum save ativo.');
+  a.select();
+  try { navigator.clipboard.writeText(a.value); showToast('Código Base64 copiado!'); }
+  catch (e) { document.execCommand('copy'); showToast('Código copiado!'); }
+}
+function importSaveCode() {
+  const val = document.getElementById('save-code-area').value.trim();
+  if (!val) return showToast('Cole um código Base64 válido.');
+  try {
+    const parsed = JSON.parse(decodeURIComponent(escape(atob(val))));
+    if (!parsed.org || !parsed.weekEvents) throw new Error('Invalid');
+    G = parsed; sanitizeAllPlayerIds(); applyAccentColor(G.org.color); saveGame(); closeSaveModal(); launchGameUI();
+    showToast('Save importado!');
+  } catch (e) { showToast('Erro: Código Base64 inválido ou de versão anterior.'); }
+}
+function resetCareerConfirm() {
+  SafeStorage.remove(SAVE_KEY); G = null; matchState = null; closeSaveModal();
+  document.getElementById('game-shell').classList.add('hidden');
+  document.getElementById('setup-screen').classList.remove('hidden');
+}
+
+/* =========================================================
+   11. UI NAVIGATION
+   ========================================================= */
+function launchGameUI() {
+  applyAccentColor(G.org.color);
+  document.getElementById('setup-screen').classList.add('hidden');
+  document.getElementById('game-shell').classList.remove('hidden');
+  updateTopBar(); renderCurrentTab();
+}
+function updateTopBar() {
+  document.getElementById('top-shield').innerHTML = renderShieldSVG(G.org.tag, G.org.color.hex, 36);
+  document.getElementById('top-org-name').textContent = G.org.name;
+  document.getElementById('top-week-info').textContent = `Ano ${G.year} • Sem ${G.week}/52`;
+  document.getElementById('top-cash').textContent = fmtMoney(G.cash);
+  document.getElementById('top-rank').textContent = '#' + getUserRank();
+}
+function switchTab(tab) {
+  if (matchState) return showToast('Finalize ou saia da partida atual primeiro.');
+  activeTab = tab;
+  document.querySelectorAll('.dock-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+  renderCurrentTab();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+function renderCurrentTab() {
+  updateTopBar();
+  const el = document.getElementById('main-content');
+  if (matchState) { renderMatchView(el); return; }
+  if (activeTab === 'home') renderHomeTab(el);
+  else if (activeTab === 'roster') renderRosterTab(el);
+  else if (activeTab === 'training') renderTrainingTab(el);
+  else if (activeTab === 'market') renderMarketTab(el);
+  else if (activeTab === 'ranking') renderRankingTab(el);
+  else if (activeTab === 'history') renderHistoryTab(el);
+}
+
+/* =========================================================
+   12. TAB: HOME / MULTI-EVENT CHOICE
+   ========================================================= */
+function renderHomeTab(el) {
+  const sponsor = getWeeklySponsor(), payroll = getWeeklyPayroll();
+  const defNow = getPointsDefendingInWeek(G.pointsHistory, curAbsWeek());
+  const def4w = getPointsDefendingNext4Weeks(G.pointsHistory, curAbsWeek());
+  let html = '';
+
+  if (!isRosterComplete()) {
+    html += `<div class="card" style="background:#2a1216;border-color:#ef4444">
+      <strong class="text-red">⚠️ ELENCO INCOMPLETO (${getActiveStarters().length}/5 TITULARES)</strong>
+      <p class="text-sm mt-6">Você não pode se inscrever em torneios com menos de 5 titulares. Vá ao <strong>Mercado</strong> ou ao <strong>Elenco</strong> para preencher o slot vazio.</p>
+      <div class="flex gap-8 mt-8">
+        <button class="btn-primary btn-sm" style="flex:1" onclick="switchTab('market')">💼 Ir ao Mercado</button>
+        <button class="btn-secondary btn-sm" style="flex:1" onclick="switchTab('roster')">👥 Ver Elenco</button>
+      </div>
+    </div>`;
+  }
+
+  if (G.poachAlerts && G.poachAlerts.length) {
+    G.poachAlerts.forEach(msg => {
+      html += `<div class="card" style="background:#2a1216;border-color:#ef4444">
+        <strong class="text-red">🚨 CONTRATAÇÃO POR MULTA RESCISÓRIA</strong>
+        <p class="text-sm mt-6">${msg}</p>
+      </div>`;
+    });
+  }
+
+  if (G.declineAlerts && G.declineAlerts.length) {
+    html += `<div class="card" style="background:#241a10;border-color:#f59e0b">
+      <strong class="text-amber">📉 QUEDA DE ATRIBUTOS (MORAL BAIXA / MÁ FASE)</strong>
+      ${G.declineAlerts.map(m => `<p class="text-xs mt-6">${m}</p>`).join('')}
+    </div>`;
+  }
+
+  if (G.pendingOffers && G.pendingOffers.length) {
+    G.pendingOffers.forEach((of, idx) => {
+      html += `<div class="card card-accent">
+        <div class="flex-between"><strong>💼 Proposta de Compra</strong><span class="badge badge-green">${fmtMoneyFull(of.amount)}</span></div>
+        <p class="text-sm mt-6"><strong>${of.buyerName}</strong> ofereceu ${fmtMoneyFull(of.amount)} por <strong>${of.playerName}</strong>.</p>
+        <div class="flex gap-8 mt-8">
+          <button class="btn-green btn-sm" style="flex:1" onclick="acceptOffer(${idx})">Aceitar</button>
+          <button class="btn-red btn-sm" style="flex:1" onclick="rejectOffer(${idx})">Recusar</button>
+        </div>
+      </div>`;
+    });
+  }
+
+  html += `<div class="card">
+    <div class="flex-between">
+      <div>
+        <div class="text-xs text-muted">RANKING HLTV (52 SEMANAS)</div>
+        <div style="font-size:1.08rem;font-weight:800;margin-top:2px">#${getUserRank()} Mundial • <span class="text-amber">${getUserPoints()} pts</span></div>
+      </div>
+      <div style="text-align:right">
+        <div class="text-xs text-muted">Defender sem: <strong class="${defNow > 0 ? 'text-red' : 'text-green'}">-${defNow} pts</strong></div>
+        <div class="text-xs text-muted">Próx. 4 sem: <strong class="text-amber">-${def4w} pts</strong></div>
+      </div>
+    </div>
+  </div>`;
+
+  if (!G.activeTournament) {
+    html += `<div class="card card-accent">
+      <h3 class="mb-6">Eventos da Semana ${G.week}</h3>
+      <p class="text-xs text-muted mb-12">Escolha <strong>um</strong> torneio para disputar esta semana. Ao se inscrever em um, os demais ficam bloqueados.</p>`;
+    G.weekEvents.forEach(ev => {
+      const tb = ev.tier === 'MAJOR' || ev.tier === 'TS' ? 'badge-purple' : ev.tier === 'RMR' ? 'badge-amber' : ev.tier === 'T1' ? 'badge-blue' : 'badge-green';
+      html += `<div class="card" style="background:#0f1524;margin-bottom:10px">
+        <div class="flex-between mb-6">
+          <span class="badge ${tb}">${ev.tier}</span>
+          <span class="text-xs text-muted">Prêmio: <strong class="text-green">${fmtMoneyFull(ev.prize)}</strong> • Campeão: <strong class="text-amber">+${ev.pts} pts</strong></span>
+        </div>
+        <div style="font-size:1.05rem;font-weight:800">${ev.name}</div>
+        ${!isRosterComplete()
+          ? `<div class="text-xs text-red mt-6">🔒 Complete os 5 titulares para se inscrever.</div>`
+          : ev.eligible
+          ? `<button class="btn-primary btn-sm btn-full mt-8" onclick="selectWeekEvent('${ev.id}')">PARTICIPAR DESTE TORNEIO</button>`
+          : `<div class="text-xs text-red mt-6">🔒 ${ev.reason}</div>`}
+      </div>`;
+    });
+    html += `</div>`;
+  } else {
+    const t = G.activeTournament, stageInfo = STAGES[t.stage];
+    const opp = G.aiTeams.find(x => x.id === t.oppId) || G.aiTeams[0];
+    const oppRank = getAllRankings().findIndex(r => r.id === opp.id) + 1;
+    const tb = t.tier === 'MAJOR' || t.tier === 'TS' ? 'badge-purple' : t.tier === 'RMR' ? 'badge-amber' : t.tier === 'T1' ? 'badge-blue' : 'badge-green';
+
+    html += `<div class="card card-accent">
+      <div class="flex-between mb-6"><span class="badge ${tb}">${t.tier}</span><span class="text-xs text-muted">Prêmio: <strong class="text-green">${fmtMoneyFull(t.prize)}</strong> • +${t.pts} pts</span></div>
+      <h2 style="font-size:1.2rem">${t.name}</h2>`;
+    if (t.eliminated) {
+      html += `<div class="card mt-12" style="background:#241418;border-color:#ef4444"><strong class="text-red">ELIMINADO</strong><p class="text-xs text-muted mt-6">Avance para a próxima semana.</p></div>`;
+    } else if (t.wonTournament) {
+      html += `<div class="card mt-12" style="background:#12291c;border-color:#22c55e"><strong class="text-green">🏆 CAMPEÃO!</strong><p class="text-xs text-muted mt-6">Avance para a próxima semana.</p></div>`;
+    } else {
+      html += `<div class="card mt-12" style="background:#0f1524">
+        <div class="flex-between mb-6"><span class="badge badge-accent">${stageInfo.name} (${stageInfo.format})</span><span class="text-xs text-muted">Toque no time para ver elenco</span></div>
+        <div class="clickable-team" style="font-size:1.1rem;font-weight:800" onclick="openTeamModal('${opp.id}')">[${opp.tag}] ${opp.name} 🔍</div>
+        <div class="text-xs text-muted mt-6">Ranking: <strong style="color:#fff">#${oppRank}</strong> • OVR: <strong class="text-amber">${opp.ovr}</strong> (Seu: <strong class="text-green">${getUserOvr()}</strong>)</div>
+        <div class="text-xs text-muted mt-6">Mapas Fortes: <span class="badge badge-blue">${opp.strongMaps[0]}</span> <span class="badge badge-blue">${opp.strongMaps[1]}</span></div>
+        <button class="btn-primary btn-full mt-12" onclick="startVetoPhase()">IR PARA VETO DE MAPAS (${stageInfo.format})</button>
+      </div>`;
+    }
+    html += `</div>`;
+  }
+
+  const net = sponsor - payroll;
+  html += `<div class="card">
+    <div class="flex-between mb-6"><strong>Finanças Semanais</strong><span class="badge ${net >= 0 ? 'badge-green' : 'badge-amber'}">${net >= 0 ? '+' : ''}${fmtMoney(net)}/sem</span></div>
+    <div class="flex-between text-sm"><span class="text-muted">Patrocínios Fixos</span><span class="text-green">+${fmtMoneyFull(sponsor)}</span></div>
+    <div class="flex-between text-sm mt-6"><span class="text-muted">Folha Salarial</span><span class="text-red">-${fmtMoneyFull(payroll)}</span></div>
+    <button class="btn-blue btn-full mt-12" onclick="advanceWeek()">AVANÇAR PARA SEMANA ${G.week < 52 ? G.week + 1 : 1}</button>
+  </div>`;
+
+  // Upcoming Competitions Preview (Next 6 Weeks)
+  html += `<div class="card">
+    <strong class="mb-8" style="display:block">📅 Próximas Competições (Planejamento)</strong>`;
+  for (let i = 1; i <= 6; i++) {
+    const awNext = curAbsWeek() + i;
+    const wNext = ((G.week - 1 + i) % 52) + 1;
+    const evs = getEventsForWeek(wNext);
+    const defPts = getPointsDefendingInWeek(G.pointsHistory, awNext);
+    html += `<div style="padding:8px 0;border-bottom:1px solid var(--border)">
+      <div class="flex-between mb-6">
+        <strong class="text-xs text-muted">SEMANA ${wNext}</strong>
+        ${defPts > 0 ? `<span class="text-xs text-amber">Defender: -${defPts} pts</span>` : ''}
+      </div>`;
+    evs.forEach(ev => {
+      const tb = ev.tier === 'MAJOR' || ev.tier === 'TS' ? 'badge-purple' : ev.tier === 'RMR' ? 'badge-amber' : ev.tier === 'T1' ? 'badge-blue' : 'badge-green';
+      html += `<div class="flex-between text-sm mt-6">
+        <span><span class="badge ${tb}">${ev.tier}</span> ${ev.name}</span>
+        <span class="text-xs text-muted">${fmtMoney(ev.prize)} • +${ev.pts} pts</span>
+      </div>`;
+    });
+    html += `</div>`;
+  }
+  html += `</div>`;
+
+  el.innerHTML = html;
+}
+
+function advanceWeek() {
+  const t = G.activeTournament;
+  if (t && !t.eliminated && !t.wonTournament && t.stage > 0) {
+    return showToast('Finalize ou abandone o torneio atual antes de avançar.');
+  }
+
+  simulateAIEcosystemForWeek();
+  G.cash += (getWeeklySponsor() - getWeeklyPayroll());
+
+  // Map Pool Decay for maps not played/trained in 1+ week
+  const aw = curAbsWeek();
+  let decayedMaps = [];
+  MAPS.forEach(m => {
+    const idle = aw - (G.mapLastPlayed[m] || 1);
+    if (idle >= 1) {
+      const loss = rand(2, 4);
+      G.mapPool[m] = clamp((G.mapPool[m] || 50) - loss, 20, 100);
+      decayedMaps.push(`${m} -${loss}%`);
+    }
+  });
+
+  // Queda de moral no banco de reservas
+  G.bench.forEach(p => {
+    p.morale = clamp(p.morale - rand(4, 6), 15, 100);
+  });
+
+  // Stamina, química semanal, contratos e queda de atributos por moral baixa / má fase
+  G.declineAlerts = [];
+  const attrsList = ['aim', 'gs', 'util', 'clutch'];
+  const activeStarterIds = new Set(getActiveStarters().map(p => p.id));
+
+  getAllUserPlayers().forEach(p => {
+    p.stamina = clamp(p.stamina + 14, 0, 100);
+    p.chem = clamp((p.chem !== undefined ? p.chem : 75) + 3, 0, 100);
+    if (p.contractWeeks > 0) p.contractWeeks--;
+    if (p.contractWeeks === 0) { p.contractWeeks = 12; p.morale = clamp(p.morale - 6, 15, 100); }
+
+    // Mecânica de redução de atributos (moral baixa e/ou time em má fase)
+    const isStarter = activeStarterIds.has(p.id);
+    const badForm = (G.lossStreak || 0) >= 2 && isStarter && p.morale < 65;
+    let dropChance = 0;
+    let reason = '';
+    if (p.morale < 30) { dropChance = 0.55; reason = 'moral crítica'; }
+    else if (p.morale < 45) { dropChance = 0.30; reason = 'moral baixa'; }
+    else if (badForm) { dropChance = 0.25; reason = 'má fase da equipe'; }
+
+    if (dropChance > 0 && Math.random() < dropChance) {
+      const attr = attrsList[rand(0, 3)];
+      if (p[attr] > 42) {
+        p[attr]--;
+        const msg = `${p.name} perdeu -1 ${attr.toUpperCase()} (${reason}, moral ${p.morale}%).`;
+        G.declineAlerts.push(msg);
+        G.newsLog.push({ year: G.year, week: G.week, text: `📉 ${msg}` });
+      }
+    }
+    recalcPlayerMetrics(p);
+  });
+
+  // AI Offers for listed players
+  G.pendingOffers = [];
+  getAllUserPlayers().filter(p => p.listed).forEach(p => {
+    if (Math.random() < 0.45) {
+      const buyer = G.aiTeams[rand(0, G.aiTeams.length - 1)];
+      const amount = Math.round(p.value * (0.85 + Math.random() * 0.25));
+      G.pendingOffers.push({ playerId: p.id, playerName: p.name, buyerId: buyer.id, buyerName: buyer.name, amount });
+    }
+  });
+
+  G.week++;
+  let yrMsg = '';
+  if (G.week > 52) {
+    G.week = 1; G.year++; G.qualifiedMajor = false;
+    processAnnualAgingAndRetirements();
+    yrMsg = ` Ano ${G.year} iniciado!`;
+  }
+  G.trainedThisWeek = false;
+  sanitizeAllPlayerIds();
+  initWeekEvents();
+  saveGame();
+  renderCurrentTab();
+  showToast(`Semana ${G.week} iniciada!${decayedMaps.length ? ' Decay: ' + decayedMaps.slice(0,2).join(', ') : ''}${yrMsg}`);
+}
+
+function acceptOffer(idx) {
+  const of = G.pendingOffers[idx];
+  if (!of) return;
+  const inS = G.starters.findIndex(p => p && p.id === of.playerId);
+  const p = getAllUserPlayers().find(x => x.id === of.playerId);
+  if (!p) { G.pendingOffers.splice(idx, 1); renderCurrentTab(); return; }
+  let chemNote = '';
+  if (inS !== -1) {
+    removeStarterAtSlot(inS);
+    chemNote = ' (-30% Química do elenco)';
+  } else {
+    G.bench = G.bench.filter(x => x.id !== of.playerId);
+  }
+  G.cash += of.amount;
+  const msg = `💰 ${of.buyerName} comprou ${p.name} (OVR ${p.ovr}) de ${G.org.name} por ${fmtMoneyFull(of.amount)}.${chemNote}`;
+  G.transferLog.push({ year: G.year, week: G.week, text: msg, buyerId: of.buyerId });
+  G.pendingOffers.splice(idx, 1);
+  saveGame(); renderCurrentTab(); showToast(msg);
+}
+function rejectOffer(idx) { G.pendingOffers.splice(idx, 1); saveGame(); renderCurrentTab(); }
+
+/* =========================================================
+   13. TAB: ROSTER (RELEASE PAYS REMAINING CONTRACT)
+   ========================================================= */
+function renderRosterTab(el) {
+  ensureFiveStarterSlots();
+  const activeCount = getActiveStarters().length;
+  const totalCount = activeCount + G.bench.length;
+  const chem = getUserChemistry();
+  const chemCls = chem >= 80 ? 'badge-green' : chem >= 60 ? 'badge-amber' : 'badge-red';
+  let html = `<div class="card">
+    <div class="flex-between flex-wrap gap-8">
+      <div><strong>Elenco (${totalCount}/8)</strong>
+      <div class="text-xs text-muted">Slots fixos: se um titular sair, somente o slot dele é alterado (e a química do elenco cai 30%). Reservas perdem moral semanalmente no banco.</div>
+      <div class="flex gap-6 mt-6 flex-wrap text-xs">
+        <span class="ovr-pill ovr-bronze">≤64 Bronze</span>
+        <span class="ovr-pill ovr-silver">65–74 Prata</span>
+        <span class="ovr-pill ovr-gold">75–84 Ouro</span>
+        <span class="ovr-pill ovr-elite">85+ Elite</span>
+      </div></div>
+      <div class="flex gap-6">
+        <span class="badge badge-accent">OVR Efetivo ${getUserOvr()}</span>
+        <span class="badge ${chemCls}">Química ${chem}%</span>
+      </div>
+    </div>
+  </div>`;
+
+  html += `<h3 class="mb-8" style="font-size:0.95rem">Line-up Titular — 5 Slots Fixos (${activeCount}/5)</h3><div class="player-grid mb-12">`;
+  for (let idx = 0; idx < 5; idx++) {
+    const p = G.starters[idx];
+    if (p) html += renderPlayerCard(p, true, idx);
+    else html += renderEmptySlotCard(idx);
+  }
+  html += `</div>`;
+
+  html += `<h3 class="mb-8" style="font-size:0.95rem">Banco de Reservas (${G.bench.length}/3)</h3>`;
+  if (!G.bench.length) html += `<div class="card text-sm text-muted">Nenhum jogador no banco.</div>`;
+  else {
+    html += `<div class="player-grid">`;
+    G.bench.forEach(p => { html += renderPlayerCard(p, false, -1); });
+    html += `</div>`;
+  }
+  el.innerHTML = html;
+}
+
+function renderEmptySlotCard(slotIdx) {
+  const role = ROLES[slotIdx];
+  return `<div class="player-card" style="border:2px dashed #ef4444;background:rgba(239,68,68,0.06)">
+    <div class="slot-banner slot-warn">
+      <span>SLOT: ${role.toUpperCase()}</span>
+      <span>⚠️ VAGA VAZIA</span>
+    </div>
+    <p class="text-sm text-muted mt-8 mb-12">Sem jogador neste slot. Com menos de 5 titulares, não é possível se inscrever em torneios.</p>
+    <div class="flex gap-6 flex-wrap">
+      ${swapSelectedId ? `<button class="btn-primary btn-xs" style="flex:1" onclick="fillEmptySlotWithSelected(${slotIdx})">⬇ Mover Selecionado Aqui</button>` : ''}
+      ${G.bench.length ? `<button class="btn-green btn-xs" style="flex:1" onclick="promoteBenchToSlot(${slotIdx})">↑ Promover Reserva</button>` : ''}
+      <button class="btn-secondary btn-xs" style="flex:1" onclick="switchTab('market')">💼 Ir ao Mercado</button>
+    </div>
+  </div>`;
+}
+
+function fillEmptySlotWithSelected(slotIdx) {
+  if (!swapSelectedId) return;
+  const iS = G.starters.findIndex(p => p && p.id === swapSelectedId);
+  const iB = G.bench.findIndex(p => p.id === swapSelectedId);
+  if (iB !== -1) {
+    G.starters[slotIdx] = G.bench.splice(iB, 1)[0];
+    showToast(`Jogador promovido ao slot ${ROLES[slotIdx]}!`);
+  } else if (iS !== -1) {
+    G.starters[slotIdx] = G.starters[iS];
+    G.starters[iS] = null;
+    showToast(`Jogador movido para o slot ${ROLES[slotIdx]}!`);
+  }
+  swapSelectedId = null; saveGame(); renderCurrentTab();
+}
+
+function promoteBenchToSlot(slotIdx) {
+  if (!G.bench.length) return;
+  let bIdx = G.bench.findIndex(b => b.role === ROLES[slotIdx]);
+  if (bIdx === -1) bIdx = 0;
+  const sub = G.bench.splice(bIdx, 1)[0];
+  G.starters[slotIdx] = sub;
+  saveGame(); renderCurrentTab();
+  showToast(`${sub.name} promovido ao slot ${ROLES[slotIdx]}!`);
+}
+
+function renderPlayerCard(p, isStarter, slotIdx = -1) {
+  const isSel = swapSelectedId === p.id;
+  const ageSt = getAgeStage(p.age);
+  const thresh = getXpThreshold(p.ovr);
+  const xpCur = Math.round(p.xp || 0);
+  const xpPct = Math.min(100, Math.round((xpCur / thresh) * 100));
+  const relCost = getReleaseCost(p);
+  const stamColor = p.stamina > 70 ? '#22c55e' : p.stamina > 45 ? '#f59e0b' : '#ef4444';
+  const chem = p.chem !== undefined ? p.chem : 75;
+  const slotInfo = isStarter && slotIdx >= 0 ? getSlotPenaltyInfo(p, slotIdx) : null;
+  const displayOvr = slotInfo ? slotInfo.effOvr : p.ovr;
+  const lowMorale = p.morale < 45;
+
+  const slotBanner = slotInfo
+    ? `<div class="slot-banner ${slotInfo.outOfPos ? 'slot-warn' : 'slot-ok'}">
+         <span>SLOT: ${slotInfo.slotRole.toUpperCase()}</span>
+         <span>${slotInfo.outOfPos ? `⚠️ IMPROVISADO (-${slotInfo.penPct}% OVR: ${p.ovr}→${slotInfo.effOvr})` : '✓ POSIÇÃO IDEAL'}</span>
+       </div>`
+    : '';
+
+  return `<div class="player-card ${isSel ? 'swap-selected' : ''}">
+    ${slotBanner}
+    <div class="flex-between">
+      <div class="flex gap-8" style="align-items:center">
+        <div class="ovr-circle ${getOvrTier(displayOvr).cls}" title="${getOvrTier(displayOvr).label}">${displayOvr}</div>
+        <div>
+          <div style="font-weight:800">${getFlag(p.nat)} ${p.name} <span class="text-xs text-muted">(${p.age}a)</span></div>
+          <div class="flex gap-6 mt-6 flex-wrap">
+            <span class="badge badge-blue">${p.role}</span>
+            <span class="badge ${ageSt.badge}">${ageSt.label}</span>
+            ${p.listed ? '<span class="badge badge-amber">Listado</span>' : ''}
+            ${lowMorale ? '<span class="badge badge-red">⚠️ Moral Baixa</span>' : ''}
+          </div>
+        </div>
+      </div>
+      <div style="text-align:right">
+        <div class="text-xs text-muted">${fmtMoney(p.salary)}/sem</div>
+        <div class="text-xs text-muted">${p.contractWeeks} sem</div>
+      </div>
+    </div>
+    <div class="attr-row">
+      <div class="attr-box"><span>MIRA</span><strong>${p.aim}</strong></div>
+      <div class="attr-box"><span>NOÇÃO</span><strong>${p.gs}</strong></div>
+      <div class="attr-box"><span>UTIL</span><strong>${p.util}</strong></div>
+      <div class="attr-box"><span>CLUTCH</span><strong>${p.clutch}</strong></div>
+    </div>
+    <div class="text-xs flex-between"><span>Stamina: ${p.stamina}%</span><span class="${lowMorale ? 'text-red' : ''}">Moral: ${p.morale}% • Química: ${chem}%</span></div>
+    <div class="bar-wrap mb-6"><div class="bar-fill" style="width:${p.stamina}%;background:${stamColor}"></div></div>
+    ${ageSt.growthMult > 0
+      ? `<div class="text-xs flex-between"><span>XP (Próx. +1)</span><span>${xpCur} / ${thresh} XP</span></div>
+         <div class="bar-wrap mb-6"><div class="bar-fill" style="width:${xpPct}%;background:#a855f7"></div></div>`
+      : `<div class="text-xs text-muted mb-6">Evolução encerrada (${p.age >= 31 ? 'declínio físico' : 'veterano'})</div>`}
+    <div class="text-xs text-muted mb-8">Rescisão / Multa IA (Sal×Sem): <strong class="text-amber">${fmtMoneyFull(relCost)}</strong> • Luvas Renov.: <strong class="text-blue">${getRenewalBonusWeeks(p.ovr)}s (${fmtMoney(getRenewalInfo(p).signBonus)})</strong></div>
+    <div class="flex gap-6 flex-wrap">
+      <button class="btn-secondary btn-xs" style="flex:1" onclick="handleSwapClick('${p.id}')">${isSel ? 'Sel. ✓' : '⇄ Trocar'}</button>
+      ${isStarter && G.bench.length ? `<button class="btn-secondary btn-xs" onclick="moveToBench('${p.id}')">↓ Banco</button>` : ''}
+      <button class="btn-secondary btn-xs" onclick="toggleListPlayer('${p.id}')">${p.listed ? 'Deslistar' : 'Listar'}</button>
+      <button class="btn-secondary btn-xs" onclick="renewContract('${p.id}')">Renovar (+${getRenewalRaisePct(p.ovr)}% | ${getRenewalBonusWeeks(p.ovr)}s)</button>
+      <button class="btn-red btn-xs" onclick="releasePlayer('${p.id}')">Desligar (-${fmtMoney(relCost)})</button>
+    </div>
+  </div>`;
+}
+
+function handleSwapClick(id) {
+  if (!swapSelectedId) { swapSelectedId = id; renderCurrentTab(); showToast('Selecione o segundo jogador ou um slot vazio.'); return; }
+  if (swapSelectedId === id) { swapSelectedId = null; renderCurrentTab(); return; }
+  const iS1 = G.starters.findIndex(p => p && p.id === swapSelectedId), iB1 = G.bench.findIndex(p => p.id === swapSelectedId);
+  const iS2 = G.starters.findIndex(p => p && p.id === id), iB2 = G.bench.findIndex(p => p.id === id);
+  if (iS1 !== -1 && iB2 !== -1) { [G.starters[iS1], G.bench[iB2]] = [G.bench[iB2], G.starters[iS1]]; showToast('Troca Titular ↔ Reserva realizada!'); }
+  else if (iB1 !== -1 && iS2 !== -1) { [G.bench[iB1], G.starters[iS2]] = [G.starters[iS2], G.bench[iB1]]; showToast('Troca Titular ↔ Reserva realizada!'); }
+  else if (iS1 !== -1 && iS2 !== -1) { [G.starters[iS1], G.starters[iS2]] = [G.starters[iS2], G.starters[iS1]]; showToast('Slots de posição reorganizados!'); }
+  else showToast('Selecione pelo menos um titular para trocar.');
+  swapSelectedId = null; saveGame(); renderCurrentTab();
+}
+function moveToBench(id) {
+  if (!G.bench.length) return;
+  const idx = G.starters.findIndex(p => p && p.id === id);
+  if (idx === -1) return;
+  const sub = G.bench.shift(), old = G.starters[idx];
+  G.starters[idx] = sub; G.bench.push(old);
+  saveGame(); renderCurrentTab();
+}
+function toggleListPlayer(id) {
+  const p = getAllUserPlayers().find(x => x.id === id);
+  if (p) { p.listed = !p.listed; saveGame(); renderCurrentTab(); }
+}
+function renewContract(id) {
+  const p = getAllUserPlayers().find(x => x.id === id);
+  if (!p) return;
+  const info = getRenewalInfo(p);
+  if (G.cash < info.signBonus) {
+    return showToast(`Caixa insuficiente! ${p.name} pede ${info.bonusWeeks} sem de luvas (${fmtMoneyFull(info.signBonus)}).`);
+  }
+  G.cash -= info.signBonus;
+  p.negotiatedSalary = info.newSal;
+  p.salaryMult = (p.salaryMult || 1.0) * (1 + info.raisePct / 100);
+  p.salary = info.newSal;
+  p.contractWeeks += 26;
+  p.morale = clamp(p.morale + 10, 0, 100);
+  recalcPlayerMetrics(p);
+  saveGame(); renderCurrentTab();
+  showToast(`${p.name} renovou (+26s)! Salário +${info.raisePct}% (${fmtMoneyFull(info.newSal)}/s) e luvas de ${info.bonusWeeks}s (${fmtMoneyFull(info.signBonus)}).`);
+}
+function releasePlayer(id) {
+  const inS = G.starters.findIndex(p => p && p.id === id);
+  const p = getAllUserPlayers().find(x => x.id === id);
+  if (!p) return;
+  const cost = getReleaseCost(p);
+  if (G.cash < cost) return showToast(`Caixa insuficiente para pagar rescisão (${fmtMoneyFull(cost)}).`);
+  G.cash -= cost;
+  let extra = '';
+  if (inS !== -1) {
+    removeStarterAtSlot(inS);
+    extra = ' (-30% Química do elenco)';
+  } else {
+    G.bench = G.bench.filter(x => x.id !== id);
+  }
+  p.teamTag = null; p.contractWeeks = 0; p.listed = false; recalcPlayerMetrics(p);
+  G.freeAgents.push(p);
+  saveGame(); renderCurrentTab();
+  showToast(`${p.name} desligado. Rescisão: -${fmtMoneyFull(cost)}.${extra}`);
+}
+
+/* =========================================================
+   14. TAB: TREINO & MAP POOL (WITH DECAY INDICATORS)
+   ========================================================= */
+function renderTrainingTab(el) {
+  const aw = curAbsWeek();
+  let html = `<div class="card">
+    <div class="flex-between">
+      <strong>Treino Semanal</strong>
+      <span class="badge ${G.trainedThisWeek ? 'badge-red' : 'badge-green'}">${G.trainedThisWeek ? 'Já treinou' : 'Disponível'}</span>
+    </div>
+    <p class="text-xs text-muted mt-6">Jogadores de OVR maior exigem muito mais XP para evoluir. Mapas sem jogar/treinar por 1+ semana já sofrem decay (-2% a -4% por semana).</p>
+    <div class="flex gap-8 mt-12 flex-wrap">
+      <button class="btn-primary" style="flex:1" ${G.trainedThisWeek ? 'disabled' : ''} onclick="doGeneralTrain('aim')">🎯 Mira</button>
+      <button class="btn-blue" style="flex:1" ${G.trainedThisWeek ? 'disabled' : ''} onclick="doGeneralTrain('tac')">🧠 Táticas</button>
+      <button class="btn-green" style="flex:1" ${G.trainedThisWeek ? 'disabled' : ''} onclick="doGeneralTrain('rest')">🛌 Descanso</button>
+    </div>
+  </div>`;
+
+  html += `<div class="card"><strong class="mb-8" style="display:block">Active Duty Map Pool (Treinar: +5% a +8%)</strong>`;
+  MAPS.forEach(m => {
+    const val = G.mapPool[m] || 50;
+    const idle = aw - (G.mapLastPlayed[m] || 1);
+    const decayWarn = idle >= 1 ? `<span class="badge badge-red">Decay (${idle}s sem uso)</span>` : `<span class="badge badge-green">Em dia</span>`;
+    html += `<div style="margin-bottom:10px">
+      <div class="flex-between text-sm mb-6">
+        <div class="flex gap-6" style="align-items:center"><strong>${m}</strong> ${decayWarn}</div>
+        <div class="flex gap-8" style="align-items:center">
+          <span>${val}%</span>
+          <button class="btn-secondary btn-xs" ${G.trainedThisWeek ? 'disabled' : ''} onclick="trainMap('${m}')">Treinar</button>
+        </div>
+      </div>
+      <div class="bar-wrap"><div class="bar-fill" style="width:${val}%;background:var(--accent)"></div></div>
+    </div>`;
+  });
+  html += `</div>`;
+  el.innerHTML = html;
+}
+
+function doGeneralTrain(type) {
+  if (G.trainedThisWeek) return;
+  const all = getAllUserPlayers();
+  if (type === 'rest') {
+    const gain = rand(14, 20);
+    all.forEach(p => { p.stamina = clamp(p.stamina + gain, 0, 100); p.morale = clamp(p.morale + 4, 0, 100); });
+    showToast(`Descanso concluído! +${gain}% Stamina.`);
+  } else {
+    let ups = [];
+    const focus = type === 'aim' ? 'aim' : (Math.random() < 0.5 ? 'gs' : 'util');
+    all.forEach(p => {
+      const up = grantPlayerXP(p, rand(55, 75), focus);
+      if (up) ups.push(`${p.name} (+1 ${up.toUpperCase()})`);
+      p.stamina = clamp(p.stamina - 5, 20, 100);
+    });
+    showToast(ups.length ? 'Evolução: ' + ups.join(', ') : 'Treino concluído! XP acumulado.');
+  }
+  G.trainedThisWeek = true; saveGame(); renderCurrentTab();
+}
+
+function trainMap(mapName) {
+  if (G.trainedThisWeek) return;
+  const gain = rand(5, 8);
+  G.mapPool[mapName] = clamp((G.mapPool[mapName] || 50) + gain, 0, 100);
+  G.mapLastPlayed[mapName] = curAbsWeek();
+  getActiveStarters().forEach(p => p.stamina = clamp(p.stamina - 4, 20, 100));
+  G.trainedThisWeek = true; saveGame(); renderCurrentTab();
+  showToast(`${mapName} treinado (+${gain}%)! Decay resetado.`);
+}
+
+/* =========================================================
+   15. TAB: MERCADO (CONTRACT BUYOUT = WEEKS * SAL * 1.30)
+   ========================================================= */
+function renderMarketTab(el) {
+  const contractedCount = G.aiTeams.reduce((s, t) => s + t.players.length + t.bench.length, 0);
+  let list = [];
+  if (marketState.filter === 'FA') {
+    list = G.freeAgents.map(p => ({ ...p, clubName: p.isNewgen ? 'Free Agent (Newgen 🌟)' : 'Free Agent', clubId: null }));
+  } else {
+    G.aiTeams.forEach(t => {
+      [...t.players, ...t.bench].forEach(p => list.push({ ...p, clubName: `[${t.tag}] ${t.name}`, clubId: t.id }));
+    });
+  }
+
+  const getCost = (p) => p.teamTag ? getBuyoutCost(p) : (p.salary * 2);
+
+  if (marketState.role !== 'ALL') list = list.filter(p => p.role === marketState.role);
+  if (marketState.age === 'YOUNG') list = list.filter(p => p.age <= 21);
+  else if (marketState.age === 'PRIME') list = list.filter(p => p.age >= 22 && p.age <= 27);
+  else if (marketState.age === 'VET') list = list.filter(p => p.age >= 28);
+
+  if (marketState.price === 'AFFORD') list = list.filter(p => getCost(p) <= G.cash);
+  else if (marketState.price === 'U15K') list = list.filter(p => getCost(p) <= 15000);
+  else if (marketState.price === '15K_60K') list = list.filter(p => getCost(p) > 15000 && getCost(p) <= 60000);
+  else if (marketState.price === '60K_200K') list = list.filter(p => getCost(p) > 60000 && getCost(p) <= 200000);
+  else if (marketState.price === '200K_500K') list = list.filter(p => getCost(p) > 200000 && getCost(p) <= 500000);
+  else if (marketState.price === 'O500K') list = list.filter(p => getCost(p) > 500000);
+
+  if (marketState.search.trim()) {
+    const q = marketState.search.trim().toLowerCase();
+    list = list.filter(p => p.name.toLowerCase().includes(q) || p.clubName.toLowerCase().includes(q));
+  }
+
+  if (marketState.sort === 'OVR') list.sort((a, b) => b.ovr - a.ovr);
+  else if (marketState.sort === 'AGE') list.sort((a, b) => a.age - b.age);
+  else if (marketState.sort === 'COST') list.sort((a, b) => getCost(a) - getCost(b));
+
+  const perPage = 12, totalItems = list.length, totalPages = Math.max(1, Math.ceil(totalItems / perPage));
+  marketState.page = clamp(marketState.page, 1, totalPages);
+  const startIdx = (marketState.page - 1) * perPage;
+  const pageItems = list.slice(startIdx, startIdx + perPage);
+
+  const renderPag = () => {
+    let btns = '', pStart = Math.max(1, marketState.page - 2), pEnd = Math.min(totalPages, pStart + 4);
+    if (pEnd - pStart < 4) pStart = Math.max(1, pEnd - 4);
+    for (let i = pStart; i <= pEnd; i++) btns += `<button class="page-btn ${i === marketState.page ? 'active' : ''}" onclick="goMarketPage(${i})">${i}</button>`;
+    return `<div class="pagination-bar mb-12 mt-8">
+      <div class="text-xs text-muted">Mostrando <strong>${totalItems ? startIdx + 1 : 0}–${Math.min(startIdx + perPage, totalItems)}</strong> de <strong>${totalItems}</strong></div>
+      <div class="page-nums">
+        <button class="page-btn" ${marketState.page <= 1 ? 'disabled' : ''} onclick="goMarketPage(${marketState.page - 1})">◀</button>
+        ${btns}
+        <button class="page-btn" ${marketState.page >= totalPages ? 'disabled' : ''} onclick="goMarketPage(${marketState.page + 1})">▶</button>
+      </div>
+    </div>`;
+  };
+
+  let html = `<div class="card">
+    <div class="flex gap-8 mb-8">
+      <button class="${marketState.filter === 'FA' ? 'btn-primary' : 'btn-secondary'}" style="flex:1" onclick="setMarketFilter('FA')">Sem Contrato (${G.freeAgents.length})</button>
+      <button class="${marketState.filter === 'CLUB' ? 'btn-primary' : 'btn-secondary'}" style="flex:1" onclick="setMarketFilter('CLUB')">Sob Contrato (${contractedCount})</button>
+    </div>
+    <div class="flex gap-6 flex-wrap">
+      <input class="form-input" style="flex:2;min-width:140px;padding:8px" placeholder="Buscar jogador ou clube..." value="${marketState.search}" oninput="setMarketSearch(this.value)">
+      <select class="form-select" style="flex:1;min-width:105px;padding:8px" onchange="setMarketOpt('role',this.value)">
+        <option value="ALL" ${marketState.role==='ALL'?'selected':''}>Funções</option>
+        ${ROLES.map(r => `<option value="${r}" ${marketState.role===r?'selected':''}>${r}</option>`).join('')}
+      </select>
+      <select class="form-select" style="flex:1;min-width:95px;padding:8px" onchange="setMarketOpt('age',this.value)">
+        <option value="ALL" ${marketState.age==='ALL'?'selected':''}>Idades</option>
+        <option value="YOUNG" ${marketState.age==='YOUNG'?'selected':''}>≤21a</option>
+        <option value="PRIME" ${marketState.age==='PRIME'?'selected':''}>22-27a</option>
+        <option value="VET" ${marketState.age==='VET'?'selected':''}>28+</option>
+      </select>
+      <select class="form-select" style="flex:1;min-width:115px;padding:8px" onchange="setMarketOpt('price',this.value)">
+        <option value="ALL" ${marketState.price==='ALL'?'selected':''}>Todos Valores</option>
+        <option value="AFFORD" ${marketState.price==='AFFORD'?'selected':''}>Cabe no Caixa</option>
+        <option value="U15K" ${marketState.price==='U15K'?'selected':''}>Até $15k</option>
+        <option value="15K_60K" ${marketState.price==='15K_60K'?'selected':''}>$15k – $60k</option>
+        <option value="60K_200K" ${marketState.price==='60K_200K'?'selected':''}>$60k – $200k</option>
+        <option value="200K_500K" ${marketState.price==='200K_500K'?'selected':''}>$200k – $500k</option>
+        <option value="O500K" ${marketState.price==='O500K'?'selected':''}>Acima $500k</option>
+      </select>
+      <select class="form-select" style="flex:1;min-width:95px;padding:8px" onchange="setMarketOpt('sort',this.value)">
+        <option value="OVR" ${marketState.sort==='OVR'?'selected':''}>Maior OVR</option>
+        <option value="AGE" ${marketState.sort==='AGE'?'selected':''}>Mais Jovem</option>
+        <option value="COST" ${marketState.sort==='COST'?'selected':''}>Menor Custo</option>
+      </select>
+    </div>
+    <div class="flex-between text-xs text-muted mt-8">
+      <span>Valor de Mercado = Idade/Potencial × OVR × Contrato</span>
+      <span>Caixa: <strong class="text-green">${fmtMoneyFull(G.cash)}</strong></span>
+    </div>
+  </div>`;
+
+  html += renderPag();
+  if (!pageItems.length) {
+    html += `<div class="card text-sm text-muted">Nenhum jogador encontrado com os filtros selecionados.</div>`;
+  } else {
+    html += `<div class="player-grid">`;
+    pageItems.forEach(p => {
+      const cost = getCost(p);
+      const ageSt = getAgeStage(p.age);
+      html += `<div class="player-card">
+        <div class="flex gap-8" style="align-items:center">
+          <div class="ovr-circle ${getOvrTier(p.ovr).cls}" title="${getOvrTier(p.ovr).label}">${p.ovr}</div>
+          <div>
+            <div style="font-weight:800">${getFlag(p.nat)} ${p.name} <span class="text-xs text-muted">(${p.age}a)</span></div>
+            <div class="text-xs text-muted ${p.clubId ? 'clickable-team' : ''}" ${p.clubId ? `onclick="openTeamModal('${p.clubId}')"` : ''}>${p.clubName}</div>
+            <div class="flex gap-6 mt-6"><span class="badge badge-blue">${p.role}</span><span class="badge ${ageSt.badge}">${ageSt.label}</span></div>
+          </div>
+        </div>
+        <div class="attr-row">
+          <div class="attr-box"><span>MIRA</span><strong>${p.aim}</strong></div>
+          <div class="attr-box"><span>NOÇÃO</span><strong>${p.gs}</strong></div>
+          <div class="attr-box"><span>UTIL</span><strong>${p.util}</strong></div>
+          <div class="attr-box"><span>CLUTCH</span><strong>${p.clutch}</strong></div>
+        </div>
+        <div class="text-xs text-muted">Salário: ${fmtMoneyFull(p.salary)}/sem ${p.teamTag ? `• Contrato: ${p.contractWeeks} sem` : ''}</div>
+        <div class="text-xs mt-6">${p.teamTag ? `Valor de Mercado: <strong>${fmtMoneyFull(cost)}</strong>` : `Luvas (2x sal.): <strong>${fmtMoneyFull(cost)}</strong>`}</div>
+        <button class="btn-green btn-sm btn-full mt-8" onclick="buyPlayer('${p.id}', ${p.teamTag ? `'${p.teamTag}'` : 'null'})">CONTRATAR (${fmtMoney(cost)})</button>
+      </div>`;
+    });
+    html += `</div>`;
+  }
+  html += renderPag();
+  el.innerHTML = html;
+}
+
+function setMarketFilter(f) { marketState.filter = f; marketState.page = 1; renderCurrentTab(); }
+function setMarketOpt(k, v) { marketState[k] = v; marketState.page = 1; renderCurrentTab(); }
+function setMarketSearch(v) { marketState.search = v; marketState.page = 1; renderCurrentTab(); }
+function goMarketPage(p) { marketState.page = p; renderCurrentTab(); window.scrollTo({ top: 0, behavior: 'smooth' }); }
+
+function buyPlayer(pid, teamTag) {
+  if (getAllUserPlayers().length >= 8) return showToast('Elenco cheio (máx. 8).');
+  if (getAllUserPlayers().some(x => x.id === pid)) return showToast('Este jogador já está no seu elenco.');
+  let player = null, origin = 'Free Agent', cost = 0;
+  if (!teamTag) {
+    const idx = G.freeAgents.findIndex(p => p.id === pid);
+    if (idx === -1) return showToast('Jogador não está mais disponível.');
+    player = G.freeAgents[idx]; cost = player.salary * 2;
+    if (G.cash < cost) return showToast('Caixa insuficiente.');
+    G.cash -= cost; G.freeAgents.splice(idx, 1);
+  } else {
+    const club = G.aiTeams.find(t => t.tag === teamTag);
+    if (!club) return;
+    let idx = club.players.findIndex(p => p.id === pid), fromBench = false;
+    if (idx === -1) { idx = club.bench.findIndex(p => p.id === pid); fromBench = true; }
+    if (idx === -1) return;
+    player = fromBench ? club.bench[idx] : club.players[idx];
+    cost = getBuyoutCost(player);
+    if (G.cash < cost) return showToast(`Caixa insuficiente (Multa: ${fmtMoneyFull(cost)}).`);
+    G.cash -= cost; club.cash += cost; origin = `[${club.tag}] ${club.name}`;
+    if (fromBench) { club.bench.splice(idx, 1); }
+    else {
+      const rep = club.bench.length ? club.bench.shift() : generateNewgen(50, 60);
+      rep.teamTag = club.tag; rep.contractWeeks = rand(26, 52); recalcPlayerMetrics(rep);
+      club.players[idx] = rep;
+      club.ovr = Math.round(club.players.reduce((s, p) => s + p.ovr, 0) / 5);
+    }
+  }
+  player.teamTag = 'USER'; player.contractWeeks = 36; player.listed = false; player.chem = 20; recalcPlayerMetrics(player);
+  ensureFiveStarterSlots();
+  // Se houver slot titular vazio, preenche automaticamente (preferindo mesma função)
+  let emptyIdx = G.starters.findIndex((s, i) => !s && ROLES[i] === player.role);
+  if (emptyIdx === -1) emptyIdx = G.starters.findIndex(s => !s);
+  let destNote = 'Enviado ao Banco.';
+  if (emptyIdx !== -1) {
+    G.starters[emptyIdx] = player;
+    destNote = `Escalado no slot ${ROLES[emptyIdx]}!`;
+  } else {
+    G.bench.push(player);
+  }
+  const msg = `✅ [${G.org.tag}] ${G.org.name} contratou ${getFlag(player.nat)} ${player.name} (OVR ${player.ovr}) de ${origin} por ${fmtMoneyFull(cost)}.`;
+  G.transferLog.push({ year: G.year, week: G.week, text: msg, buyerId: 'USER' });
+  saveGame(); renderCurrentTab();
+  showToast(`${player.name} contratado! ${destNote}`);
+}
+
+/* =========================================================
+   16. TAB: RANKING & HISTÓRICO (CLICKABLE TEAMS + TRANSFERS)
+   ========================================================= */
+function renderRankingTab(el) {
+  const rows = getAllRankings();
+  let html = `<div class="card">
+    <h3 class="mb-6">Ranking Mundial HLTV (52 Semanas)</h3>
+    <p class="text-xs text-muted mb-12">Toque em qualquer equipe para inspecionar seu <strong>elenco titular e banco</strong>.</p>
+    <div class="table-wrap"><table class="data-table">
+      <thead><tr><th>#</th><th>Equipe</th><th>OVR</th><th>Pts (52s)</th><th>Def. (4s)</th></tr></thead>
+      <tbody>`;
+  rows.forEach((r, i) => {
+    html += `<tr class="${r.isUser ? 'user-row' : ''}">
+      <td>#${i + 1}</td>
+      <td><span class="clickable-team" onclick="openTeamModal('${r.id}')">[${r.tag}] ${r.name}</span></td>
+      <td>${r.ovr}</td>
+      <td><strong>${r.pts}</strong></td>
+      <td class="${r.defending4w > 0 ? 'text-amber' : 'text-muted'}">${r.defending4w > 0 ? '-' + r.defending4w : '0'}</td>
+    </tr>`;
+  });
+  html += `</tbody></table></div></div>`;
+  el.innerHTML = html;
+}
+
+function renderHistoryTab(el) {
+  let html = `<div class="subtab-bar">
+    <button class="subtab-btn ${historySubTab==='tournaments'?'active':''}" onclick="setHistorySubTab('tournaments')">🏆 Campeões</button>
+    <button class="subtab-btn ${historySubTab==='transfers'?'active':''}" onclick="setHistorySubTab('transfers')">🔄 Transferências</button>
+    <button class="subtab-btn ${historySubTab==='orgs'?'active':''}" onclick="setHistorySubTab('orgs')">👑 Hall da Fama</button>
+  </div>`;
+
+  if (historySubTab === 'tournaments') {
+    const aw = curAbsWeek();
+    html += `<div class="card"><h3 class="mb-8">Histórico Global de Torneios & Defesa de Pontos</h3>
+      <div class="table-wrap"><table class="data-table">
+        <thead><tr><th>Data</th><th>Torneio</th><th>Campeão</th><th>Seu Res.</th><th>Pts</th><th>Status</th></tr></thead>
+        <tbody>`;
+    G.globalHistory.slice().reverse().slice(0, 60).forEach(h => {
+      const age = aw - h.absWeek;
+      const badge = age >= 52 ? '<span class="badge badge-gray">Expirado</span>' : age >= 48 ? '<span class="badge badge-amber">Defendendo</span>' : '<span class="badge badge-green">Ativo</span>';
+      html += `<tr>
+        <td>A${h.year} S${h.week}</td>
+        <td><strong>${h.event}</strong></td>
+        <td><span class="clickable-team" onclick="openTeamModal('${h.champId || ''}')">${h.champion}</span></td>
+        <td>${h.userResult}</td>
+        <td>${h.userPts > 0 ? '+' + h.userPts : '—'}</td>
+        <td>${badge}</td>
+      </tr>`;
+    });
+    html += `</tbody></table></div></div>`;
+  } else if (historySubTab === 'transfers') {
+    html += `<div class="card"><h3 class="mb-8">Central de Contratações de Todos os Clubes</h3>`;
+    if (!G.transferLog.length) html += `<p class="text-sm text-muted">Nenhuma transferência registrada ainda. Avance semanas para ver o mercado se movimentar.</p>`;
+    else {
+      G.transferLog.slice().reverse().slice(0, 50).forEach(tr => {
+        html += `<div style="padding:8px 0;border-bottom:1px solid var(--border)" class="text-sm">
+          <span class="text-xs text-muted">[A${tr.year} S${tr.week}]</span> ${tr.text}
+        </div>`;
+      });
+    }
+    html += `</div>`;
+  } else {
+    const all = getAllRankings().sort((a, b) => (b.titles.major*100 + (b.titles.ts||0)*30 + b.titles.t1*15 + b.titles.t2*3) - (a.titles.major*100 + (a.titles.ts||0)*30 + a.titles.t1*15 + a.titles.t2*3));
+    html += `<div class="card"><h3 class="mb-8">Hall da Fama das Organizações</h3>
+      <div class="table-wrap"><table class="data-table">
+        <thead><tr><th>Equipe</th><th>Majors</th><th>Tier S</th><th>Tier 1</th><th>Tier 2</th></tr></thead>
+        <tbody>`;
+    all.slice(0, 20).forEach(o => {
+      html += `<tr class="${o.isUser ? 'user-row' : ''}">
+        <td><span class="clickable-team" onclick="openTeamModal('${o.id}')">[${o.tag}] ${o.name}</span></td>
+        <td><strong class="text-amber">${o.titles.major}</strong></td>
+        <td>${o.titles.ts || 0}</td><td>${o.titles.t1}</td><td>${o.titles.t2}</td>
+      </tr>`;
+    });
+    html += `</tbody></table></div></div>`;
+  }
+  el.innerHTML = html;
+}
+function setHistorySubTab(s) { historySubTab = s; renderCurrentTab(); }
+
+/* =========================================================
+   17. MATCH SIMULATOR (MR12 + VETO + MAP RESET + XP)
+   ========================================================= */
+function startVetoPhase() {
+  if (!isRosterComplete()) return showToast(`Elenco incompleto (${getActiveStarters().length}/5)! Complete os 5 titulares antes de jogar.`);
+  const t = G.activeTournament, stage = STAGES[t.stage];
+  const opp = G.aiTeams.find(x => x.id === t.oppId) || G.aiTeams[0];
+  const isMD3 = stage.format === 'MD3';
+  const isPlayoffStage = t.stage >= 2 && (t.tier === 'TS' || t.tier === 'MAJOR');
+  matchState = {
+    phase: 'VETO', format: stage.format, mapsToWin: isMD3 ? 2 : 1, opp, vetoStep: 0,
+    isPlayoffStage,
+    vetoSeq: isMD3 ? ['U_BAN','O_BAN','U_PICK','O_PICK','U_BAN','O_BAN'] : ['U_BAN','O_BAN','U_BAN','O_BAN','U_BAN','O_BAN'],
+    mapStates: {}, selectedMaps: [], currentMapIdx: 0, seriesUser: 0, seriesOpp: 0,
+    round: 1, userSide: 'CT', userScore: 0, oppScore: 0,
+    userMoney: 800, oppMoney: 800, userLossStreak: 0, oppLossStreak: 0,
+    htPlan: 'keep', waitingHalftime: false, halftimeShown: false,
+    roundTape: [], killfeed: [], stats: {}, dayForm: {}, lastMapGains: [],
+    pistolsUser: 0, pistolsOpp: 0
+  };
+  renderCurrentTab();
+}
+function renderMatchView(el) {
+  if (matchState.phase === 'VETO') return renderVetoUI(el);
+  if (matchState.phase === 'SIDE_PICK') return renderSidePickUI(el);
+  return renderLiveArenaUI(el);
+}
+function renderVetoUI(el) {
+  const ms = matchState, act = ms.vetoSeq[ms.vetoStep], isUser = act && act.startsWith('U_');
+  const label = act === 'U_BAN' ? 'SUA VEZ: BANIR 1 MAPA' : act === 'U_PICK' ? 'SUA VEZ: ESCOLHER SEU MAPA' : 'Aguardando...';
+  let html = `<div class="card card-accent">
+    <div class="flex-between mb-8"><span class="badge badge-accent">VETO (${ms.format})</span><button class="btn-red btn-sm" onclick="emergencyExitMatch()">Abandonar</button></div>
+    <div style="font-size:1.05rem;font-weight:800">${G.org.tag} vs ${ms.opp.tag}</div>
+    <div class="text-sm mt-6" style="color:var(--accent);font-weight:800">${label}</div>
+    <div class="veto-grid">`;
+  MAPS.forEach(m => {
+    const st = ms.mapStates[m], prof = G.mapPool[m] || 50, oppStrong = ms.opp.strongMaps.includes(m);
+    const meta = MAP_META[m] || { label: 'Equilibrado' };
+    let cls = '', badge = '';
+    if (st === 'banned') { cls = 'state-banned'; badge = '<span class="badge badge-red">Banido</span>'; }
+    else if (st === 'pick-user') { cls = 'state-pick-user'; badge = '<span class="badge badge-green">Seu Pick</span>'; }
+    else if (st === 'pick-opp') { cls = 'state-pick-opp'; badge = '<span class="badge badge-amber">Pick Adv.</span>'; }
+    else if (st === 'decider') { cls = 'state-decider'; badge = '<span class="badge badge-blue">Decider</span>'; }
+    html += `<button class="map-veto-card ${cls}" ${(!isUser || st) ? 'disabled' : ''} onclick="userVetoSelect('${m}')">
+      <div class="map-name-white">${m}</div>
+      <div class="text-xs text-muted mb-6">${meta.label} • <strong style="color:#fff">${prof}%</strong></div>
+      <div class="bar-wrap mb-8"><div class="bar-fill" style="width:${prof}%;background:#38bdf8"></div></div>
+      <div class="flex-between">${badge || '<span class="text-xs text-muted">Disponível</span>'}${oppStrong ? '<span class="text-xs text-amber">★ Adv</span>' : ''}</div>
+    </button>`;
+  });
+  html += `</div></div>`;
+  el.innerHTML = html;
+}
+function userVetoSelect(m) {
+  const ms = matchState, act = ms.vetoSeq[ms.vetoStep];
+  if (act === 'U_BAN') ms.mapStates[m] = 'banned';
+  else if (act === 'U_PICK') { ms.mapStates[m] = 'pick-user'; ms.selectedMaps.push(m); }
+  ms.vetoStep++;
+  while (ms.vetoStep < ms.vetoSeq.length && ms.vetoSeq[ms.vetoStep].startsWith('O_')) {
+    const a = ms.vetoSeq[ms.vetoStep], avail = MAPS.filter(x => !ms.mapStates[x]);
+    let ch = avail[0];
+    if (a === 'O_PICK') { ch = avail.find(x => ms.opp.strongMaps.includes(x)) || avail[rand(0, avail.length - 1)]; ms.mapStates[ch] = 'pick-opp'; ms.selectedMaps.push(ch); }
+    else { ch = avail.sort((x, y) => (G.mapPool[y] || 50) - (G.mapPool[x] || 50))[0]; ms.mapStates[ch] = 'banned'; }
+    ms.vetoStep++;
+  }
+  if (ms.vetoStep >= ms.vetoSeq.length) {
+    const rem = MAPS.find(x => !ms.mapStates[x]);
+    if (rem) { ms.mapStates[rem] = 'decider'; ms.selectedMaps.push(rem); }
+    ms.phase = 'SIDE_PICK';
+  }
+  renderCurrentTab();
+}
+function renderSidePickUI(el) {
+  const ms = matchState, curMap = ms.selectedMaps[ms.currentMapIdx];
+  const meta = MAP_META[curMap] || { label: 'Equilibrado' };
+  el.innerHTML = `<div class="card card-accent" style="text-align:center;padding:24px 16px">
+    <span class="badge badge-blue">Mapa ${ms.currentMapIdx + 1} de ${ms.selectedMaps.length}</span>
+    <h2 style="font-size:1.6rem;margin:10px 0">${curMap}</h2>
+    <div class="mb-8"><span class="badge badge-purple">Perfil do Mapa: ${meta.label}</span></div>
+    <p class="text-sm text-muted mb-12">Série: <strong>${G.org.tag} ${ms.seriesUser} - ${ms.seriesOpp} ${ms.opp.tag}</strong></p>
+    <div class="flex gap-12">
+      <button class="btn-blue" style="flex:1;padding:16px" onclick="startMapWithSide('CT')">🛡️ COMEÇAR DE CT</button>
+      <button class="btn-primary" style="flex:1;padding:16px" onclick="startMapWithSide('TR')">💣 COMEÇAR DE TR</button>
+    </div>
+  </div>`;
+}
+function startMapWithSide(side) {
+  const ms = matchState;
+  ms.phase = 'LIVE'; ms.round = 1; ms.userSide = side;
+  ms.userScore = 0; ms.oppScore = 0; ms.userMoney = 800; ms.oppMoney = 800;
+  ms.userLossStreak = 0; ms.oppLossStreak = 0;
+  ms.htPlan = 'keep'; ms.waitingHalftime = false; ms.halftimeShown = false;
+  ms.roundTape = []; ms.lastMapGains = []; ms.pistolsUser = 0; ms.pistolsOpp = 0;
+  ms.killfeed = [{ text: `Mapa ${ms.selectedMaps[ms.currentMapIdx]} iniciado! ${G.org.tag} começa de ${side}.`, hl: true }];
+  ms.stats = {}; ms.dayForm = {};
+  G.starters.forEach(p => {
+    ms.stats[p.id] = { name: p.name, k: 0, d: 0, dmg: 0 };
+    // Forma do Dia influenciada por Moral e Stamina
+    const goodChance = 0.16 + ((p.morale - 65) * 0.003) + ((p.stamina - 70) * 0.002);
+    const badChance = 0.16 + ((65 - p.morale) * 0.003) + ((70 - p.stamina) * 0.003);
+    const r = Math.random();
+    if (r < clamp(goodChance, 0.08, 0.34)) ms.dayForm[p.id] = { mod: rand(4, 6), icon: '🔥', label: 'On Fire' };
+    else if (r > 1 - clamp(badChance, 0.08, 0.34)) ms.dayForm[p.id] = { mod: -rand(4, 6), icon: '❄️', label: 'Apagado' };
+    else ms.dayForm[p.id] = { mod: 0, icon: '', label: 'Normal' };
+  });
+  renderCurrentTab();
+}
+function setHalftimePlan(id) { matchState.htPlan = id; renderCurrentTab(); }
+
+function renderLiveArenaUI(el) {
+  const ms = matchState, curMap = ms.selectedMaps[ms.currentMapIdx], isCT = ms.userSide === 'CT';
+  const meta = MAP_META[curMap] || { label: 'Equilibrado' };
+  const isOT = ms.userScore >= 12 && ms.oppScore >= 12;
+  const isMP = (ms.userScore === 12 && ms.oppScore < 12) || (ms.oppScore === 12 && ms.userScore < 12);
+  const buyLabel = m => m >= 4000 ? 'Full Buy' : m >= 2100 ? 'Force Buy' : 'Eco';
+
+  let html = `<div class="arena-shell ${isCT ? 'arena-ct' : 'arena-tr'}">
+    <div class="flex-between mb-8">
+      <div class="flex gap-6 flex-wrap">
+        <span class="badge ${isCT ? 'badge-blue' : 'badge-amber'}">LADO: ${ms.userSide}</span>
+        <span class="badge badge-purple">${curMap} (${meta.label})</span>
+        ${ms.isPlayoffStage ? '<span class="badge badge-amber">🏟️ PALCO PLAYOFFS</span>' : ''}
+        ${isOT ? '<span class="badge badge-red">OVERTIME MR3</span>' : ''}
+        ${isMP ? '<span class="badge badge-amber">MATCH POINT</span>' : ''}
+      </div>
+      <button class="btn-red btn-xs" onclick="emergencyExitMatch()">Sair</button>
+    </div>
+    <div class="scoreboard-banner mb-12">
+      <div><div class="team-tag-highlight">${G.org.tag}</div><div class="text-xs text-muted">${fmtMoneyFull(ms.userMoney)} (${buyLabel(ms.userMoney)})</div></div>
+      <div><div class="score-big">${ms.userScore} : ${ms.oppScore}</div><div class="text-xs text-muted">Round ${ms.round} • Série ${ms.seriesUser}-${ms.seriesOpp}</div></div>
+      <div><div style="font-weight:800">${ms.opp.tag}</div><div class="text-xs text-muted">${fmtMoneyFull(ms.oppMoney)} (${buyLabel(ms.oppMoney)})</div></div>
+    </div>`;
+
+  // Fita Visual de Rounds
+  if (ms.roundTape.length) {
+    html += `<div class="round-tape">`;
+    ms.roundTape.forEach((rt, idx) => {
+      if (idx === 12 || (idx >= 24 && (idx - 24) % 6 === 0)) html += `<div class="rt-div"></div>`;
+      html += `<div class="rt-dot ${rt.win ? 'rt-win' : 'rt-loss'}" title="R${rt.r}: ${rt.tag || (rt.win ? 'Vitória' : 'Derrota')}">${rt.mark}</div>`;
+    });
+    html += `</div>`;
+  }
+
+  // Ajuste de 1 Clique no Intervalo (Round 13)
+  if (ms.phase === 'LIVE' && ms.round === 13) {
+    html += `<div class="ht-panel">
+      <div class="flex-between">
+        <strong style="color:var(--accent)">⚡ INTERVALO (HALFTIME) — Ajuste de 1 Clique</strong>
+        <span class="text-xs text-muted">Lados invertidos: agora ${ms.userSide}</span>
+      </div>
+      <div class="ht-grid">`;
+    HALFTIME_PLANS.forEach(hp => {
+      html += `<button class="ht-btn ${ms.htPlan === hp.id ? 'selected' : ''}" onclick="setHalftimePlan('${hp.id}')">
+        <strong>${hp.name}</strong><div class="text-xs text-muted mt-6">${hp.desc}</div>
+      </button>`;
+    });
+    html += `</div></div>`;
+  }
+
+  const rPlayed = Math.max(1, ms.userScore + ms.oppScore);
+  // Compute MVP & Individual Ratings
+  const scoredRows = G.starters.map((p, idx) => {
+    const st = ms.stats[p.id] || { k: 0, d: 0, dmg: 0 };
+    const adr = Math.round(st.dmg / rPlayed);
+    const ratingNum = (st.k / rPlayed) * 0.7 + (adr / 100) * 0.45 + 0.35 - (st.d / rPlayed) * 0.25;
+    const df = ms.dayForm[p.id] || { icon: '' };
+    const slot = getSlotPenaltyInfo(p, idx);
+    return { p, st, adr, ratingNum, rating: ratingNum.toFixed(2), df, slot };
+  });
+  const mvpRow = scoredRows.slice().sort((a, b) => b.ratingNum - a.ratingNum)[0];
+
+  if (ms.phase === 'LIVE') {
+    const halfBtnLabel = ms.round <= 12 ? '⏩ Simular 1º Half' : '⏩ Simular 2º Half / Fim';
+    html += `<div class="flex gap-8 mb-12">
+      <button class="btn-primary" style="flex:2" onclick="simToHalfOrEnd()">${halfBtnLabel}</button>
+      <button class="btn-blue" style="flex:1" onclick="simRounds(1)">▶ 1 Round</button>
+      <button class="btn-secondary" style="flex:1" onclick="simWholeMap()">⏭ Mapa</button>
+    </div>`;
+  } else {
+    const gainsHtml = ms.lastMapGains.length ? `<div class="text-xs text-green mt-6">Evolução: ${ms.lastMapGains.join(' • ')}</div>` : '';
+    const summaryHtml = `<div class="text-xs text-muted mt-6">⭐ MVP: <strong style="color:#fde047">${mvpRow.p.name} (${mvpRow.rating})</strong> • Pistols: <strong>${ms.pistolsUser}-${ms.pistolsOpp}</strong></div>`;
+    if (ms.phase === 'MAP_END') {
+      html += `<div class="card" style="text-align:center"><h3>Mapa Encerrado: ${G.org.tag} ${ms.userScore} - ${ms.oppScore} ${ms.opp.tag}</h3>${summaryHtml}${gainsHtml}<button class="btn-primary btn-full mt-12" onclick="nextMapInSeries()">PRÓXIMO MAPA</button></div>`;
+    } else {
+      const won = ms.seriesUser > ms.seriesOpp;
+      html += `<div class="card" style="text-align:center;border-color:${won ? '#22c55e' : '#ef4444'}"><h3 class="${won ? 'text-green' : 'text-red'}">${won ? 'VITÓRIA NA SÉRIE!' : 'DERROTA NA SÉRIE'}</h3><p class="text-sm mt-6">${G.org.tag} ${ms.seriesUser} - ${ms.seriesOpp} ${ms.opp.tag}</p>${summaryHtml}${gainsHtml}<button class="btn-primary btn-full mt-12" onclick="finishSeries()">CONTINUAR</button></div>`;
+    }
+  }
+
+  html += `<div class="killfeed-box mb-12">`;
+  ms.killfeed.slice(-14).reverse().forEach(k => { html += `<div class="kf-line ${k.hl ? 'kf-highlight' : ''}">${k.text}</div>`; });
+  html += `</div>`;
+
+  html += `<div class="card" style="margin-bottom:0"><strong class="text-xs text-muted">PLACAR INDIVIDUAL (🔥 On Fire / ❄️ Apagado)</strong>
+    <div class="table-wrap"><table class="data-table mt-6"><thead><tr><th>Jogador</th><th>Slot</th><th>K</th><th>D</th><th>ADR</th><th>Rating</th></tr></thead><tbody>`;
+  scoredRows.forEach(r => {
+    const isMvp = ms.phase !== 'LIVE' && r.p.id === mvpRow.p.id;
+    html += `<tr>
+      <td>${r.p.name} ${r.df.icon}${isMvp ? ' ⭐' : ''}</td>
+      <td class="text-xs ${r.slot.outOfPos ? 'text-red' : 'text-muted'}">${r.slot.slotRole}${r.slot.outOfPos ? ' ⚠️' : ''}</td>
+      <td>${r.st.k}</td><td>${r.st.d}</td><td>${r.adr}</td><td><strong>${r.rating}</strong></td>
+    </tr>`;
+  });
+  html += `</tbody></table></div></div></div>`;
+  el.innerHTML = html;
+}
+
+function checkMapWin(u, o, round) {
+  if (round >= 43) return u >= o ? 'USER' : 'OPP';
+  if (u >= 13 && o <= 11) return 'USER';
+  if (o >= 13 && u <= 11) return 'OPP';
+  if (u >= 12 && o >= 12) {
+    const target = 16 + Math.floor((u + o - 24) / 6) * 3;
+    if (u >= target && u - o >= 2) return 'USER';
+    if (o >= target && o - u >= 2) return 'OPP';
+  }
+  return null;
+}
+
+function simulateSingleRound() {
+  const ms = matchState;
+  if (ms.phase !== 'LIVE') return;
+
+  // Halftime transition at Round 13
+  if (ms.round === 13 && !ms.halftimeShown) {
+    ms.halftimeShown = true;
+    ms.userSide = ms.userSide === 'CT' ? 'TR' : 'CT';
+    ms.userMoney = 800; ms.oppMoney = 800; ms.userLossStreak = 0; ms.oppLossStreak = 0;
+    ms.killfeed.push({ text: `⚡ HALFTIME! Economia resetada ($800) e troca de lados: ${ms.userSide}!`, hl: true });
+  }
+  if (ms.round > 24 && (ms.round - 25) % 3 === 0) {
+    ms.userSide = ms.userSide === 'CT' ? 'TR' : 'CT';
+    ms.userMoney = 10000; ms.oppMoney = 10000;
+    ms.killfeed.push({ text: `🔥 OVERTIME MR3 — Lado ${ms.userSide} ($10k)!`, hl: true });
+  }
+
+  const curMap = ms.selectedMaps[ms.currentMapIdx];
+  const meta = MAP_META[curMap] || { ctBias: 0, aimWeight: 0 };
+  const isPistol = (ms.round === 1 || ms.round === 13);
+
+  // 1. Effective OVR (with fixed slot penalties + Day Form)
+  const effOvrs = G.starters.map((p, idx) => {
+    const baseEff = getSlotPenaltyInfo(p, idx).effOvr;
+    const fMod = (ms.dayForm[p.id] ? ms.dayForm[p.id].mod : 0);
+    return baseEff + fMod;
+  });
+  const userEffOvr = effOvrs.reduce((s, v) => s + v, 0) / 5;
+
+  // 2. Map Proficiency & CT/TR Map Identity Bias
+  const mapBonus = ((G.mapPool[curMap] || 50) - 55) * 0.10;
+  const oppMapBonus = ms.opp.strongMaps.includes(curMap) ? 2.2 : 0;
+  const sideBias = ms.userSide === 'CT' ? meta.ctBias : -meta.ctBias;
+
+  // 3. Continuous Morale (-2.5 to +2.5) & Continuous Stamina (gradual wear below 75%)
+  const avgMorale = G.starters.reduce((s, p) => s + p.morale, 0) / 5;
+  const moraleMod = ((avgMorale - 50) / 50) * 2.5;
+  const avgStam = G.starters.reduce((s, p) => s + p.stamina, 0) / 5;
+  const latePenalty = ms.round >= 19 && avgStam < 70 ? 1.35 : 1.0;
+  const stamMod = avgStam < 75 ? -((75 - avgStam) * 0.11 * latePenalty) : 0;
+
+  // 4. Team Chemistry (-4.5 at 20% up to +1.5 at 100%)
+  const chem = getUserChemistry();
+  const chemMod = chem < 70 ? -((70 - chem) * 0.09) : ((chem - 70) * 0.05);
+
+  // 5. Playoff / Major Stage Pressure (Clutch & Age)
+  let stageMod = 0;
+  if (ms.isPlayoffStage) {
+    G.starters.forEach(p => {
+      if (p.age <= 19 && p.clutch < 72) stageMod -= 0.7;
+      else if (p.age >= 26 || p.clutch >= 82) stageMod += 0.5;
+    });
+  }
+
+  // 6. Halftime 1-Click Adjustment (active from Round 13 onwards)
+  let htBonus = 0;
+  let kFactor = 9.5; // Logistic curve steepness (higher = more upsets/closer scores)
+  if (ms.round >= 13) {
+    if (ms.htPlan === 'timeout' && ms.userScore <= ms.oppScore) htBonus += 2.2;
+    else if (ms.htPlan === 'star') htBonus += (Math.max(...effOvrs) - userEffOvr) * 0.28;
+    else if (ms.htPlan === 'chaos') kFactor = 13.5; // High variance for comebacks
+  }
+
+  // 7. Real Economy Weight (Full Buy vs Eco)
+  const uBuy = isPistol ? 0 : (ms.userMoney >= 4000 ? 5.2 : ms.userMoney >= 2100 ? 1.4 : -4.8);
+  const oBuy = isPistol ? 0 : (ms.oppMoney >= 4000 ? 5.2 : ms.oppMoney >= 2100 ? 1.4 : -4.8);
+
+  // 8. Logistic Win Probability (Curva S — ends unrealistic 13-0s!)
+  const ovrDiff = (userEffOvr - ms.opp.ovr) * (isPistol ? 0.50 : 1.0);
+  const delta = ovrDiff + (mapBonus - oppMapBonus) + sideBias + moraleMod + stamMod + chemMod + stageMod + htBonus + (uBuy - oBuy);
+  const rawProb = 1 / (1 + Math.exp(-delta / kFactor));
+  const winProb = isPistol ? clamp(rawProb, 0.25, 0.75) : clamp(rawProb, 0.09, 0.91);
+  const userWon = Math.random() < winProb;
+
+  // Individual stats (weighted by Day Form & OVR)
+  const mvp = G.starters[rand(0, 4)];
+  G.starters.forEach(p => {
+    const st = ms.stats[p.id];
+    const fMod = (ms.dayForm[p.id] ? ms.dayForm[p.id].mod : 0);
+    const killBonus = fMod > 0 ? (Math.random() < 0.35 ? 1 : 0) : (fMod < 0 ? (Math.random() < 0.3 ? -1 : 0) : 0);
+    const kills = clamp((userWon ? rand(0, 2) : rand(0, 1)) + killBonus, 0, 4);
+    st.k += kills;
+    st.d += userWon ? (Math.random() < 0.45 ? 1 : 0) : (Math.random() < 0.82 ? 1 : 0);
+    st.dmg += kills * rand(72, 104) + rand(15, 42);
+  });
+
+  // Round Tape marker & Economy Update
+  const isUserEcoWin = userWon && !isPistol && ms.userMoney < 2100 && ms.oppMoney >= 4000;
+  const isOppEcoWin = !userWon && !isPistol && ms.oppMoney < 2100 && ms.userMoney >= 4000;
+  const isClutch = Math.random() < 0.14;
+  let mark = isPistol ? 'P' : (isUserEcoWin || isOppEcoWin) ? 'E' : isClutch ? 'C' : (userWon ? '✓' : '✕');
+  let tag = isPistol ? 'Pistol' : (isUserEcoWin || isOppEcoWin) ? 'Eco Win' : isClutch ? 'Clutch' : '';
+  ms.roundTape.push({ r: ms.round, win: userWon, mark, tag });
+
+  if (isPistol) { if (userWon) ms.pistolsUser++; else ms.pistolsOpp++; }
+
+  if (userWon) {
+    ms.userScore++; ms.userLossStreak = 0; ms.oppLossStreak = Math.min(4, ms.oppLossStreak + 1);
+    ms.userMoney = clamp(ms.userMoney - (ms.userMoney >= 4000 ? 3700 : 1100) + 3250, 800, 16000);
+    ms.oppMoney = clamp(ms.oppMoney - (ms.oppMoney >= 4000 ? 3700 : 1100) + (1400 + ms.oppLossStreak * 500), 800, 16000);
+    const txt = isUserEcoWin
+      ? `R${ms.round}: 💥 ECO WIN absurdo de ${G.org.tag}! ${mvp.name} rouba a arma e fecha o round!`
+      : isClutch
+      ? `R${ms.round}: 🔥 CLUTCH de ${mvp.name}! Ponto decisivo para ${G.org.tag}.`
+      : `R${ms.round}: ${mvp.name} garante o ponto para ${G.org.tag}.`;
+    ms.killfeed.push({ text: txt, hl: isPistol || isUserEcoWin || isClutch });
+  } else {
+    ms.oppScore++; ms.oppLossStreak = 0; ms.userLossStreak = Math.min(4, ms.userLossStreak + 1);
+    ms.oppMoney = clamp(ms.oppMoney - (ms.oppMoney >= 4000 ? 3700 : 1100) + 3250, 800, 16000);
+    ms.userMoney = clamp(ms.userMoney - (ms.userMoney >= 4000 ? 3700 : 1100) + (1400 + ms.userLossStreak * 500), 800, 16000);
+    const txt = isOppEcoWin
+      ? `R${ms.round}: ⚠️ ${ms.opp.tag} surpreende no ECO e vence o round!`
+      : `R${ms.round}: ${ms.opp.tag} fecha o round.`;
+    ms.killfeed.push({ text: txt, hl: isPistol || isOppEcoWin });
+  }
+
+  const winner = checkMapWin(ms.userScore, ms.oppScore, ms.round);
+  ms.round++;
+
+  if (winner) {
+    const mapGain = rand(1, 3);
+    G.mapPool[curMap] = clamp((G.mapPool[curMap] || 50) + mapGain, 0, 100);
+    G.mapLastPlayed[curMap] = curAbsWeek();
+    ms.lastMapGains = [`${curMap} +${mapGain}%`, `Química +5%`];
+
+    const rPlayed = Math.max(1, ms.userScore + ms.oppScore);
+    const mapMoraleDelta = winner === 'USER' ? 2 : -3;
+    G.starters.forEach(p => {
+      if (!p) return;
+      p.stamina = clamp(p.stamina - rand(4, 6), 15, 100);
+      p.morale = clamp(p.morale + mapMoraleDelta, 15, 100);
+      p.chem = clamp((p.chem !== undefined ? p.chem : 75) + 5, 0, 100);
+      const st = ms.stats[p.id] || { k: 0 };
+      const up = grantPlayerXP(p, rand(12, 18) + ((st.k / rPlayed) > 0.75 ? 6 : 0));
+      if (up) ms.lastMapGains.push(`${p.name} +1 ${up.toUpperCase()}`);
+    });
+
+    if (winner === 'USER') ms.seriesUser++; else ms.seriesOpp++;
+    ms.phase = (ms.seriesUser >= ms.mapsToWin || ms.seriesOpp >= ms.mapsToWin) ? 'SERIES_END' : 'MAP_END';
+  }
+}
+
+function simRounds(n) { for (let i = 0; i < n && matchState && matchState.phase === 'LIVE'; i++) simulateSingleRound(); renderCurrentTab(); }
+function simToHalfOrEnd() {
+  let g = 0;
+  const startedBeforeHalf = matchState && matchState.round <= 12;
+  while (matchState && matchState.phase === 'LIVE' && g < 45) {
+    simulateSingleRound();
+    g++;
+    if (startedBeforeHalf && matchState.round === 13) {
+      // Flip sides immediately so user sees the Halftime Adjustment panel with the new side!
+      if (!matchState.halftimeShown) {
+        matchState.halftimeShown = true;
+        matchState.userSide = matchState.userSide === 'CT' ? 'TR' : 'CT';
+        matchState.userMoney = 800; matchState.oppMoney = 800;
+        matchState.userLossStreak = 0; matchState.oppLossStreak = 0;
+        matchState.killfeed.push({ text: `⚡ HALFTIME! Economia resetada ($800) e troca de lados: ${matchState.userSide}!`, hl: true });
+      }
+      break;
+    }
+  }
+  renderCurrentTab();
+}
+function simWholeMap() { let g = 0; while (matchState && matchState.phase === 'LIVE' && g < 50) { simulateSingleRound(); g++; } renderCurrentTab(); }
+function nextMapInSeries() { matchState.currentMapIdx++; matchState.phase = 'SIDE_PICK'; renderCurrentTab(); }
+function emergencyExitMatch() { matchState = null; G.activeTournament.eliminated = true; saveGame(); renderCurrentTab(); showToast('Série abandonada.'); }
+
+function finishSeries() {
+  const ms = matchState, t = G.activeTournament, stage = STAGES[t.stage], won = ms.seriesUser > ms.seriesOpp;
+  const aw = curAbsWeek(); matchState = null;
+
+  if (won) {
+    G.lossStreak = 0;
+    if (t.stage === 3) {
+      t.wonTournament = true; t.userRecordedInGlobal = true;
+      const orgShare = Math.round((t.prize + (t.tier === 'MAJOR' ? 350000 : 0)) * 0.5);
+      G.cash += orgShare;
+      G.pointsHistory.push({ absWeek: aw, year: G.year, week: G.week, event: t.name, pts: t.pts });
+      if (t.tier === 'MAJOR') G.titles.major++;
+      else if (t.tier === 'TS') G.titles.ts++;
+      else if (t.tier === 'T1') G.titles.t1++;
+      else G.titles.t2++;
+      if (t.tier === 'RMR') G.qualifiedMajor = true;
+      getActiveStarters().forEach(p => p.morale = clamp(p.morale + 10, 0, 100));
+      G.globalHistory.push({
+        year: G.year, week: G.week, absWeek: aw, event: t.name, tier: t.tier,
+        champion: `[${G.org.tag}] ${G.org.name}`, champId: 'USER',
+        runnerUp: `[${ms.opp.tag}] ${ms.opp.name}`,
+        userResult: 'Campeão 🏆', userPrize: orgShare, userPts: t.pts
+      });
+      showToast(`🏆 CAMPEÃO! +${fmtMoneyFull(orgShare)} e +${t.pts} pts HLTV!`);
+    } else {
+      t.stage++; t.oppId = pickOpponentForStage(t.tier, t.stage);
+      if (t.tier === 'RMR' && t.stage >= 2) G.qualifiedMajor = true;
+      showToast(`Vitória! Avançou para ${STAGES[t.stage].name}!`);
+    }
+  } else {
+    t.eliminated = true; t.userRecordedInGlobal = true;
+    const prize = Math.round(t.prize * stage.prizeMult * 0.5);
+    const pts = Math.round(t.pts * stage.ptsMult);
+    G.cash += prize;
+    G.pointsHistory.push({ absWeek: aw, year: G.year, week: G.week, event: t.name, pts });
+    G.lossStreak = (G.lossStreak || 0) + 1;
+    const elimMoraleDrop = t.stage === 0 ? 6 : t.stage === 1 ? 4 : 2;
+    getActiveStarters().forEach(p => p.morale = clamp(p.morale - elimMoraleDrop, 15, 100));
+    const champ = G.aiTeams[rand(0, 7)];
+    G.globalHistory.push({
+      year: G.year, week: G.week, absWeek: aw, event: t.name, tier: t.tier,
+      champion: `[${champ.tag}] ${champ.name}`, champId: champ.id,
+      runnerUp: `[${ms.opp.tag}] ${ms.opp.name}`,
+      userResult: stage.name, userPrize: prize, userPts: pts
+    });
+    showToast(`Eliminado em ${stage.name}. +${fmtMoneyFull(prize)} e +${pts} pts.`);
+  }
+  saveGame(); renderCurrentTab();
+}
+
+/* =========================================================
+   18. BOOT SETUP
+   ========================================================= */
+function selectTier(t) { setupConfig.tier = t; document.querySelectorAll('.tier-card').forEach(c => c.classList.toggle('selected', c.dataset.tier === t)); }
+function initSetupScreen() {
+  const pal = document.getElementById('color-palette'); pal.innerHTML = '';
+  COLORS.forEach((c, idx) => {
+    const d = document.createElement('div'); d.className = 'color-dot' + (idx === 0 ? ' selected' : '');
+    d.style.background = c.hex;
+    d.onclick = () => { setupConfig.color = c; applyAccentColor(c); document.querySelectorAll('.color-dot').forEach(x => x.classList.remove('selected')); d.classList.add('selected'); updateSetupShield(); };
+    pal.appendChild(d);
+  });
+  document.getElementById('inp-org-tag').addEventListener('input', updateSetupShield);
+  updateSetupShield();
+}
+function updateSetupShield() { document.getElementById('setup-shield-preview').innerHTML = renderShieldSVG(document.getElementById('inp-org-tag').value || 'NOVA', setupConfig.color.hex, 64); }
+initSetupScreen();
+if (loadGame()) launchGameUI();
+</script>
+</body>
+</html>
