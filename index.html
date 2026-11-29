@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>CS2 Pro Manager v14</title>
+<title>CS2 Pro Manager v15</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -581,7 +581,7 @@ const SafeStorage = (() => {
     remove(k) { try { window.localStorage.removeItem(k); } catch (e) { delete mem[k]; } }
   };
 })();
-const SAVE_KEY = 'cs2_pro_manager_save_v14';
+const SAVE_KEY = 'cs2_pro_manager_save_v15';
 
 /* =========================================================
    2. CONSTANTS & 2026 PRO DATABASE (CLEAR TIER GAP)
@@ -815,6 +815,7 @@ function getBuyoutCost(p) {
 }
 
 function isTransferLocked(p) {
+  if (!p || !p.teamTag) return false; // Sem contrato nunca fica bloqueado
   return (p.transferLockWeeks || 0) > 0 && !p.listed;
 }
 
@@ -877,8 +878,29 @@ function sanitizeAllPlayerIds() {
     });
   });
 
+  // Purgar da lista de Sem Contrato qualquer jogador que já esteja em algum elenco (usuário ou IA)
+  const employedIds = new Set();
+  const employedNames = new Set();
+  getAllUserPlayers().forEach(p => { if (p) { employedIds.add(p.id); employedNames.add(p.name.toLowerCase()); } });
+  G.aiTeams.forEach(t => {
+    [...t.players, ...t.bench].forEach(p => { if (p) { employedIds.add(p.id); employedNames.add(p.name.toLowerCase()); } });
+  });
+  const faSeen = new Set();
+  G.freeAgents = (G.freeAgents || []).filter(p => {
+    if (!p) return false;
+    if (employedIds.has(p.id) || employedNames.has((p.name || '').toLowerCase()) || faSeen.has(p.id)) return false;
+    faSeen.add(p.id);
+    p.teamTag = null;
+    p.contractWeeks = 0;
+    p.listed = false;
+    p.transferLockWeeks = 0;
+    return true;
+  });
+
   // Second pass: reassign any colliding/missing IDs
-  allLists.forEach(arr => {
+  const cleanLists = [G.starters, G.bench, G.freeAgents];
+  G.aiTeams.forEach(t => { cleanLists.push(t.players); cleanLists.push(t.bench); });
+  cleanLists.forEach(arr => {
     (arr || []).forEach(p => {
       if (!p) return;
       if (!p.id || seen.has(p.id)) {
@@ -1513,7 +1535,6 @@ function simulateAIEcosystemForWeek() {
     ai.players.forEach(p => {
       grantPlayerXP(p, rand(18, 32), null, ai.ovr);
       if (p.contractWeeks > 0) p.contractWeeks--;
-    if ((p.transferLockWeeks || 0) > 0) p.transferLockWeeks--;
       if ((p.transferLockWeeks || 0) > 0) p.transferLockWeeks--;
       if (p.contractWeeks < 32 && Math.random() < 0.72) p.contractWeeks = rand(46, 56);
       else if (p.contractWeeks <= 0) p.contractWeeks = rand(42, 54);
@@ -1659,7 +1680,7 @@ function simulateAIEcosystemForWeek() {
     }
 
     // Buyer move jogador substituído para banco (listado) ou FA
-    need.weak.teamTag = null; need.weak.contractWeeks = 0; need.weak.listed = false; recalcPlayerMetrics(need.weak);
+    need.weak.teamTag = null; need.weak.contractWeeks = 0; need.weak.listed = false; need.weak.transferLockWeeks = 0; recalcPlayerMetrics(need.weak);
     G.freeAgents.push(need.weak);
     bought.teamTag = buyer.tag; bought.contractWeeks = rand(44, 54); bought.listed = false;
     bought.transferLockWeeks = 10; // Trava de 10 semanas!
@@ -1699,7 +1720,7 @@ function simulateAIEcosystemForWeek() {
     signed.teamTag = ai.tag; signed.contractWeeks = rand(36, 52); signed.listed = false;
     signed.transferLockWeeks = 10; // Trava de 10 semanas!
     recalcPlayerMetrics(signed);
-    need.weak.teamTag = null; need.weak.contractWeeks = 0; need.weak.listed = false; recalcPlayerMetrics(need.weak);
+    need.weak.teamTag = null; need.weak.contractWeeks = 0; need.weak.listed = false; need.weak.transferLockWeeks = 0; recalcPlayerMetrics(need.weak);
     ai.players[need.weakIdx] = signed;
     G.freeAgents.push(need.weak);
     ai.ovr = Math.round(ai.players.reduce((s, p) => s + p.ovr, 0) / 5);
@@ -2062,7 +2083,7 @@ function handleSaveFileUpload(ev) {
    ========================================================= */
 function saveGame() { if (!G) return; try { SafeStorage.set(SAVE_KEY, JSON.stringify(G)); } catch (e) {} }
 function loadGame() {
-  const raw = SafeStorage.get(SAVE_KEY) || SafeStorage.get('cs2_pro_manager_save_v13') || SafeStorage.get('cs2_pro_manager_save_v12') || SafeStorage.get('cs2_pro_manager_save_v11') || SafeStorage.get('cs2_pro_manager_save_v10') || SafeStorage.get('cs2_pro_manager_save_v9') || SafeStorage.get('cs2_pro_manager_save_v8') || SafeStorage.get('cs2_pro_manager_save_v7') || SafeStorage.get('cs2_pro_manager_save_v6') || SafeStorage.get('cs2_pro_manager_save_v5') || SafeStorage.get('cs2_pro_manager_save_v4');
+  const raw = SafeStorage.get(SAVE_KEY) || SafeStorage.get('cs2_pro_manager_save_v14') || SafeStorage.get('cs2_pro_manager_save_v13') || SafeStorage.get('cs2_pro_manager_save_v12') || SafeStorage.get('cs2_pro_manager_save_v11') || SafeStorage.get('cs2_pro_manager_save_v10') || SafeStorage.get('cs2_pro_manager_save_v9') || SafeStorage.get('cs2_pro_manager_save_v8') || SafeStorage.get('cs2_pro_manager_save_v7') || SafeStorage.get('cs2_pro_manager_save_v6') || SafeStorage.get('cs2_pro_manager_save_v5') || SafeStorage.get('cs2_pro_manager_save_v4');
   if (!raw) return false;
   try {
     const parsed = JSON.parse(raw);
@@ -2342,6 +2363,7 @@ function advanceWeek() {
   getAllUserPlayers().forEach(p => {
     p.stamina = clamp(p.stamina + 14, 0, 100);
     if (p.contractWeeks > 0) p.contractWeeks--;
+    if ((p.transferLockWeeks || 0) > 0) p.transferLockWeeks--;
     if (p.contractWeeks === 0) { p.contractWeeks = 12; p.morale = clamp(p.morale - 6, 15, 100); }
 
     // Mecânica de redução de atributos (moral baixa e/ou time em má fase)
@@ -2633,7 +2655,7 @@ function releasePlayer(id) {
   } else {
     G.bench = G.bench.filter(x => x.id !== id);
   }
-  p.teamTag = null; p.contractWeeks = 0; p.listed = false; recalcPlayerMetrics(p);
+  p.teamTag = null; p.contractWeeks = 0; p.listed = false; p.transferLockWeeks = 0; recalcPlayerMetrics(p);
   G.freeAgents.push(p);
   saveGame(); renderCurrentTab();
   showToast(`${p.name} desligado. Rescisão: -${fmtMoneyFull(cost)}.${extra}`);
@@ -3043,13 +3065,17 @@ function renderHistoryTab(el) {
     const aw = curAbsWeek();
     html += `<div class="card"><h3 class="mb-8">Histórico Global de Torneios & Defesa de Pontos</h3>
       <div class="table-wrap"><table class="data-table">
-        <thead><tr><th>Data</th><th>Torneio</th><th>Campeão</th><th>Seu Res.</th><th>Pts</th><th>Status</th></tr></thead>
+        <thead><tr><th>Data</th><th>Tier</th><th>Torneio</th><th>Campeão</th><th>Seu Res.</th><th>Pts</th><th>Status</th></tr></thead>
         <tbody>`;
     G.globalHistory.slice().reverse().slice(0, 60).forEach(h => {
       const age = aw - h.absWeek;
       const badge = age >= 52 ? '<span class="badge badge-gray">Expirado</span>' : age >= 48 ? '<span class="badge badge-amber">Defendendo</span>' : '<span class="badge badge-green">Ativo</span>';
+      const tierVal = h.tier || 'T2';
+      const tierCls = (tierVal === 'MAJOR' || tierVal === 'TS') ? 'badge-purple' : tierVal === 'RMR' ? 'badge-amber' : tierVal === 'T1' ? 'badge-blue' : 'badge-green';
+      const tierLabel = tierVal === 'MAJOR' ? 'MAJOR' : tierVal === 'TS' ? 'TIER S' : tierVal === 'T1' ? 'TIER 1' : tierVal === 'RMR' ? 'RMR' : 'TIER 2';
       html += `<tr>
         <td>A${h.year} S${h.week}</td>
+        <td><span class="badge ${tierCls}">${tierLabel}</span></td>
         <td><strong>${h.event}</strong></td>
         <td><span class="clickable-team" onclick="openTeamModal('${h.champId || ''}')">${h.champion}</span></td>
         <td>${h.userResult}</td>
