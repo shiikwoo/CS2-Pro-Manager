@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>CS2 Pro Manager v15</title>
+<title>CS2 Pro Manager v16</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -432,6 +432,69 @@ details.save-adv summary { cursor: pointer; font-size: 0.78rem; color: var(--mut
   margin-top: 10px;
 }
 
+
+/* v16 Bracket, MVP, Career Stats & Club History */
+.mvp-banner {
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.22), rgba(168, 85, 247, 0.16));
+  border: 1px solid rgba(245, 158, 11, 0.55);
+  border-radius: 12px;
+  padding: 12px;
+  margin-bottom: 12px;
+}
+.bracket-section {
+  margin-bottom: 12px;
+}
+.bracket-title {
+  font-size: 0.72rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+  color: var(--accent);
+  margin-bottom: 6px;
+}
+.bracket-match {
+  background: #0d1322;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 8px 10px;
+  margin-bottom: 6px;
+  font-size: 0.8rem;
+}
+.bracket-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 2px 0;
+}
+.bracket-row.winner {
+  color: #4ade80;
+  font-weight: 800;
+}
+.bracket-maps {
+  font-size: 0.68rem;
+  color: var(--muted);
+  margin-top: 4px;
+  border-top: 1px solid rgba(255,255,255,0.06);
+  padding-top: 4px;
+}
+.stat-grid-4 {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  margin: 8px 0;
+  text-align: center;
+}
+.club-pill {
+  display: inline-block;
+  padding: 2px 7px;
+  border-radius: 6px;
+  font-size: 0.68rem;
+  font-weight: 800;
+  background: #172136;
+  border: 1px solid var(--border);
+  color: #e2e8f0;
+}
+
 /* Tables */
 .table-wrap { overflow-x: auto; }
 .data-table { width: 100%; border-collapse: collapse; font-size: 0.79rem; }
@@ -569,6 +632,11 @@ details.save-adv summary { cursor: pointer; font-size: 0.78rem; color: var(--mut
   <div class="modal-box" id="team-modal-body"></div>
 </div>
 
+<!-- TOURNAMENT BRACKET & MVP MODAL -->
+<div id="tournament-modal" class="modal-backdrop hidden" onclick="if(event.target===this) closeTournamentModal()">
+  <div class="modal-box" id="tournament-modal-body"></div>
+</div>
+
 <script>
 /* =========================================================
    1. SAFE STORAGE
@@ -581,7 +649,7 @@ const SafeStorage = (() => {
     remove(k) { try { window.localStorage.removeItem(k); } catch (e) { delete mem[k]; } }
   };
 })();
-const SAVE_KEY = 'cs2_pro_manager_save_v15';
+const SAVE_KEY = 'cs2_pro_manager_save_v16';
 
 /* =========================================================
    2. CONSTANTS & 2026 PRO DATABASE (CLEAR TIER GAP)
@@ -676,15 +744,15 @@ const STAGES = [
   { name: 'Grande Final', format: 'MD3', prizeMult: 1.00, ptsMult: 1.00 }
 ];
 
-// Identidade CT/TR de cada mapa (ctBias > 0 favorece CT; < 0 favorece TR)
+// DNA completo de cada mapa: Tendência CT/TR + Estilo (Mira vs Utilitários)
 const MAP_META = {
-  Nuke:     { ctBias: 3.0,  label: 'Forte CT', aimWeight: 0.0 },
-  Train:    { ctBias: 2.5,  label: 'Forte CT', aimWeight: 0.0 },
-  Overpass: { ctBias: 2.2,  label: 'Favorável CT', aimWeight: 0.0 },
-  Inferno:  { ctBias: 1.0,  label: 'Leve CT', aimWeight: 0.0 },
-  Mirage:   { ctBias: 0.8,  label: 'Equilibrado (Leve CT)', aimWeight: 0.3 },
-  Ancient:  { ctBias: 0.4,  label: 'Equilibrado', aimWeight: 0.2 },
-  Dust2:    { ctBias: -0.5, label: 'Mira / Leve TR', aimWeight: 0.8 }
+  Dust2:    { ctBias: -0.6, label: 'Leve TR',              styleLabel: '🎯 Mira (70/30)',        aimW: 0.70, utilW: 0.30 },
+  Mirage:   { ctBias: 0.8,  label: 'Balanceado (Leve CT)', styleLabel: '⚖️ Híbrido (55/45)',     aimW: 0.55, utilW: 0.45 },
+  Inferno:  { ctBias: 1.0,  label: 'Leve CT',              styleLabel: '💣 Utilitários (30/70)', aimW: 0.30, utilW: 0.70 },
+  Nuke:     { ctBias: 2.8,  label: 'Forte CT',             styleLabel: '💣 Utilitários (30/70)', aimW: 0.30, utilW: 0.70 },
+  Ancient:  { ctBias: 0.3,  label: 'Balanceado',           styleLabel: '⚖️ Híbrido (45/55)',     aimW: 0.45, utilW: 0.55 },
+  Train:    { ctBias: 2.4,  label: 'Forte CT',             styleLabel: '🎯 Mira / AWP (60/40)',  aimW: 0.60, utilW: 0.40 },
+  Overpass: { ctBias: 2.1,  label: 'Favorável CT',         styleLabel: '💣 Utilitários (35/65)', aimW: 0.35, utilW: 0.65 }
 };
 
 const HALFTIME_PLANS = [
@@ -700,7 +768,9 @@ const HALFTIME_PLANS = [
 let setupConfig = { color: COLORS[0], tier: 'T2' };
 let G = null;
 let activeTab = 'home';
+let rankingSubTab = 'teams';
 let historySubTab = 'tournaments';
+let statsState = { search: '', role: 'ALL', minMaps: 0, sort: 'RATING', page: 1 };
 let swapSelectedId = null;
 let marketState = { filter: 'FA', role: 'ALL', age: 'ALL', price: 'ALL', contract: 'ALL', sort: 'OVR', search: '', page: 1 };
 let matchState = null;
@@ -860,6 +930,360 @@ function recalcPlayerMetrics(p) {
   p.buyout = getBuyoutCost(p);
 }
 
+
+/* =========================================================
+   V16: CAREER STATS, REALISTIC 5-KILL BUDGET & MAP DNA ENGINE
+   ========================================================= */
+function ensurePlayerCareerStats(p, clubTag = null) {
+  if (!p) return;
+  if (!p.stats || typeof p.stats !== 'object') {
+    p.stats = { maps: 0, rounds: 0, kills: 0, deaths: 0, dmg: 0, mvps: 0 };
+  }
+  if (!p.titles || typeof p.titles !== 'object') {
+    p.titles = { major: 0, ts: 0, t1: 0, t2: 0 };
+  }
+  if (!Array.isArray(p.clubs)) {
+    p.clubs = [];
+  }
+  const tagToUse = clubTag || (p.teamTag === 'USER' ? (G && G.org ? G.org.tag : 'USER') : p.teamTag);
+  if (tagToUse && p.clubs[p.clubs.length - 1] !== tagToUse) {
+    p.clubs.push(tagToUse);
+  }
+}
+
+function recordClubHistory(p, tag) {
+  if (!p || !tag) return;
+  if (!Array.isArray(p.clubs)) p.clubs = [];
+  if (p.clubs[p.clubs.length - 1] !== tag) p.clubs.push(tag);
+}
+
+function awardTeamTitle(players, tier) {
+  (players || []).forEach(p => {
+    if (!p) return;
+    ensurePlayerCareerStats(p);
+    if (tier === 'MAJOR') p.titles.major++;
+    else if (tier === 'TS') p.titles.ts++;
+    else if (tier === 'T1') p.titles.t1++;
+    else if (tier === 'T2') p.titles.t2++;
+  });
+}
+
+function calcRating20(kills, deaths, dmg, rounds) {
+  const r = Math.max(1, rounds || 1);
+  const kpr = kills / r;
+  const dpr = deaths / r;
+  const adr = dmg / r;
+  return clamp(0.0073 * adr + 0.6319 * kpr - 0.5329 * dpr + 0.40, 0.30, 2.20);
+}
+
+function getPlayerCareerSummary(p) {
+  ensurePlayerCareerStats(p);
+  const s = p.stats;
+  if (!s.maps || !s.rounds) {
+    return { maps: 0, rounds: 0, kills: 0, deaths: 0, adr: 0, kd: 0, kpm: 0, rating: 0, mvps: s.mvps || 0 };
+  }
+  const adr = s.dmg / s.rounds;
+  const kd = s.kills / Math.max(1, s.deaths);
+  const kpm = s.kills / s.maps;
+  const rating = calcRating20(s.kills, s.deaths, s.dmg, s.rounds);
+  return { maps: s.maps, rounds: s.rounds, kills: s.kills, deaths: s.deaths, adr, kd, kpm, rating, mvps: s.mvps || 0 };
+}
+
+function getPlayerMapPower(p, curMap, slotIdx = -1, dayFormMod = 0) {
+  const meta = MAP_META[curMap] || { aimW: 0.5, utilW: 0.5 };
+  const combat = (p.aim * meta.aimW) + (p.util * meta.utilW);
+  let base = combat * 0.66 + p.gs * 0.20 + p.clutch * 0.14;
+  if (slotIdx >= 0) {
+    const slotInfo = getSlotPenaltyInfo(p, slotIdx);
+    if (slotInfo.outOfPos) base = base * (1 - slotInfo.penPct / 100);
+  }
+  return base + dayFormMod;
+}
+
+function rollPlayerDayForm(p) {
+  // Noção (gs) estabiliza o mental: mais On Fire e muito menos Apagado/Nervoso
+  const gsBonus = ((p.gs || 65) - 65) * 0.0035;
+  const moraleBonus = (((p.morale || 75) - 65) * 0.0025);
+  const stamBonus = (((p.stamina || 85) - 70) * 0.0020);
+  const goodChance = clamp(0.16 + gsBonus + moraleBonus + stamBonus, 0.08, 0.36);
+  const badChance = clamp(0.16 - gsBonus - moraleBonus - stamBonus, 0.04, 0.30);
+  const r = Math.random();
+  if (r < goodChance) return { mod: rand(4, 6), icon: '🔥', label: 'On Fire' };
+  if (r > 1 - badChance) return { mod: -rand(4, 6), icon: '❄️', label: 'Apagado' };
+  return { mod: 0, icon: '', label: 'Normal' };
+}
+
+function pickWeightedIndex(weights) {
+  const total = weights.reduce((s, w) => s + w, 0);
+  let r = Math.random() * total;
+  for (let i = 0; i < weights.length; i++) {
+    r -= weights[i];
+    if (r <= 0) return i;
+  }
+  return weights.length - 1;
+}
+
+// Orçamento realista de kills por round (MÁXIMO 5 kills por lado) + mortes simétricas + ADR real
+function distributeRoundStats(winTeam, loseTeam, winStatsMap, loseStatsMap, isPistol, loseMoney, winDayForm = {}, loseDayForm = {}) {
+  const roleKillW = { 'AWPer': 1.28, 'Entry Fragger': 1.24, 'Lurker': 1.06, 'Support': 0.80, 'IGL': 0.78 };
+  const roleDeathW = { 'Entry Fragger': 1.25, 'Support': 1.05, 'IGL': 1.02, 'Lurker': 0.90, 'AWPer': 0.82 };
+
+  // 1. Orçamento de kills do vencedor (82% eliminação = 5 kills; 18% bomba/defuse = 3-4 kills)
+  const winKills = Math.random() < 0.82 ? 5 : rand(3, 4);
+  // 2. Orçamento de kills do perdedor (0 a 4, conforme economia)
+  let loseKills = 0;
+  if (isPistol) loseKills = rand(1, 4);
+  else if (loseMoney < 2100) loseKills = rand(0, 2);
+  else if (loseMoney < 4000) loseKills = rand(1, 3);
+  else loseKills = rand(2, 4);
+
+  const allocKills = (team, totalK, statsMap, dayForm) => {
+    const kArr = [0, 0, 0, 0, 0];
+    const weights = team.map(p => {
+      const f = dayForm[p.id] ? dayForm[p.id].mod : 0;
+      const rw = roleKillW[p.role] || 1.0;
+      return Math.max(0.25, rw * (0.65 + (p.aim / 100) * 0.70 + f * 0.04));
+    });
+    for (let k = 0; k < totalK; k++) {
+      const idx = pickWeightedIndex(weights);
+      kArr[idx]++;
+    }
+    team.forEach((p, idx) => {
+      const st = statsMap[p.id];
+      if (!st) return;
+      const gotK = kArr[idx];
+      st.k += gotK;
+      if (gotK > 0) {
+        st.dmg += gotK * rand(76, 100) + (Math.random() < 0.35 ? rand(10, 32) : 0);
+      } else {
+        // Dano de granada / assistência sem finalizar
+        const chipChance = 0.28 + ((p.util || 60) / 250);
+        if (Math.random() < chipChance) st.dmg += rand(14, 48);
+      }
+    });
+    return kArr;
+  };
+
+  const allocDeaths = (team, totalD, statsMap) => {
+    const alive = [0, 1, 2, 3, 4];
+    const count = Math.min(totalD, team.length);
+    for (let d = 0; d < count; d++) {
+      const w = alive.map(idx => roleDeathW[team[idx].role] || 1.0);
+      const pickPos = pickWeightedIndex(w);
+      const victimIdx = alive.splice(pickPos, 1)[0];
+      const st = statsMap[team[victimIdx].id];
+      if (st) st.d += 1;
+    }
+  };
+
+  const winKArr = allocKills(winTeam, winKills, winStatsMap, winDayForm);
+  allocKills(loseTeam, loseKills, loseStatsMap, loseDayForm);
+  // Mortes simétricas: quem vence morre exatamente loseKills vezes; quem perde morre winKills vezes
+  allocDeaths(winTeam, loseKills, winStatsMap);
+  allocDeaths(loseTeam, winKills, loseStatsMap);
+
+  // Retorna o jogador com mais kills do time vencedor no round (para o killfeed)
+  let topIdx = 0;
+  for (let i = 1; i < winKArr.length; i++) {
+    if (winKArr[i] > winKArr[topIdx]) topIdx = i;
+  }
+  return { hero: winTeam[topIdx] || winTeam[0], heroKills: winKArr[topIdx], winKills, loseKills };
+}
+
+function commitMapStatsToCareer(players, statsMap, roundsPlayed, tourneyStats = null) {
+  (players || []).forEach(p => {
+    if (!p) return;
+    ensurePlayerCareerStats(p);
+    const st = statsMap[p.id];
+    if (!st) return;
+    p.stats.maps += 1;
+    p.stats.rounds += roundsPlayed;
+    p.stats.kills += st.k;
+    p.stats.deaths += st.d;
+    p.stats.dmg += st.dmg;
+
+    if (tourneyStats) {
+      if (!tourneyStats[p.id]) {
+        tourneyStats[p.id] = {
+          id: p.id, name: p.name, nat: p.nat,
+          teamId: p.teamTag === 'USER' ? 'USER' : null,
+          teamTag: p.teamTag === 'USER' ? G.org.tag : p.teamTag,
+          maps: 0, rounds: 0, k: 0, d: 0, dmg: 0
+        };
+      }
+      const ts = tourneyStats[p.id];
+      ts.maps += 1;
+      ts.rounds += roundsPlayed;
+      ts.k += st.k;
+      ts.d += st.d;
+      ts.dmg += st.dmg;
+    }
+  });
+}
+
+// Simulador ultrarrápido de partida IA vs IA (usa o mesmo DNA de mapas + orçamento de 5 kills)
+function simulateFastAIMap(teamA, teamB, curMap, isPlayoffStage, tourneyStats) {
+  const meta = MAP_META[curMap] || { ctBias: 0, aimW: 0.5, utilW: 0.5 };
+  const statsA = {}, statsB = {}, dfA = {}, dfB = {};
+  teamA.players.forEach(p => { statsA[p.id] = { k: 0, d: 0, dmg: 0 }; dfA[p.id] = rollPlayerDayForm(p); });
+  teamB.players.forEach(p => { statsB[p.id] = { k: 0, d: 0, dmg: 0 }; dfB[p.id] = rollPlayerDayForm(p); });
+
+  const powA = teamA.players.reduce((s, p, i) => s + getPlayerMapPower(p, curMap, i, dfA[p.id].mod), 0) / 5;
+  const powB = teamB.players.reduce((s, p, i) => s + getPlayerMapPower(p, curMap, i, dfB[p.id].mod), 0) / 5;
+  const gsA = teamA.players.reduce((s, p) => s + p.gs, 0) / 5;
+  const gsB = teamB.players.reduce((s, p) => s + p.gs, 0) / 5;
+  const clA = teamA.players.reduce((s, p) => s + p.clutch, 0) / 5;
+  const clB = teamB.players.reduce((s, p) => s + p.clutch, 0) / 5;
+  const mapA = teamA.strongMaps && teamA.strongMaps.includes(curMap) ? 2.2 : 0;
+  const mapB = teamB.strongMaps && teamB.strongMaps.includes(curMap) ? 2.2 : 0;
+
+  let scoreA = 0, scoreB = 0, round = 1;
+  let sideA = Math.random() < 0.5 ? 'CT' : 'TR';
+  let moneyA = 800, moneyB = 800, lossA = 0, lossB = 0;
+
+  while (round <= 43) {
+    if (round === 13) { sideA = sideA === 'CT' ? 'TR' : 'CT'; moneyA = 800; moneyB = 800; lossA = 0; lossB = 0; }
+    if (round > 24 && (round - 25) % 3 === 0) { sideA = sideA === 'CT' ? 'TR' : 'CT'; moneyA = 10000; moneyB = 10000; }
+
+    const isPistol = (round === 1 || round === 13);
+    const isOT = scoreA >= 12 && scoreB >= 12;
+    const isCrunch = round === 11 || round === 12 || round === 23 || round === 24 || isOT || scoreA === 12 || scoreB === 12;
+    const sideBias = sideA === 'CT' ? meta.ctBias : -meta.ctBias;
+    const buyA = isPistol ? 0 : (moneyA >= 4000 ? 3.0 : moneyA >= 2100 ? 0.8 : -2.5);
+    const buyB = isPistol ? 0 : (moneyB >= 4000 ? 3.0 : moneyB >= 2100 ? 0.8 : -2.5);
+    const adaptA = lossA >= 4 ? (2.6 + (gsA - 65) * 0.04) : lossA === 3 ? 1.5 : 0;
+    const adaptB = lossB >= 4 ? (2.6 + (gsB - 65) * 0.04) : lossB === 3 ? 1.5 : 0;
+    const clutchMod = isCrunch ? (clA - clB) * 0.32 : 0;
+    const stageMod = isPlayoffStage ? (clA - clB) * 0.14 : 0;
+
+    const delta = (powA - powB) * (isPistol ? 0.45 : 1.0) + (mapA - mapB) + sideBias + (buyA - buyB) + (adaptA - adaptB) + clutchMod + stageMod;
+    const rawProb = 1 / (1 + Math.exp(-delta / 14.5));
+    const winProb = isPistol ? clamp(rawProb, 0.30, 0.70) : clamp(rawProb, 0.24, 0.76);
+    const aWon = Math.random() < winProb;
+
+    if (aWon) {
+      distributeRoundStats(teamA.players, teamB.players, statsA, statsB, isPistol, moneyB, dfA, dfB);
+      scoreA++; lossA = 0; lossB = Math.min(4, lossB + 1);
+      moneyA = clamp(moneyA - (moneyA >= 4000 ? 3700 : 1100) + 3250, 800, 16000);
+      moneyB = clamp(moneyB - (moneyB >= 4000 ? 3700 : 1100) + (1400 + lossB * 500), 800, 16000);
+    } else {
+      distributeRoundStats(teamB.players, teamA.players, statsB, statsA, isPistol, moneyA, dfB, dfA);
+      scoreB++; lossB = 0; lossA = Math.min(4, lossA + 1);
+      moneyB = clamp(moneyB - (moneyB >= 4000 ? 3700 : 1100) + 3250, 800, 16000);
+      moneyA = clamp(moneyA - (moneyA >= 4000 ? 3700 : 1100) + (1400 + lossA * 500), 800, 16000);
+    }
+
+    const w = checkMapWin(scoreA, scoreB, round);
+    round++;
+    if (w) {
+      const rPlayed = scoreA + scoreB;
+      commitMapStatsToCareer(teamA.players, statsA, rPlayed, tourneyStats);
+      commitMapStatsToCareer(teamB.players, statsB, rPlayed, tourneyStats);
+      return { map: curMap, scoreA, scoreB, winner: w === 'USER' ? 'A' : 'B' };
+    }
+  }
+  return { map: curMap, scoreA, scoreB, winner: scoreA >= scoreB ? 'A' : 'B' };
+}
+
+function simulateFastAIMatch(teamA, teamB, mapsToWin, isPlayoffStage, tourneyStats) {
+  const pool = [...MAPS].sort(() => Math.random() - 0.5).slice(0, mapsToWin === 2 ? 3 : 1);
+  let sA = 0, sB = 0;
+  const mapScores = [];
+  for (let i = 0; i < pool.length; i++) {
+    const res = simulateFastAIMap(teamA, teamB, pool[i], isPlayoffStage, tourneyStats);
+    mapScores.push(`${res.map} ${res.scoreA}-${res.scoreB}`);
+    if (res.winner === 'A') sA++; else sB++;
+    if (sA >= mapsToWin || sB >= mapsToWin) break;
+  }
+  return {
+    teamAId: teamA.id, teamATag: teamA.tag, teamAName: teamA.name,
+    teamBId: teamB.id, teamBTag: teamB.tag, teamBName: teamB.name,
+    scoreA: sA, scoreB: sB, mapScores,
+    winnerTeam: sA >= sB ? teamA : teamB,
+    loserTeam: sA >= sB ? teamB : teamA
+  };
+}
+
+function electTournamentMVP(tourneyStats, champTag, semiTags) {
+  const entries = Object.values(tourneyStats || {}).filter(e => e.rounds >= 10);
+  if (!entries.length) return null;
+  let eligible = entries.filter(e => semiTags.includes(e.teamTag));
+  if (!eligible.length) eligible = entries;
+
+  let best = null, bestScore = -999;
+  eligible.forEach(e => {
+    const rating = calcRating20(e.k, e.d, e.dmg, e.rounds);
+    const score = rating + (e.teamTag === champTag ? 0.08 : 0);
+    if (score > bestScore) { bestScore = score; best = { ...e, rating }; }
+  });
+  if (!best) return null;
+
+  // Registrar medalha de MVP no jogador real
+  let realPlayer = getAllUserPlayers().find(x => x.id === best.id);
+  if (!realPlayer) {
+    for (const t of G.aiTeams) {
+      const f = [...t.players, ...t.bench].find(x => x.id === best.id);
+      if (f) { realPlayer = f; break; }
+    }
+  }
+  if (realPlayer) {
+    ensurePlayerCareerStats(realPlayer);
+    realPlayer.stats.mvps = (realPlayer.stats.mvps || 0) + 1;
+  }
+  return {
+    id: best.id, name: best.name, nat: best.nat, teamTag: best.teamTag,
+    rating: Number(best.rating.toFixed(2)),
+    adr: Math.round(best.dmg / Math.max(1, best.rounds)),
+    kd: Number((best.k / Math.max(1, best.d)).toFixed(2)),
+    maps: best.maps
+  };
+}
+
+function pickTournamentField(evTier, excludeIds = []) {
+  let pool = G.aiTeams.filter(t => !excludeIds.includes(t.id));
+  let filtered = pool;
+  if (evTier === 'MAJOR' || evTier === 'TS') filtered = pool.filter(t => t.tier === 'TS' || t.tier === 'T1');
+  else if (evTier === 'T1') filtered = pool.filter(t => t.tier === 'T1' || t.tier === 'TS');
+  else if (evTier === 'T2') filtered = pool.filter(t => t.tier === 'T2');
+  if (filtered.length < 8) filtered = pool;
+  return filtered.slice().sort(() => Math.random() - 0.5).slice(0, 8);
+}
+
+function runAITournamentBracket(ev) {
+  const field = pickTournamentField(ev.tier);
+  const tourneyStats = {};
+  const isElite = ev.tier === 'MAJOR' || ev.tier === 'TS';
+
+  const qf = [
+    simulateFastAIMatch(field[0], field[7], 2, false, tourneyStats),
+    simulateFastAIMatch(field[3], field[4], 2, false, tourneyStats),
+    simulateFastAIMatch(field[1], field[6], 2, false, tourneyStats),
+    simulateFastAIMatch(field[2], field[5], 2, false, tourneyStats)
+  ];
+  const sf = [
+    simulateFastAIMatch(qf[0].winnerTeam, qf[1].winnerTeam, 2, isElite, tourneyStats),
+    simulateFastAIMatch(qf[2].winnerTeam, qf[3].winnerTeam, 2, isElite, tourneyStats)
+  ];
+  const gf = simulateFastAIMatch(sf[0].winnerTeam, sf[1].winnerTeam, 2, isElite, tourneyStats);
+
+  const champ = gf.winnerTeam;
+  const runner = gf.loserTeam;
+  const semis = [sf[0].loserTeam, sf[1].loserTeam];
+  const semiTags = [champ.tag, runner.tag, semis[0].tag, semis[1].tag];
+  const mvp = electTournamentMVP(tourneyStats, champ.tag, semiTags);
+
+  const stripMatch = m => ({
+    teamAId: m.teamAId, teamATag: m.teamATag, teamAName: m.teamAName,
+    teamBId: m.teamBId, teamBTag: m.teamBTag, teamBName: m.teamBName,
+    scoreA: m.scoreA, scoreB: m.scoreB, mapScores: m.mapScores
+  });
+
+  return {
+    champ, runner, semis, mvp,
+    bracket: { qf: qf.map(stripMatch), sf: sf.map(stripMatch), gf: stripMatch(gf) }
+  };
+}
+
 function sanitizeAllPlayerIds() {
   if (!G) return;
   ensureFiveStarterSlots();
@@ -909,6 +1333,7 @@ function sanitizeAllPlayerIds() {
       }
       seen.add(p.id);
       recalcPlayerMetrics(p);
+      ensurePlayerCareerStats(p);
     });
   });
   G.nextPid = maxNum + 10;
@@ -1467,7 +1892,8 @@ function selectWeekEvent(evId) {
   G.selectedEventId = evId;
   G.activeTournament = {
     ...ev, stage: 0, eliminated: false, wonTournament: false,
-    oppId: pickOpponentForStage(ev.tier, 0), userRecordedInGlobal: false
+    oppId: pickOpponentForStage(ev.tier, 0), userRecordedInGlobal: false,
+    tourneyStats: {}, userMatches: []
   };
   saveGame();
   renderCurrentTab();
@@ -1489,19 +1915,13 @@ function pickOpponentForStage(evTier, stageIdx) {
 function simulateAIEcosystemForWeek() {
   const aw = curAbsWeek();
 
-  // 1. Simulate every event of the week that the user did NOT win
+  // 1. Simulate every event of the week that the user did NOT play (full 8-team bracket + stats + MVP!)
   G.weekEvents.forEach(ev => {
-    const userWonThis = G.activeTournament && G.activeTournament.id === ev.id && G.activeTournament.wonTournament;
-    if (userWonThis) return;
+    const userPlayedThis = G.activeTournament && G.activeTournament.id === ev.id && G.activeTournament.userRecordedInGlobal;
+    if (userPlayedThis) return;
 
-    let contenders = G.aiTeams;
-    if (ev.tier === 'MAJOR' || ev.tier === 'TS') contenders = G.aiTeams.filter(t => t.tier === 'TS' || t.tier === 'T1');
-    else if (ev.tier === 'T1') contenders = G.aiTeams.filter(t => t.tier === 'T1' || t.tier === 'TS');
-    else if (ev.tier === 'T2') contenders = G.aiTeams.filter(t => t.tier === 'T2');
-    if (contenders.length < 4) contenders = G.aiTeams;
-
-    const ranked = contenders.map(t => ({ t, score: t.ovr + rand(-7, 8) })).sort((a, b) => b.score - a.score);
-    const champ = ranked[0].t, runner = ranked[1].t, semi1 = ranked[2].t, semi2 = ranked[3].t;
+    const res = runAITournamentBracket(ev);
+    const { champ, runner, semis, mvp, bracket } = res;
 
     champ.pointsHistory.push({ absWeek: aw, year: G.year, week: G.week, event: ev.name, pts: ev.pts });
     champ.cash += Math.round(ev.prize * 0.5);
@@ -1509,23 +1929,23 @@ function simulateAIEcosystemForWeek() {
     else if (ev.tier === 'TS') champ.titles.ts++;
     else if (ev.tier === 'T1') champ.titles.t1++;
     else champ.titles.t2++;
+    awardTeamTitle(champ.players, ev.tier);
 
     runner.pointsHistory.push({ absWeek: aw, year: G.year, week: G.week, event: ev.name, pts: Math.round(ev.pts * 0.65) });
     runner.cash += Math.round(ev.prize * 0.22);
-    [semi1, semi2].forEach(s => {
+    semis.forEach(s => {
       s.pointsHistory.push({ absWeek: aw, year: G.year, week: G.week, event: ev.name, pts: Math.round(ev.pts * 0.4) });
       s.cash += Math.round(ev.prize * 0.1);
     });
 
-    const userPlayedThis = G.activeTournament && G.activeTournament.id === ev.id;
-    if (!userPlayedThis) {
-      G.globalHistory.push({
-        year: G.year, week: G.week, absWeek: aw, event: ev.name, tier: ev.tier,
-        champion: `[${champ.tag}] ${champ.name}`, champId: champ.id,
-        runnerUp: `[${runner.tag}] ${runner.name}`,
-        userResult: 'Não jogou', userPrize: 0, userPts: 0
-      });
-    }
+    G.globalHistory.push({
+      id: 'hist_' + aw + '_' + ev.id,
+      year: G.year, week: G.week, absWeek: aw, event: ev.name, tier: ev.tier, prize: ev.prize,
+      champion: `[${champ.tag}] ${champ.name}`, champId: champ.id,
+      runnerUp: `[${runner.tag}] ${runner.name}`,
+      userResult: 'Não jogou', userPrize: 0, userPts: 0,
+      mvp, bracket
+    });
   });
 
   // 2. AI Economy, Weekly Training, XP, Lock Countdown, Surplus Listing & Proactive Renewals
@@ -1610,7 +2030,7 @@ function simulateAIEcosystemForWeek() {
         const replaced = buyer.players[need.weakIdx];
         replaced.teamTag = buyer.tag; replaced.listed = true;
         buyer.bench.push(replaced);
-        p.teamTag = buyer.tag; p.contractWeeks = rand(44, 54); p.listed = false;
+        p.teamTag = buyer.tag; p.contractWeeks = rand(44, 54); p.listed = false; recordClubHistory(p, buyer.tag);
         p.transferLockWeeks = 10; // Trava de 10 semanas!
         recalcPlayerMetrics(p);
         buyer.players[need.weakIdx] = p;
@@ -1682,7 +2102,7 @@ function simulateAIEcosystemForWeek() {
     // Buyer move jogador substituído para banco (listado) ou FA
     need.weak.teamTag = null; need.weak.contractWeeks = 0; need.weak.listed = false; need.weak.transferLockWeeks = 0; recalcPlayerMetrics(need.weak);
     G.freeAgents.push(need.weak);
-    bought.teamTag = buyer.tag; bought.contractWeeks = rand(44, 54); bought.listed = false;
+    bought.teamTag = buyer.tag; bought.contractWeeks = rand(44, 54); bought.listed = false; recordClubHistory(bought, buyer.tag);
     bought.transferLockWeeks = 10; // Trava de 10 semanas!
     recalcPlayerMetrics(bought);
     buyer.players[need.weakIdx] = bought;
@@ -1717,7 +2137,7 @@ function simulateAIEcosystemForWeek() {
     const signed = G.freeAgents.splice(pick.idx, 1)[0];
     const fee = signed.salary * 2;
     ai.cash = Math.max(10000, ai.cash - fee);
-    signed.teamTag = ai.tag; signed.contractWeeks = rand(36, 52); signed.listed = false;
+    signed.teamTag = ai.tag; signed.contractWeeks = rand(36, 52); signed.listed = false; recordClubHistory(signed, ai.tag);
     signed.transferLockWeeks = 10; // Trava de 10 semanas!
     recalcPlayerMetrics(signed);
     need.weak.teamTag = null; need.weak.contractWeeks = 0; need.weak.listed = false; need.weak.transferLockWeeks = 0; recalcPlayerMetrics(need.weak);
@@ -1822,7 +2242,7 @@ function openTeamModal(teamId) {
   const rank = getAllRankings().findIndex(r => r.id === ai.id) + 1;
 
   const renderMiniRow = (p) => `<tr>
-    <td>${getFlag(p.nat)} <strong>${p.name}</strong></td>
+    <td>${getFlag(p.nat)} <strong class="clickable-team" onclick="closeTeamModal();openPlayerModal('${p.id}')">${p.name}</strong></td>
     <td><span class="badge badge-blue">${p.role}</span></td>
     <td>${p.age}a</td>
     <td><span class="ovr-pill ${getOvrTier(p.ovr).cls}">${p.ovr}</span></td>
@@ -1963,6 +2383,39 @@ function openPlayerModal(pid) {
       <div class="attr-box"><span>UTIL</span><strong>${p.util}</strong></div>
       <div class="attr-box"><span>CLUTCH</span><strong>${p.clutch}</strong></div>
     </div>
+    ${(() => {
+      const cs = getPlayerCareerSummary(p);
+      const t = p.titles || { major: 0, ts: 0, t1: 0, t2: 0 };
+      const clubs = (p.clubs && p.clubs.length) ? p.clubs : [p.teamTag === 'USER' ? G.org.tag : (p.teamTag || 'FA')];
+      const ratingCls = cs.rating >= 1.15 ? 'text-green' : cs.rating >= 0.95 ? 'text-blue' : cs.maps ? 'text-amber' : 'text-muted';
+      return `<div class="card mt-8" style="background:#0d121e">
+        <div class="flex-between mb-6"><strong class="text-xs text-muted">ESTATÍSTICAS DE CARREIRA</strong><span class="badge badge-accent">${cs.maps} Mapas</span></div>
+        <div class="stat-grid-4">
+          <div class="attr-box"><span>RATING 2.0</span><strong class="${ratingCls}">${cs.maps ? cs.rating.toFixed(2) : '—'}</strong></div>
+          <div class="attr-box"><span>ADR</span><strong>${cs.maps ? cs.adr.toFixed(1) : '—'}</strong></div>
+          <div class="attr-box"><span>K/D RATIO</span><strong>${cs.maps ? cs.kd.toFixed(2) : '—'}</strong></div>
+          <div class="attr-box"><span>KILLS/MAPA</span><strong>${cs.maps ? cs.kpm.toFixed(1) : '—'}</strong></div>
+        </div>
+        <div class="flex-between text-xs text-muted mt-6">
+          <span>Total Kills / Deaths: <strong style="color:#fff">${cs.kills} / ${cs.deaths}</strong></span>
+          <span>🏅 MVPs: <strong class="text-amber">${cs.mvps}</strong></span>
+        </div>
+        <div class="flex gap-6 flex-wrap mt-8">
+          ${cs.mvps > 0 ? `<span class="badge badge-amber">🏅 ${cs.mvps}x MVP</span>` : ''}
+          ${t.major > 0 ? `<span class="badge badge-purple">🏆 ${t.major}x Major</span>` : ''}
+          ${t.ts > 0 ? `<span class="badge badge-purple">⭐ ${t.ts}x Tier S</span>` : ''}
+          ${t.t1 > 0 ? `<span class="badge badge-blue">🥇 ${t.t1}x Tier 1</span>` : ''}
+          ${t.t2 > 0 ? `<span class="badge badge-green">🥈 ${t.t2}x Tier 2</span>` : ''}
+          ${(!cs.mvps && !t.major && !t.ts && !t.t1 && !t.t2) ? '<span class="text-xs text-muted">Sem troféus ou prêmios individuais ainda.</span>' : ''}
+        </div>
+      </div>
+      <div class="card mt-8" style="background:#0d121e">
+        <strong class="text-xs text-muted" style="display:block;margin-bottom:6px">HISTÓRICO DE CLUBES</strong>
+        <div class="flex gap-6 flex-wrap" style="align-items:center">
+          ${clubs.map((c, idx) => `<span class="club-pill">${c}</span>${idx < clubs.length - 1 ? '<span class="text-xs text-muted">→</span>' : ''}`).join('')}
+        </div>
+      </div>`;
+    })()}
     <div class="card mt-8" style="margin-bottom:0;background:#0d121e">
       <div class="flex-between text-xs"><span class="text-muted">Salário Semanal</span><strong>${fmtMoneyFull(p.salary)}</strong></div>
       <div class="flex-between text-xs mt-6"><span class="text-muted">Valor de Mercado</span><strong class="text-green">${fmtMoneyFull(getMarketValue(p))}</strong></div>
@@ -2016,6 +2469,79 @@ function openPlayerModal(pid) {
 function closePlayerModal() {
   destroyChart('player-radar-canvas');
   document.getElementById('player-modal').classList.add('hidden');
+}
+
+function openTournamentModal(histIndex) {
+  const h = G.globalHistory[histIndex];
+  if (!h) return;
+  const tierVal = h.tier || 'T2';
+  const tierCls = (tierVal === 'MAJOR' || tierVal === 'TS') ? 'badge-purple' : tierVal === 'RMR' ? 'badge-amber' : tierVal === 'T1' ? 'badge-blue' : 'badge-green';
+  const tierLabel = tierVal === 'MAJOR' ? 'MAJOR' : tierVal === 'TS' ? 'TIER S' : tierVal === 'T1' ? 'TIER 1' : tierVal === 'RMR' ? 'RMR' : 'TIER 2';
+
+  const renderMatchBox = (m) => {
+    if (!m) return '';
+    const aWin = m.scoreA >= m.scoreB;
+    return `<div class="bracket-match">
+      <div class="bracket-row ${aWin ? 'winner' : ''}">
+        <span class="clickable-team" onclick="closeTournamentModal();openTeamModal('${m.teamAId}')">[${m.teamATag}] ${m.teamAName}</span>
+        <strong>${m.scoreA}</strong>
+      </div>
+      <div class="bracket-row ${!aWin ? 'winner' : ''}">
+        <span class="clickable-team" onclick="closeTournamentModal();openTeamModal('${m.teamBId}')">[${m.teamBTag}] ${m.teamBName}</span>
+        <strong>${m.scoreB}</strong>
+      </div>
+      ${m.mapScores && m.mapScores.length ? `<div class="bracket-maps">${m.mapScores.join(' • ')}</div>` : ''}
+    </div>`;
+  };
+
+  let mvpHtml = '';
+  if (h.mvp) {
+    mvpHtml = `<div class="mvp-banner">
+      <div class="flex-between">
+        <span class="badge badge-amber">🏅 MVP DO CAMPEONATO</span>
+        <span class="text-xs text-muted">${h.mvp.maps} mapas</span>
+      </div>
+      <div class="flex-between mt-6">
+        <div class="clickable-team" style="font-size:1.05rem;font-weight:800" onclick="closeTournamentModal();openPlayerModal('${h.mvp.id}')">${getFlag(h.mvp.nat)} ${h.mvp.name} <span class="text-xs text-muted">[${h.mvp.teamTag}]</span></div>
+        <strong class="text-amber" style="font-size:1.05rem">Rating ${h.mvp.rating.toFixed(2)}</strong>
+      </div>
+      <div class="text-xs text-muted mt-6">ADR: <strong style="color:#fff">${h.mvp.adr}</strong> • K/D: <strong style="color:#fff">${h.mvp.kd.toFixed(2)}</strong></div>
+    </div>`;
+  }
+
+  let bracketHtml = '<p class="text-sm text-muted">Chaveamento detalhado não disponível para este torneio histórico.</p>';
+  if (h.bracket) {
+    bracketHtml = `
+      <div class="bracket-section">
+        <div class="bracket-title">🏆 Grande Final</div>
+        ${renderMatchBox(h.bracket.gf)}
+      </div>
+      <div class="bracket-section">
+        <div class="bracket-title">Semifinais</div>
+        ${(h.bracket.sf || []).map(renderMatchBox).join('')}
+      </div>
+      <div class="bracket-section">
+        <div class="bracket-title">Quartas de Final</div>
+        ${(h.bracket.qf || []).map(renderMatchBox).join('')}
+      </div>`;
+  }
+
+  document.getElementById('tournament-modal-body').innerHTML = `
+    <div class="flex-between mb-12">
+      <div>
+        <div class="flex gap-6 mb-6"><span class="badge ${tierCls}">${tierLabel}</span><span class="badge badge-gray">Ano ${h.year} • Sem ${h.week}</span></div>
+        <h3 style="font-size:1.15rem">${h.event}</h3>
+        <div class="text-xs text-muted mt-6">Campeão: <strong class="text-green">${h.champion}</strong> ${h.prize ? `• Prêmio: <strong class="text-amber">${fmtMoneyFull(h.prize)}</strong>` : ''}</div>
+      </div>
+      <button class="btn-secondary btn-sm" onclick="closeTournamentModal()">✕</button>
+    </div>
+    ${mvpHtml}
+    ${bracketHtml}`;
+  document.getElementById('tournament-modal').classList.remove('hidden');
+}
+
+function closeTournamentModal() {
+  document.getElementById('tournament-modal').classList.add('hidden');
 }
 
 /* =========================================================
@@ -2083,7 +2609,7 @@ function handleSaveFileUpload(ev) {
    ========================================================= */
 function saveGame() { if (!G) return; try { SafeStorage.set(SAVE_KEY, JSON.stringify(G)); } catch (e) {} }
 function loadGame() {
-  const raw = SafeStorage.get(SAVE_KEY) || SafeStorage.get('cs2_pro_manager_save_v14') || SafeStorage.get('cs2_pro_manager_save_v13') || SafeStorage.get('cs2_pro_manager_save_v12') || SafeStorage.get('cs2_pro_manager_save_v11') || SafeStorage.get('cs2_pro_manager_save_v10') || SafeStorage.get('cs2_pro_manager_save_v9') || SafeStorage.get('cs2_pro_manager_save_v8') || SafeStorage.get('cs2_pro_manager_save_v7') || SafeStorage.get('cs2_pro_manager_save_v6') || SafeStorage.get('cs2_pro_manager_save_v5') || SafeStorage.get('cs2_pro_manager_save_v4');
+  const raw = SafeStorage.get(SAVE_KEY) || SafeStorage.get('cs2_pro_manager_save_v15') || SafeStorage.get('cs2_pro_manager_save_v14') || SafeStorage.get('cs2_pro_manager_save_v13') || SafeStorage.get('cs2_pro_manager_save_v12') || SafeStorage.get('cs2_pro_manager_save_v11') || SafeStorage.get('cs2_pro_manager_save_v10') || SafeStorage.get('cs2_pro_manager_save_v9') || SafeStorage.get('cs2_pro_manager_save_v8') || SafeStorage.get('cs2_pro_manager_save_v7') || SafeStorage.get('cs2_pro_manager_save_v6') || SafeStorage.get('cs2_pro_manager_save_v5') || SafeStorage.get('cs2_pro_manager_save_v4');
   if (!raw) return false;
   try {
     const parsed = JSON.parse(raw);
@@ -2997,7 +3523,7 @@ function buyPlayer(pid, teamTag) {
       }
     }
   }
-  player.teamTag = 'USER'; player.contractWeeks = 36; player.listed = false; player.chem = 20; player.transferLockWeeks = 10; recalcPlayerMetrics(player);
+  player.teamTag = 'USER'; player.contractWeeks = 36; player.listed = false; player.chem = 20; player.transferLockWeeks = 10; recordClubHistory(player, G.org.tag); recalcPlayerMetrics(player);
   ensureFiveStarterSlots();
   // Se houver slot titular vazio, preenche automaticamente (preferindo mesma função)
   let emptyIdx = G.starters.findIndex((s, i) => !s && ROLES[i] === player.role);
@@ -3018,39 +3544,145 @@ function buyPlayer(pid, teamTag) {
 /* =========================================================
    16. TAB: RANKING & HISTÓRICO (CLICKABLE TEAMS + TRANSFERS)
    ========================================================= */
+function setRankingSubTab(s) { rankingSubTab = s; renderCurrentTab(); }
+function setStatsOpt(k, v) { statsState[k] = v; statsState.page = 1; renderCurrentTab(); }
+function goStatsPage(p) { statsState.page = p; renderCurrentTab(); window.scrollTo({ top: 0, behavior: 'smooth' }); }
+
 function renderRankingTab(el) {
-  const rows = getAllRankings();
-  let html = `<div class="card">
-    <div class="flex-between mb-6">
-      <h3>Evolução no Ranking HLTV</h3>
-      <span class="badge badge-accent">#${getUserRank()} Atual</span>
+  let html = `<div class="subtab-bar">
+    <button class="subtab-btn ${rankingSubTab==='teams'?'active':''}" onclick="setRankingSubTab('teams')">🏆 Ranking Equipes</button>
+    <button class="subtab-btn ${rankingSubTab==='players'?'active':''}" onclick="setRankingSubTab('players')">📊 Estatísticas Jogadores</button>
+  </div>`;
+
+  if (rankingSubTab === 'teams') {
+    const rows = getAllRankings();
+    html += `<div class="card">
+      <div class="flex-between mb-6">
+        <h3>Evolução no Ranking HLTV</h3>
+        <span class="badge badge-accent">#${getUserRank()} Atual</span>
+      </div>
+      <div class="chart-box"><canvas id="rank-evo-chart"></canvas></div>
     </div>
-    <div class="chart-box"><canvas id="rank-evo-chart"></canvas></div>
-  </div>
-  <div class="card">
-    <h3 class="mb-6">Ranking Mundial HLTV (52 Semanas)</h3>
-    <p class="text-xs text-muted mb-12">Toque em qualquer equipe para inspecionar seu <strong>elenco titular e banco</strong>.</p>
-    <div class="table-wrap"><table class="data-table">
-      <thead><tr><th>#</th><th>Equipe</th><th>OVR</th><th>Pts (52s)</th><th>Def. (4s)</th></tr></thead>
-      <tbody>`;
-  rows.forEach((r, i) => {
-    html += `<tr class="${r.isUser ? 'user-row' : ''}">
-      <td>#${i + 1}</td>
-      <td><span class="clickable-team" onclick="openTeamModal('${r.id}')">[${r.tag}] ${r.name}</span></td>
-      <td>${r.ovr}</td>
-      <td><strong>${r.pts}</strong></td>
-      <td class="${r.defending4w > 0 ? 'text-amber' : 'text-muted'}">${r.defending4w > 0 ? '-' + r.defending4w : '0'}</td>
+    <div class="card">
+      <h3 class="mb-6">Ranking Mundial HLTV (52 Semanas)</h3>
+      <p class="text-xs text-muted mb-12">Toque em qualquer equipe para inspecionar seu <strong>elenco titular e banco</strong>.</p>
+      <div class="table-wrap"><table class="data-table">
+        <thead><tr><th>#</th><th>Equipe</th><th>OVR</th><th>Pts (52s)</th><th>Def. (4s)</th></tr></thead>
+        <tbody>`;
+    rows.forEach((r, i) => {
+      html += `<tr class="${r.isUser ? 'user-row' : ''}">
+        <td>#${i + 1}</td>
+        <td><span class="clickable-team" onclick="openTeamModal('${r.id}')">[${r.tag}] ${r.name}</span></td>
+        <td>${r.ovr}</td>
+        <td><strong>${r.pts}</strong></td>
+        <td class="${r.defending4w > 0 ? 'text-amber' : 'text-muted'}">${r.defending4w > 0 ? '-' + r.defending4w : '0'}</td>
+      </tr>`;
+    });
+    html += `</tbody></table></div></div>`;
+    el.innerHTML = html;
+    setTimeout(() => {
+      const rh = G.rankHistory || [];
+      renderLineChart('rank-evo-chart', rh.map(x => x.label), rh.map(x => x.rank), {
+        label: 'Posição HLTV', color: '#38bdf8', fill: 'rgba(56,189,248,0.16)',
+        reverse: true, min: 1, max: 43, tickFmt: v => '#' + v
+      });
+    }, 20);
+    return;
+  }
+
+  // Sub-aba: Tabela Completa de Estatísticas de Toda a Base de Jogadores
+  const allPlayers = [];
+  getAllUserPlayers().forEach(p => allPlayers.push({ p, clubTag: G.org.tag, isUser: true }));
+  G.aiTeams.forEach(t => {
+    t.players.forEach(p => allPlayers.push({ p, clubTag: t.tag, isUser: false }));
+    t.bench.forEach(p => allPlayers.push({ p, clubTag: t.tag, isUser: false }));
+  });
+  G.freeAgents.forEach(p => allPlayers.push({ p, clubTag: 'FA', isUser: false }));
+
+  let list = allPlayers.map(({ p, clubTag, isUser }) => {
+    const cs = getPlayerCareerSummary(p);
+    return { p, clubTag, isUser, ...cs };
+  });
+
+  if (statsState.role !== 'ALL') list = list.filter(x => x.p.role === statsState.role);
+  if (Number(statsState.minMaps) > 0) list = list.filter(x => x.maps >= Number(statsState.minMaps));
+  if (statsState.search.trim()) {
+    const q = statsState.search.trim().toLowerCase();
+    list = list.filter(x => x.p.name.toLowerCase().includes(q) || x.clubTag.toLowerCase().includes(q));
+  }
+
+  if (statsState.sort === 'RATING') list.sort((a, b) => (b.rating - a.rating) || (b.maps - a.maps));
+  else if (statsState.sort === 'ADR') list.sort((a, b) => (b.adr - a.adr) || (b.maps - a.maps));
+  else if (statsState.sort === 'KD') list.sort((a, b) => (b.kd - a.kd) || (b.maps - a.maps));
+  else if (statsState.sort === 'KPM') list.sort((a, b) => (b.kpm - a.kpm) || (b.maps - a.maps));
+  else if (statsState.sort === 'MAPS') list.sort((a, b) => b.maps - a.maps);
+  else if (statsState.sort === 'MVPS') list.sort((a, b) => (b.mvps - a.mvps) || (b.rating - a.rating));
+  else if (statsState.sort === 'OVR') list.sort((a, b) => b.p.ovr - a.p.ovr);
+
+  const perPage = 20, totalItems = list.length, totalPages = Math.max(1, Math.ceil(totalItems / perPage));
+  statsState.page = clamp(statsState.page, 1, totalPages);
+  const startIdx = (statsState.page - 1) * perPage;
+  const pageItems = list.slice(startIdx, startIdx + perPage);
+
+  html += `<div class="card">
+    <h3 class="mb-6">Estatísticas Globais de Jogadores</h3>
+    <p class="text-xs text-muted mb-8">Toque em qualquer jogador para abrir seu perfil completo, gráfico radar, troféus e histórico de clubes.</p>
+    <div class="flex gap-6 flex-wrap">
+      <input class="form-input" style="flex:2;min-width:130px;padding:8px" placeholder="Buscar jogador ou tag..." value="${statsState.search}" oninput="setStatsOpt('search',this.value)">
+      <select class="form-select" style="flex:1;min-width:100px;padding:8px" onchange="setStatsOpt('role',this.value)">
+        <option value="ALL" ${statsState.role==='ALL'?'selected':''}>Funções</option>
+        ${ROLES.map(r => `<option value="${r}" ${statsState.role===r?'selected':''}>${r}</option>`).join('')}
+      </select>
+      <select class="form-select" style="flex:1;min-width:100px;padding:8px" onchange="setStatsOpt('minMaps',this.value)">
+        <option value="0" ${Number(statsState.minMaps)===0?'selected':''}>Todos Mapas</option>
+        <option value="5" ${Number(statsState.minMaps)===5?'selected':''}>5+ Mapas</option>
+        <option value="15" ${Number(statsState.minMaps)===15?'selected':''}>15+ Mapas</option>
+        <option value="30" ${Number(statsState.minMaps)===30?'selected':''}>30+ Mapas</option>
+      </select>
+      <select class="form-select" style="flex:1;min-width:110px;padding:8px" onchange="setStatsOpt('sort',this.value)">
+        <option value="RATING" ${statsState.sort==='RATING'?'selected':''}>Melhor Rating</option>
+        <option value="ADR" ${statsState.sort==='ADR'?'selected':''}>Maior ADR</option>
+        <option value="KD" ${statsState.sort==='KD'?'selected':''}>Maior K/D</option>
+        <option value="KPM" ${statsState.sort==='KPM'?'selected':''}>Kills/Mapa</option>
+        <option value="MVPS" ${statsState.sort==='MVPS'?'selected':''}>Mais MVPs</option>
+        <option value="MAPS" ${statsState.sort==='MAPS'?'selected':''}>Mais Mapas</option>
+        <option value="OVR" ${statsState.sort==='OVR'?'selected':''}>Maior OVR</option>
+      </select>
+    </div>
+  </div>`;
+
+  let pagBtns = '', pStart = Math.max(1, statsState.page - 2), pEnd = Math.min(totalPages, pStart + 4);
+  if (pEnd - pStart < 4) pStart = Math.max(1, pEnd - 4);
+  for (let i = pStart; i <= pEnd; i++) pagBtns += `<button class="page-btn ${i === statsState.page ? 'active' : ''}" onclick="goStatsPage(${i})">${i}</button>`;
+
+  html += `<div class="pagination-bar mb-12">
+    <div class="text-xs text-muted">Mostrando <strong>${totalItems ? startIdx + 1 : 0}–${Math.min(startIdx + perPage, totalItems)}</strong> de <strong>${totalItems}</strong></div>
+    <div class="page-nums">
+      <button class="page-btn" ${statsState.page <= 1 ? 'disabled' : ''} onclick="goStatsPage(${statsState.page - 1})">◀</button>
+      ${pagBtns}
+      <button class="page-btn" ${statsState.page >= totalPages ? 'disabled' : ''} onclick="goStatsPage(${statsState.page + 1})">▶</button>
+    </div>
+  </div>`;
+
+  html += `<div class="card"><div class="table-wrap"><table class="data-table">
+    <thead><tr><th>#</th><th>Jogador</th><th>Time</th><th>OVR</th><th>Mapas</th><th>ADR</th><th>K/D</th><th>Rating</th><th>MVP</th></tr></thead>
+    <tbody>`;
+  pageItems.forEach((x, idx) => {
+    const rCls = x.rating >= 1.15 ? 'text-green' : x.rating >= 0.95 ? 'text-blue' : x.maps ? 'text-amber' : 'text-muted';
+    html += `<tr class="${x.isUser ? 'user-row' : ''}">
+      <td>${startIdx + idx + 1}</td>
+      <td>${getFlag(x.p.nat)} <strong class="clickable-team" onclick="openPlayerModal('${x.p.id}')">${x.p.name}</strong></td>
+      <td class="text-xs text-muted">${x.clubTag}</td>
+      <td><span class="ovr-pill ${getOvrTier(x.p.ovr).cls}">${x.p.ovr}</span></td>
+      <td>${x.maps}</td>
+      <td>${x.maps ? x.adr.toFixed(1) : '—'}</td>
+      <td>${x.maps ? x.kd.toFixed(2) : '—'}</td>
+      <td><strong class="${rCls}">${x.maps ? x.rating.toFixed(2) : '—'}</strong></td>
+      <td class="${x.mvps > 0 ? 'text-amber' : 'text-muted'}">${x.mvps > 0 ? '🏅' + x.mvps : '—'}</td>
     </tr>`;
   });
   html += `</tbody></table></div></div>`;
   el.innerHTML = html;
-  setTimeout(() => {
-    const rh = G.rankHistory || [];
-    renderLineChart('rank-evo-chart', rh.map(x => x.label), rh.map(x => x.rank), {
-      label: 'Posição HLTV', color: '#38bdf8', fill: 'rgba(56,189,248,0.16)',
-      reverse: true, min: 1, max: 43, tickFmt: v => '#' + v
-    });
-  }, 20);
 }
 
 function renderHistoryTab(el) {
@@ -3063,23 +3695,29 @@ function renderHistoryTab(el) {
 
   if (historySubTab === 'tournaments') {
     const aw = curAbsWeek();
-    html += `<div class="card"><h3 class="mb-8">Histórico Global de Torneios & Defesa de Pontos</h3>
+    html += `<div class="card"><h3 class="mb-6">Histórico Global de Torneios & Defesa de Pontos</h3>
+      <p class="text-xs text-muted mb-8">Toque no nome do torneio para ver o <strong>chaveamento completo e o MVP</strong>.</p>
       <div class="table-wrap"><table class="data-table">
-        <thead><tr><th>Data</th><th>Tier</th><th>Torneio</th><th>Campeão</th><th>Seu Res.</th><th>Pts</th><th>Status</th></tr></thead>
+        <thead><tr><th>Data</th><th>Tier</th><th>Torneio</th><th>Campeão</th><th>MVP</th><th>Seu Res.</th><th>Status</th></tr></thead>
         <tbody>`;
-    G.globalHistory.slice().reverse().slice(0, 60).forEach(h => {
+    const histLen = G.globalHistory.length;
+    G.globalHistory.slice().reverse().slice(0, 60).forEach((h, revIdx) => {
+      const realIdx = histLen - 1 - revIdx;
       const age = aw - h.absWeek;
       const badge = age >= 52 ? '<span class="badge badge-gray">Expirado</span>' : age >= 48 ? '<span class="badge badge-amber">Defendendo</span>' : '<span class="badge badge-green">Ativo</span>';
       const tierVal = h.tier || 'T2';
       const tierCls = (tierVal === 'MAJOR' || tierVal === 'TS') ? 'badge-purple' : tierVal === 'RMR' ? 'badge-amber' : tierVal === 'T1' ? 'badge-blue' : 'badge-green';
       const tierLabel = tierVal === 'MAJOR' ? 'MAJOR' : tierVal === 'TS' ? 'TIER S' : tierVal === 'T1' ? 'TIER 1' : tierVal === 'RMR' ? 'RMR' : 'TIER 2';
+      const mvpCell = h.mvp
+        ? `<span class="clickable-team text-amber" onclick="openPlayerModal('${h.mvp.id}')">🏅 ${h.mvp.name} (${h.mvp.rating.toFixed(2)})</span>`
+        : '<span class="text-muted">—</span>';
       html += `<tr>
         <td>A${h.year} S${h.week}</td>
         <td><span class="badge ${tierCls}">${tierLabel}</span></td>
-        <td><strong>${h.event}</strong></td>
+        <td><strong class="clickable-team" onclick="openTournamentModal(${realIdx})">${h.event} 🔍</strong></td>
         <td><span class="clickable-team" onclick="openTeamModal('${h.champId || ''}')">${h.champion}</span></td>
-        <td>${h.userResult}</td>
-        <td>${h.userPts > 0 ? '+' + h.userPts : '—'}</td>
+        <td>${mvpCell}</td>
+        <td>${h.userResult}${h.userPts > 0 ? ` <span class="text-xs text-amber">(+${h.userPts})</span>` : ''}</td>
         <td>${badge}</td>
       </tr>`;
     });
@@ -3152,8 +3790,8 @@ function startVetoPhase() {
     round: 1, userSide: 'CT', userScore: 0, oppScore: 0,
     userMoney: 800, oppMoney: 800, userLossStreak: 0, oppLossStreak: 0,
     htPlan: 'keep', waitingHalftime: false, halftimeShown: false,
-    roundTape: [], killfeed: [], stats: {}, dayForm: {}, lastMapGains: [],
-    pistolsUser: 0, pistolsOpp: 0
+    roundTape: [], killfeed: [], stats: {}, oppStats: {}, dayForm: {}, oppDayForm: {}, lastMapGains: [],
+    mapScores: [], pistolsUser: 0, pistolsOpp: 0
   };
   renderCurrentTab();
 }
@@ -3180,7 +3818,8 @@ function renderVetoUI(el) {
     else if (st === 'decider') { cls = 'state-decider'; badge = '<span class="badge badge-blue">Decider</span>'; }
     html += `<button class="map-veto-card map-bg-${m} ${cls}" ${(!isUser || st) ? 'disabled' : ''} onclick="userVetoSelect('${m}')">
       <div class="map-name-white">${m}</div>
-      <div class="text-xs text-muted mb-6">${meta.label} • <strong style="color:#fff">${prof}%</strong></div>
+      <div class="text-xs text-muted">${meta.label} • <strong style="color:#fff">${prof}%</strong></div>
+      <div class="text-xs text-blue mb-6">${meta.styleLabel || ''}</div>
       <div class="bar-wrap mb-8"><div class="bar-fill" style="width:${prof}%;background:#38bdf8"></div></div>
       <div class="flex-between">${badge || '<span class="text-xs text-muted">Disponível</span>'}${oppStrong ? '<span class="text-xs text-amber">★ Adv</span>' : ''}</div>
     </button>`;
@@ -3213,7 +3852,7 @@ function renderSidePickUI(el) {
   el.innerHTML = `<div class="card card-accent" style="text-align:center;padding:24px 16px">
     <span class="badge badge-blue">Mapa ${ms.currentMapIdx + 1} de ${ms.selectedMaps.length}</span>
     <h2 style="font-size:1.6rem;margin:10px 0">${curMap}</h2>
-    <div class="mb-8"><span class="badge badge-purple">Perfil do Mapa: ${meta.label}</span></div>
+    <div class="flex-center gap-6 flex-wrap mb-8"><span class="badge badge-purple">${meta.label}</span><span class="badge badge-blue">${meta.styleLabel || ''}</span></div>
     <p class="text-sm text-muted mb-12">Série: <strong>${G.org.tag} ${ms.seriesUser} - ${ms.seriesOpp} ${ms.opp.tag}</strong></p>
     <div class="flex gap-12">
       <button class="btn-ct" style="flex:1;padding:16px;font-size:0.95rem" onclick="startMapWithSide('CT')">🛡️ COMEÇAR DE CT</button>
@@ -3229,16 +3868,14 @@ function startMapWithSide(side) {
   ms.htPlan = 'keep'; ms.waitingHalftime = false; ms.halftimeShown = false;
   ms.roundTape = []; ms.lastMapGains = []; ms.pistolsUser = 0; ms.pistolsOpp = 0;
   ms.killfeed = [{ text: `Mapa ${ms.selectedMaps[ms.currentMapIdx]} iniciado! ${G.org.tag} começa de ${side}.`, hl: true }];
-  ms.stats = {}; ms.dayForm = {};
+  ms.stats = {}; ms.oppStats = {}; ms.dayForm = {}; ms.oppDayForm = {};
   G.starters.forEach(p => {
     ms.stats[p.id] = { name: p.name, k: 0, d: 0, dmg: 0 };
-    // Forma do Dia influenciada por Moral e Stamina
-    const goodChance = 0.16 + ((p.morale - 65) * 0.003) + ((p.stamina - 70) * 0.002);
-    const badChance = 0.16 + ((65 - p.morale) * 0.003) + ((70 - p.stamina) * 0.003);
-    const r = Math.random();
-    if (r < clamp(goodChance, 0.08, 0.34)) ms.dayForm[p.id] = { mod: rand(4, 6), icon: '🔥', label: 'On Fire' };
-    else if (r > 1 - clamp(badChance, 0.08, 0.34)) ms.dayForm[p.id] = { mod: -rand(4, 6), icon: '❄️', label: 'Apagado' };
-    else ms.dayForm[p.id] = { mod: 0, icon: '', label: 'Normal' };
+    ms.dayForm[p.id] = rollPlayerDayForm(p);
+  });
+  ms.opp.players.forEach(p => {
+    ms.oppStats[p.id] = { name: p.name, k: 0, d: 0, dmg: 0 };
+    ms.oppDayForm[p.id] = rollPlayerDayForm(p);
   });
   renderCurrentTab();
 }
@@ -3299,7 +3936,7 @@ function renderLiveArenaUI(el) {
   const scoredRows = G.starters.map((p, idx) => {
     const st = ms.stats[p.id] || { k: 0, d: 0, dmg: 0 };
     const adr = Math.round(st.dmg / rPlayed);
-    const ratingNum = (st.k / rPlayed) * 0.7 + (adr / 100) * 0.45 + 0.35 - (st.d / rPlayed) * 0.25;
+    const ratingNum = calcRating20(st.k, st.d, st.dmg, rPlayed);
     const df = ms.dayForm[p.id] || { icon: '' };
     const slot = getSlotPenaltyInfo(p, idx);
     return { p, st, adr, ratingNum, rating: ratingNum.toFixed(2), df, slot };
@@ -3333,7 +3970,7 @@ function renderLiveArenaUI(el) {
   scoredRows.forEach(r => {
     const isMvp = ms.phase !== 'LIVE' && r.p.id === mvpRow.p.id;
     html += `<tr>
-      <td>${r.p.name} ${r.df.icon}${isMvp ? ' ⭐' : ''}</td>
+      <td><span class="clickable-team" onclick="openPlayerModal('${r.p.id}')">${r.p.name}</span> ${r.df.icon}${isMvp ? ' ⭐' : ''}</td>
       <td class="text-xs ${r.slot.outOfPos ? 'text-red' : 'text-muted'}">${r.slot.slotRole}${r.slot.outOfPos ? ' ⚠️' : ''}</td>
       <td>${r.st.k}</td><td>${r.st.d}</td><td>${r.adr}</td><td><strong>${r.rating}</strong></td>
     </tr>`;
@@ -3372,82 +4009,100 @@ function simulateSingleRound() {
   }
 
   const curMap = ms.selectedMaps[ms.currentMapIdx];
-  const meta = MAP_META[curMap] || { ctBias: 0, aimWeight: 0 };
+  const meta = MAP_META[curMap] || { ctBias: 0, aimW: 0.5, utilW: 0.5 };
   const isPistol = (ms.round === 1 || ms.round === 13);
+  const isOT = ms.userScore >= 12 && ms.oppScore >= 12;
+  const isMP = (ms.userScore === 12 && ms.oppScore < 12) || (ms.oppScore === 12 && ms.userScore < 12);
+  const isCrunchTime = ms.round === 11 || ms.round === 12 || ms.round === 23 || ms.round === 24 || isOT || isMP;
 
-  // 1. Effective OVR (with fixed slot penalties + Day Form)
-  const effOvrs = G.starters.map((p, idx) => {
-    const baseEff = getSlotPenaltyInfo(p, idx).effOvr;
-    const fMod = (ms.dayForm[p.id] ? ms.dayForm[p.id].mod : 0);
-    return baseEff + fMod;
-  });
-  const userEffOvr = effOvrs.reduce((s, v) => s + v, 0) / 5;
+  // 1. Poder Efetivo no Mapa (Mira vs Utilitários conforme DNA do Mapa + Slot + Forma do Dia)
+  const effPowers = G.starters.map((p, idx) => getPlayerMapPower(p, curMap, idx, ms.dayForm[p.id] ? ms.dayForm[p.id].mod : 0));
+  const userMapPower = effPowers.reduce((s, v) => s + v, 0) / 5;
+  const oppMapPower = ms.opp.players.reduce((s, p, idx) => s + getPlayerMapPower(p, curMap, idx, ms.oppDayForm[p.id] ? ms.oppDayForm[p.id].mod : 0), 0) / 5;
 
-  // 2. Map Proficiency & CT/TR Map Identity Bias
+  // 2. Proficiência no Mapa & Identidade CT/TR
   const mapBonus = ((G.mapPool[curMap] || 50) - 55) * 0.10;
   const oppMapBonus = ms.opp.strongMaps.includes(curMap) ? 2.2 : 0;
   const sideBias = ms.userSide === 'CT' ? meta.ctBias : -meta.ctBias;
 
-  // 3. Continuous Morale (-2.5 to +2.5) & Continuous Stamina (gradual wear below 75%)
+  // 3. Moral & Stamina
   const avgMorale = G.starters.reduce((s, p) => s + p.morale, 0) / 5;
   const moraleMod = ((avgMorale - 50) / 50) * 2.5;
   const avgStam = G.starters.reduce((s, p) => s + p.stamina, 0) / 5;
   const latePenalty = ms.round >= 19 && avgStam < 70 ? 1.35 : 1.0;
   const stamMod = avgStam < 75 ? -((75 - avgStam) * 0.11 * latePenalty) : 0;
 
-  // 4. Team Chemistry (-4.5 at 20% up to +1.5 at 100%)
+  // 4. Química (Matriz de 10 Pares)
   const chem = getUserChemistry();
   const chemMod = chem < 70 ? -((70 - chem) * 0.09) : ((chem - 70) * 0.05);
 
-  // 5. Playoff / Major Stage Pressure (Clutch & Age)
+  // 5. Noção (gs) -> Adaptação Tática (peso extra no IGL) & Proteção contra Eco Win
+  const userAvgGs = G.starters.reduce((s, p) => s + p.gs, 0) / 5;
+  const oppAvgGs = ms.opp.players.reduce((s, p) => s + p.gs, 0) / 5;
+  const userIglGs = G.starters[0] ? G.starters[0].gs : userAvgGs;
+  const uAdaptBase = ms.userLossStreak >= 4 ? 2.6 : ms.userLossStreak === 3 ? 1.4 : 0;
+  const oAdaptBase = ms.oppLossStreak >= 4 ? 2.6 : ms.oppLossStreak === 3 ? 1.4 : 0;
+  const uAdapt = uAdaptBase > 0 ? uAdaptBase + ((userAvgGs * 0.6 + userIglGs * 0.4 - 65) * 0.045) : 0;
+  const oAdapt = oAdaptBase > 0 ? oAdaptBase + ((oppAvgGs - 65) * 0.04) : 0;
+
+  // 6. Clutch -> Finais de Half (R11, R12, R23, R24), Match Points, Overtime e Palco Playoffs
+  const userAvgClutch = G.starters.reduce((s, p) => s + p.clutch, 0) / 5;
+  const oppAvgClutch = ms.opp.players.reduce((s, p) => s + p.clutch, 0) / 5;
+  let clutchMod = isCrunchTime ? (userAvgClutch - oppAvgClutch) * 0.35 : 0;
   let stageMod = 0;
   if (ms.isPlayoffStage) {
     G.starters.forEach(p => {
-      if (p.age <= 19 && p.clutch < 72) stageMod -= 0.7;
-      else if (p.age >= 26 || p.clutch >= 82) stageMod += 0.5;
+      if (p.age <= 19 && p.clutch < 72) stageMod -= 0.6;
+      else if (p.clutch >= 80 || p.age >= 26) stageMod += 0.5;
     });
   }
 
-  // 6. Halftime 1-Click Adjustment (active from Round 13 onwards)
+  // 7. Halftime 1-Click Adjustment
   let htBonus = 0;
-  let kFactor = 14.5; // Curva logística suavizada para placares realistas (fim dos 13-0 constantes)
+  let kFactor = 14.5;
   if (ms.round >= 13) {
     if (ms.htPlan === 'timeout' && ms.userScore <= ms.oppScore) htBonus += 2.2;
-    else if (ms.htPlan === 'star') htBonus += (Math.max(...effOvrs) - userEffOvr) * 0.28;
-    else if (ms.htPlan === 'chaos') kFactor = 18.5; // Alta variância para buscar viradas
+    else if (ms.htPlan === 'star') htBonus += (Math.max(...effPowers) - userMapPower) * 0.28;
+    else if (ms.htPlan === 'chaos') kFactor = 18.5;
   }
 
-  // 7. Calibrated Economy Weight (Full Buy vs Force vs Eco)
+  // 8. Economia Calibrada + Proteção de Noção contra Eco Win
   const uBuy = isPistol ? 0 : (ms.userMoney >= 4000 ? 3.0 : ms.userMoney >= 2100 ? 0.8 : -2.5);
   const oBuy = isPistol ? 0 : (ms.oppMoney >= 4000 ? 3.0 : ms.oppMoney >= 2100 ? 0.8 : -2.5);
+  let antiEcoMod = 0;
+  if (!isPistol && ms.userMoney >= 4000 && ms.oppMoney < 2100) antiEcoMod += (userAvgGs - 60) * 0.04;
+  if (!isPistol && ms.oppMoney >= 4000 && ms.userMoney < 2100) antiEcoMod -= (oppAvgGs - 60) * 0.04;
 
-  // 8. Anti-Snowball Tactical Adaptation (quebra sequências de 3+ derrotas seguidas)
-  const uAdapt = ms.userLossStreak >= 4 ? 2.8 : ms.userLossStreak === 3 ? 1.5 : 0;
-  const oAdapt = ms.oppLossStreak >= 4 ? 2.8 : ms.oppLossStreak === 3 ? 1.5 : 0;
-
-  // 9. Logistic Win Probability (teto 76% em armados, 70% em pistols)
-  const ovrDiff = (userEffOvr - ms.opp.ovr) * (isPistol ? 0.45 : 1.0);
-  const delta = ovrDiff + (mapBonus - oppMapBonus) + sideBias + moraleMod + stamMod + chemMod + stageMod + htBonus + (uBuy - oBuy) + (uAdapt - oAdapt);
+  // 9. Probabilidade Logística Final
+  const powerDiff = (userMapPower - oppMapPower) * (isPistol ? 0.45 : 1.0);
+  const delta = powerDiff + (mapBonus - oppMapBonus) + sideBias + moraleMod + stamMod + chemMod + stageMod + clutchMod + htBonus + (uBuy - oBuy) + (uAdapt - oAdapt) + antiEcoMod;
   const rawProb = 1 / (1 + Math.exp(-delta / kFactor));
   const winProb = isPistol ? clamp(rawProb, 0.30, 0.70) : clamp(rawProb, 0.24, 0.76);
-  const userWon = Math.random() < winProb;
+  let userWon = Math.random() < winProb;
 
-  // Individual stats (weighted by Day Form & OVR)
-  const mvp = G.starters[rand(0, 4)];
-  G.starters.forEach(p => {
-    const st = ms.stats[p.id];
-    const fMod = (ms.dayForm[p.id] ? ms.dayForm[p.id].mod : 0);
-    const killBonus = fMod > 0 ? (Math.random() < 0.35 ? 1 : 0) : (fMod < 0 ? (Math.random() < 0.3 ? -1 : 0) : 0);
-    const kills = clamp((userWon ? rand(0, 2) : rand(0, 1)) + killBonus, 0, 4);
-    st.k += kills;
-    st.d += userWon ? (Math.random() < 0.45 ? 1 : 0) : (Math.random() < 0.82 ? 1 : 0);
-    st.dmg += kills * rand(72, 104) + rand(15, 42);
-  });
+  // 10. Conversão de Clutch 1vX (quando o round estava equilibrado e o atributo Clutch vira o ponto!)
+  let clutchHero = null;
+  if (!userWon && Math.abs(delta) < 7) {
+    const clutchFlipChance = clamp((userAvgClutch - 65) * 0.0028 * (isCrunchTime ? 1.5 : 1.0), 0, 0.09);
+    if (Math.random() < clutchFlipChance) {
+      userWon = true;
+      clutchHero = G.starters.slice().sort((a, b) => b.clutch - a.clutch)[0];
+    }
+  }
 
-  // Round Tape marker & Economy Update
+  // 11. Orçamento Realista de Kills (MÁX 5 por lado) + Mortes Simétricas + ADR Real
+  let roundRes;
+  if (userWon) {
+    roundRes = distributeRoundStats(G.starters, ms.opp.players, ms.stats, ms.oppStats, isPistol, ms.oppMoney, ms.dayForm, ms.oppDayForm);
+  } else {
+    roundRes = distributeRoundStats(ms.opp.players, G.starters, ms.oppStats, ms.stats, isPistol, ms.userMoney, ms.oppDayForm, ms.dayForm);
+  }
+  const hero = clutchHero || roundRes.hero;
+
+  // Round Tape & Economy Update
   const isUserEcoWin = userWon && !isPistol && ms.userMoney < 2100 && ms.oppMoney >= 4000;
   const isOppEcoWin = !userWon && !isPistol && ms.oppMoney < 2100 && ms.userMoney >= 4000;
-  const isClutch = Math.random() < 0.14;
+  const isClutch = !!clutchHero || (userWon && Math.random() < 0.08);
   let mark = isPistol ? 'P' : (isUserEcoWin || isOppEcoWin) ? 'E' : isClutch ? 'C' : (userWon ? '✓' : '✕');
   let tag = isPistol ? 'Pistol' : (isUserEcoWin || isOppEcoWin) ? 'Eco Win' : isClutch ? 'Clutch' : '';
   ms.roundTape.push({ r: ms.round, win: userWon, mark, tag });
@@ -3458,19 +4113,20 @@ function simulateSingleRound() {
     ms.userScore++; ms.userLossStreak = 0; ms.oppLossStreak = Math.min(4, ms.oppLossStreak + 1);
     ms.userMoney = clamp(ms.userMoney - (ms.userMoney >= 4000 ? 3700 : 1100) + 3250, 800, 16000);
     ms.oppMoney = clamp(ms.oppMoney - (ms.oppMoney >= 4000 ? 3700 : 1100) + (1400 + ms.oppLossStreak * 500), 800, 16000);
+    const kTxt = roundRes.heroKills >= 3 ? ` (${roundRes.heroKills}K!)` : '';
     const txt = isUserEcoWin
-      ? `R${ms.round}: 💥 ECO WIN absurdo de ${G.org.tag}! ${mvp.name} rouba a arma e fecha o round!`
+      ? `R${ms.round}: 💥 ECO WIN absurdo de ${G.org.tag}! ${hero.name}${kTxt} rouba a arma e fecha o round!`
       : isClutch
-      ? `R${ms.round}: 🔥 CLUTCH de ${mvp.name}! Ponto decisivo para ${G.org.tag}.`
-      : `R${ms.round}: ${mvp.name} garante o ponto para ${G.org.tag}.`;
-    ms.killfeed.push({ text: txt, hl: isPistol || isUserEcoWin || isClutch });
+      ? `R${ms.round}: 🔥 CLUTCH de ${hero.name}${kTxt}! Ponto decisivo para ${G.org.tag}.`
+      : `R${ms.round}: ${hero.name}${kTxt} garante o ponto para ${G.org.tag}.`;
+    ms.killfeed.push({ text: txt, hl: isPistol || isUserEcoWin || isClutch || roundRes.heroKills >= 4 });
   } else {
     ms.oppScore++; ms.oppLossStreak = 0; ms.userLossStreak = Math.min(4, ms.userLossStreak + 1);
     ms.oppMoney = clamp(ms.oppMoney - (ms.oppMoney >= 4000 ? 3700 : 1100) + 3250, 800, 16000);
     ms.userMoney = clamp(ms.userMoney - (ms.userMoney >= 4000 ? 3700 : 1100) + (1400 + ms.userLossStreak * 500), 800, 16000);
     const txt = isOppEcoWin
       ? `R${ms.round}: ⚠️ ${ms.opp.tag} surpreende no ECO e vence o round!`
-      : `R${ms.round}: ${ms.opp.tag} fecha o round.`;
+      : `R${ms.round}: ${ms.opp.tag} (${hero.name}) fecha o round.`;
     ms.killfeed.push({ text: txt, hl: isPistol || isOppEcoWin });
   }
 
@@ -3478,6 +4134,12 @@ function simulateSingleRound() {
   ms.round++;
 
   if (winner) {
+    const rPlayed = Math.max(1, ms.userScore + ms.oppScore);
+    ms.mapScores.push(`${curMap} ${ms.userScore}-${ms.oppScore}`);
+    if (!G.activeTournament.tourneyStats) G.activeTournament.tourneyStats = {};
+    commitMapStatsToCareer(G.starters, ms.stats, rPlayed, G.activeTournament.tourneyStats);
+    commitMapStatsToCareer(ms.opp.players, ms.oppStats, rPlayed, G.activeTournament.tourneyStats);
+
     const mapGain = rand(1, 3);
     G.mapPool[curMap] = clamp((G.mapPool[curMap] || 50) + mapGain, 0, 100);
     G.mapLastPlayed[curMap] = curAbsWeek();
@@ -3492,7 +4154,6 @@ function simulateSingleRound() {
     const chemDiff = chemAfter - chemBefore;
     ms.lastMapGains = [`${curMap} +${mapGain}%`, chemDiff > 0 ? `Química +${chemDiff}% (${chemAfter}%)` : `Química ${chemAfter}%`];
 
-    const rPlayed = Math.max(1, ms.userScore + ms.oppScore);
     const mapMoraleDelta = winner === 'USER' ? 2 : -3;
     G.starters.forEach(p => {
       if (!p) return;
@@ -3537,6 +4198,87 @@ function finishSeries() {
   const ms = matchState, t = G.activeTournament, stage = STAGES[t.stage], won = ms.seriesUser > ms.seriesOpp;
   const aw = curAbsWeek(); matchState = null;
 
+  if (!t.tourneyStats) t.tourneyStats = {};
+  if (!Array.isArray(t.userMatches)) t.userMatches = [];
+  t.userMatches.push({
+    stage: t.stage,
+    teamAId: 'USER', teamATag: G.org.tag, teamAName: G.org.name,
+    teamBId: ms.opp.id, teamBTag: ms.opp.tag, teamBName: ms.opp.name,
+    scoreA: ms.seriesUser, scoreB: ms.seriesOpp, mapScores: ms.mapScores || []
+  });
+
+  const finalizeUserTournamentRecord = (userWonTitle, resultLabel, prize, pts) => {
+    const usedIds = t.userMatches.map(m => m.teamBId);
+    const fillers = pickTournamentField(t.tier, usedIds);
+    const isElite = t.tier === 'MAJOR' || t.tier === 'TS';
+    const stripM = m => ({
+      teamAId: m.teamAId, teamATag: m.teamATag, teamAName: m.teamAName,
+      teamBId: m.teamBId, teamBTag: m.teamBTag, teamBName: m.teamBName,
+      scoreA: m.scoreA, scoreB: m.scoreB, mapScores: m.mapScores
+    });
+
+    // Construir chaveamento completo integrando as partidas reais do usuário
+    const qfUser = t.userMatches.find(m => m.stage === 1);
+    const sfUser = t.userMatches.find(m => m.stage === 2);
+    const gfUser = t.userMatches.find(m => m.stage === 3);
+
+    const qf1 = qfUser || stripM(simulateFastAIMatch(fillers[0], fillers[1], 2, false, t.tourneyStats));
+    const qf2Raw = simulateFastAIMatch(fillers[1] || G.aiTeams[0], fillers[2] || G.aiTeams[1], 2, false, t.tourneyStats);
+    const qf3Raw = simulateFastAIMatch(fillers[3] || G.aiTeams[2], fillers[4] || G.aiTeams[3], 2, false, t.tourneyStats);
+    const qf4Raw = simulateFastAIMatch(fillers[5] || G.aiTeams[4], fillers[6] || G.aiTeams[5], 2, false, t.tourneyStats);
+
+    const sf1 = sfUser || stripM(simulateFastAIMatch(qf2Raw.winnerTeam, qf3Raw.winnerTeam, 2, isElite, t.tourneyStats));
+    const sf2Raw = simulateFastAIMatch(qf3Raw.winnerTeam, qf4Raw.winnerTeam, 2, isElite, t.tourneyStats);
+
+    let gfMatch, champName, champId, champTag, runnerName, semiTags;
+    if (userWonTitle && gfUser) {
+      gfMatch = gfUser;
+      champName = `[${G.org.tag}] ${G.org.name}`; champId = 'USER'; champTag = G.org.tag;
+      runnerName = `[${ms.opp.tag}] ${ms.opp.name}`;
+      semiTags = [G.org.tag, ms.opp.tag, sf2Raw.loserTeam.tag, qf2Raw.winnerTeam.tag];
+      awardTeamTitle(getActiveStarters(), t.tier);
+    } else if (gfUser && !userWonTitle) {
+      gfMatch = gfUser;
+      champName = `[${ms.opp.tag}] ${ms.opp.name}`; champId = ms.opp.id; champTag = ms.opp.tag;
+      runnerName = `[${G.org.tag}] ${G.org.name}`;
+      semiTags = [ms.opp.tag, G.org.tag, sf2Raw.loserTeam.tag, qf2Raw.winnerTeam.tag];
+      awardTeamTitle(ms.opp.players, t.tier);
+      ms.opp.pointsHistory.push({ absWeek: aw, year: G.year, week: G.week, event: t.name, pts: t.pts });
+      if (t.tier === 'MAJOR') ms.opp.titles.major++;
+      else if (t.tier === 'TS') ms.opp.titles.ts++;
+      else if (t.tier === 'T1') ms.opp.titles.t1++;
+      else ms.opp.titles.t2++;
+    } else {
+      const gfRaw = simulateFastAIMatch(ms.opp, sf2Raw.winnerTeam, 2, isElite, t.tourneyStats);
+      gfMatch = stripM(gfRaw);
+      const champObj = gfRaw.winnerTeam;
+      champName = `[${champObj.tag}] ${champObj.name}`; champId = champObj.id; champTag = champObj.tag;
+      runnerName = `[${gfRaw.loserTeam.tag}] ${gfRaw.loserTeam.name}`;
+      semiTags = [champObj.tag, gfRaw.loserTeam.tag, sf2Raw.loserTeam.tag, G.org.tag];
+      awardTeamTitle(champObj.players, t.tier);
+      champObj.pointsHistory.push({ absWeek: aw, year: G.year, week: G.week, event: t.name, pts: t.pts });
+      if (t.tier === 'MAJOR') champObj.titles.major++;
+      else if (t.tier === 'TS') champObj.titles.ts++;
+      else if (t.tier === 'T1') champObj.titles.t1++;
+      else champObj.titles.t2++;
+    }
+
+    const mvp = electTournamentMVP(t.tourneyStats, champTag, semiTags);
+    G.globalHistory.push({
+      id: 'hist_' + aw + '_' + t.id,
+      year: G.year, week: G.week, absWeek: aw, event: t.name, tier: t.tier, prize: t.prize,
+      champion: champName, champId, runnerUp: runnerName,
+      userResult: resultLabel, userPrize: prize, userPts: pts,
+      mvp,
+      bracket: {
+        qf: [qf1, stripM(qf2Raw), stripM(qf3Raw), stripM(qf4Raw)],
+        sf: [sf1, stripM(sf2Raw)],
+        gf: gfMatch
+      }
+    });
+    return mvp;
+  };
+
   if (won) {
     G.lossStreak = 0;
     if (t.stage === 3) {
@@ -3550,13 +4292,9 @@ function finishSeries() {
       else G.titles.t2++;
       if (t.tier === 'RMR') G.qualifiedMajor = true;
       getActiveStarters().forEach(p => p.morale = clamp(p.morale + 10, 0, 100));
-      G.globalHistory.push({
-        year: G.year, week: G.week, absWeek: aw, event: t.name, tier: t.tier,
-        champion: `[${G.org.tag}] ${G.org.name}`, champId: 'USER',
-        runnerUp: `[${ms.opp.tag}] ${ms.opp.name}`,
-        userResult: 'Campeão 🏆', userPrize: orgShare, userPts: t.pts
-      });
-      showToast(`🏆 CAMPEÃO! +${fmtMoneyFull(orgShare)} e +${t.pts} pts HLTV!`);
+      const mvp = finalizeUserTournamentRecord(true, 'Campeão 🏆', orgShare, t.pts);
+      const mvpTxt = mvp ? ` • 🏅 MVP: ${mvp.name} (${mvp.rating.toFixed(2)})` : '';
+      showToast(`🏆 CAMPEÃO! +${fmtMoneyFull(orgShare)} e +${t.pts} pts HLTV!${mvpTxt}`);
     } else {
       t.stage++; t.oppId = pickOpponentForStage(t.tier, t.stage);
       if (t.tier === 'RMR' && t.stage >= 2) G.qualifiedMajor = true;
@@ -3571,13 +4309,7 @@ function finishSeries() {
     G.lossStreak = (G.lossStreak || 0) + 1;
     const elimMoraleDrop = t.stage === 0 ? 6 : t.stage === 1 ? 4 : 2;
     getActiveStarters().forEach(p => p.morale = clamp(p.morale - elimMoraleDrop, 15, 100));
-    const champ = G.aiTeams[rand(0, 7)];
-    G.globalHistory.push({
-      year: G.year, week: G.week, absWeek: aw, event: t.name, tier: t.tier,
-      champion: `[${champ.tag}] ${champ.name}`, champId: champ.id,
-      runnerUp: `[${ms.opp.tag}] ${ms.opp.name}`,
-      userResult: stage.name, userPrize: prize, userPts: pts
-    });
+    finalizeUserTournamentRecord(false, stage.name, prize, pts);
     showToast(`Eliminado em ${stage.name}. +${fmtMoneyFull(prize)} e +${pts} pts.`);
   }
   saveGame(); renderCurrentTab();
