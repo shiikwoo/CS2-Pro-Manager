@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>CS2 Pro Manager v11</title>
+<title>CS2 Pro Manager v12</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -340,6 +340,64 @@ h1, h2, h3, .score-big, .ovr-circle, .stat-chip, .map-name-white, .org-name-top,
 details.save-adv { margin-top: 10px; background: #0d121e; border: 1px solid var(--border); border-radius: 10px; padding: 10px; }
 details.save-adv summary { cursor: pointer; font-size: 0.78rem; color: var(--muted); font-weight: 700; }
 
+
+/* v12 Refined Roster KPIs & Training Feedback */
+.roster-kpi-grid {
+  display: grid;
+  grid-template-columns: 1fr 1.35fr;
+  gap: 10px;
+  margin-top: 10px;
+}
+.kpi-box {
+  background: linear-gradient(155deg, #0e1525, #0a0f1a);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+.kpi-label {
+  font-size: 0.68rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+  color: var(--muted);
+}
+.kpi-ovr-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 6px;
+}
+.kpi-ovr-badge {
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: "Chakra Petch", sans-serif;
+  font-weight: 900;
+  font-size: 1.45rem;
+  flex-shrink: 0;
+}
+.kpi-chem-val {
+  font-family: "Chakra Petch", sans-serif;
+  font-size: 1.4rem;
+  font-weight: 900;
+  line-height: 1.1;
+}
+.train-warn-box {
+  background: rgba(239, 68, 68, 0.12);
+  border: 1px solid rgba(239, 68, 68, 0.45);
+  color: #fca5a5;
+  border-radius: 10px;
+  padding: 8px 10px;
+  font-size: 0.76rem;
+  margin-top: 10px;
+}
+
 /* Tables */
 .table-wrap { overflow-x: auto; }
 .data-table { width: 100%; border-collapse: collapse; font-size: 0.79rem; }
@@ -489,7 +547,7 @@ const SafeStorage = (() => {
     remove(k) { try { window.localStorage.removeItem(k); } catch (e) { delete mem[k]; } }
   };
 })();
-const SAVE_KEY = 'cs2_pro_manager_save_v11';
+const SAVE_KEY = 'cs2_pro_manager_save_v12';
 
 /* =========================================================
    2. CONSTANTS & 2026 PRO DATABASE (CLEAR TIER GAP)
@@ -789,6 +847,7 @@ function sanitizeAllPlayerIds() {
     });
   });
   G.nextPid = maxNum + 10;
+  ensurePairChem();
 }
 
 function makePlayer(name, role, baseOvr, teamTag = null, age = null, nat = 'BR') {
@@ -1060,7 +1119,8 @@ function startNewCareer() {
     mapPool, mapLastPlayed,
     aiTeams,
     freeAgents: initialFAs,
-    trainedThisWeek: false,
+    weekTrainMode: 'NONE',
+    pairChem: {},
     weekEvents: [],
     selectedEventId: null,
     activeTournament: null,
@@ -1114,15 +1174,84 @@ function isRosterComplete() {
   return getActiveStarters().length === 5;
 }
 
-// Remove starter at exact slot without scrambling other slots; drop squad chemistry -30%; replace from bench if available
+/* =========================================================
+   PAIR-MATRIX CHEMISTRY SYSTEM (10 CONNECTIONS FOR 5 STARTERS)
+   ========================================================= */
+function getPairKey(id1, id2) {
+  return id1 < id2 ? `${id1}|${id2}` : `${id2}|${id1}`;
+}
+
+function ensurePairChem() {
+  if (!G) return;
+  if (!G.weekTrainMode) {
+    G.weekTrainMode = G.trainedThisWeek ? 'TRAINED' : 'NONE';
+  }
+  if (!G.pairChem || typeof G.pairChem !== 'object' || Object.keys(G.pairChem).length === 0) {
+    G.pairChem = {};
+    const all = getAllUserPlayers();
+    const starterSet = new Set(getActiveStarters().map(p => p.id));
+    for (let i = 0; i < all.length; i++) {
+      for (let j = i + 1; j < all.length; j++) {
+        const p1 = all[i], p2 = all[j];
+        const bothStarters = starterSet.has(p1.id) && starterSet.has(p2.id);
+        let initVal;
+        if (p1.chem !== undefined && p2.chem !== undefined) {
+          initVal = Math.round((p1.chem + p2.chem) / 2);
+          if (!bothStarters) initVal = Math.min(initVal, 65);
+        } else {
+          initVal = bothStarters ? rand(76, 86) : rand(52, 64);
+        }
+        G.pairChem[getPairKey(p1.id, p2.id)] = clamp(initVal, 10, 100);
+      }
+    }
+  }
+}
+
+function getPairChem(id1, id2) {
+  if (!G || !G.pairChem || !id1 || !id2 || id1 === id2) return 10;
+  const k = getPairKey(id1, id2);
+  return G.pairChem[k] !== undefined ? G.pairChem[k] : 10;
+}
+
+function adjustPairChem(id1, id2, delta) {
+  if (!G || !id1 || !id2 || id1 === id2) return;
+  if (!G.pairChem) G.pairChem = {};
+  const k = getPairKey(id1, id2);
+  const cur = G.pairChem[k] !== undefined ? G.pairChem[k] : 10;
+  G.pairChem[k] = clamp(cur + delta, 0, 100);
+}
+
+function getPlayerLineupChem(playerId) {
+  const starters = getActiveStarters();
+  const peers = starters.filter(p => p.id !== playerId);
+  if (!peers.length) return 0;
+  const sum = peers.reduce((s, peer) => s + getPairChem(playerId, peer.id), 0);
+  return Math.round(sum / peers.length);
+}
+
+function getUserChemistry() {
+  const starters = getActiveStarters();
+  if (starters.length < 2) return 0;
+  let sum = 0, count = 0;
+  for (let i = 0; i < starters.length; i++) {
+    for (let j = i + 1; j < starters.length; j++) {
+      sum += getPairChem(starters[i].id, starters[j].id);
+      count++;
+    }
+  }
+  return count ? Math.round(sum / count) : 0;
+}
+
+function getChemStatus(chem) {
+  if (chem >= 80) return { label: 'Sólida', color: '#22c55e', badge: 'badge-green' };
+  if (chem >= 55) return { label: 'Em Adaptação', color: '#f59e0b', badge: 'badge-amber' };
+  return { label: 'Desentrosada', color: '#ef4444', badge: 'badge-red' };
+}
+
+// Remove starter at exact slot without scrambling other slots; NO artificial -30% penalty (pair matrix handles chemistry naturally!)
 function removeStarterAtSlot(slotIdx) {
   ensureFiveStarterSlots();
   G.starters[slotIdx] = null;
-
-  // Queda de 30% na química de todo o elenco restante por perder um titular
-  getAllUserPlayers().forEach(pl => {
-    pl.chem = clamp((pl.chem !== undefined ? pl.chem : 75) - 30, 0, 100);
-  });
 
   // Substituir por um reserva mantendo as demais posições intactas (preferindo mesma função)
   if (G.bench.length > 0) {
@@ -1142,12 +1271,6 @@ function getUserOvr() {
   G.starters.forEach((p, idx) => { if (p) active.push(getSlotPenaltyInfo(p, idx).effOvr); });
   if (!active.length) return 50;
   return Math.round(active.reduce((s, v) => s + v, 0) / active.length);
-}
-
-function getUserChemistry() {
-  const active = getActiveStarters();
-  if (!active.length) return 0;
-  return Math.round(active.reduce((s, p) => s + (p.chem !== undefined ? p.chem : 75), 0) / active.length);
 }
 function getWeeklyPayroll() {
   return getActiveStarters().reduce((s, p) => s + p.salary, 0) + G.bench.reduce((s, p) => s + Math.round(p.salary * 0.5), 0);
@@ -1372,7 +1495,7 @@ function simulateAIEcosystemForWeek() {
         const subNote = sub
           ? `${sub.name} assumiu o slot ${ROLES[targetIdx]}.`
           : `Sem reservas: o slot ${ROLES[targetIdx]} ficou VAZIO!`;
-        const msg = `🚨 MULTA PAGA! [${buyer.tag}] ${buyer.name} pagou ${fmtMoneyFull(buyout)} e tirou ${getFlagEmoji(p.nat)} ${p.name} (OVR ${p.ovr}, ${p.role})! ${subNote} (-30% Química do elenco)`;
+        const msg = `🚨 MULTA PAGA! [${buyer.tag}] ${buyer.name} pagou ${fmtMoneyFull(buyout)} e tirou ${getFlagEmoji(p.nat)} ${p.name} (OVR ${p.ovr}, ${p.role})! ${subNote}`;
         G.poachAlerts.push(msg);
         G.transferLog.push({ year: G.year, week: G.week, text: msg, buyerId: buyer.id });
         G.newsLog.push({ year: G.year, week: G.week, text: msg });
@@ -1495,7 +1618,7 @@ function processAnnualAgingAndRetirements() {
   for (let i = 0; i < 5; i++) {
     const p = G.starters[i];
     if (p && shouldRetire(p.age)) {
-      G.newsLog.push({ year: G.year, week: 1, text: `🎖️ ${p.name} (${p.age}a) se aposentou! (-30% Química do elenco)` });
+      G.newsLog.push({ year: G.year, week: 1, text: `🎖️ ${p.name} (${p.age}a) se aposentou!` });
       removeStarterAtSlot(i);
     }
   }
@@ -1658,7 +1781,7 @@ function openPlayerModal(pid) {
 
   const ageSt = getAgeStage(p.age);
   const ovrT = getOvrTier(p.ovr);
-  const chem = p.chem !== undefined ? p.chem : 75;
+  const chem = p.teamTag === 'USER' ? getPlayerLineupChem(p.id) : 75;
   const ren = getRenewalInfo(p);
 
   document.getElementById('player-modal-body').innerHTML = `
@@ -1800,7 +1923,7 @@ function handleSaveFileUpload(ev) {
    ========================================================= */
 function saveGame() { if (!G) return; try { SafeStorage.set(SAVE_KEY, JSON.stringify(G)); } catch (e) {} }
 function loadGame() {
-  const raw = SafeStorage.get(SAVE_KEY) || SafeStorage.get('cs2_pro_manager_save_v10') || SafeStorage.get('cs2_pro_manager_save_v9') || SafeStorage.get('cs2_pro_manager_save_v8') || SafeStorage.get('cs2_pro_manager_save_v7') || SafeStorage.get('cs2_pro_manager_save_v6') || SafeStorage.get('cs2_pro_manager_save_v5') || SafeStorage.get('cs2_pro_manager_save_v4');
+  const raw = SafeStorage.get(SAVE_KEY) || SafeStorage.get('cs2_pro_manager_save_v11') || SafeStorage.get('cs2_pro_manager_save_v10') || SafeStorage.get('cs2_pro_manager_save_v9') || SafeStorage.get('cs2_pro_manager_save_v8') || SafeStorage.get('cs2_pro_manager_save_v7') || SafeStorage.get('cs2_pro_manager_save_v6') || SafeStorage.get('cs2_pro_manager_save_v5') || SafeStorage.get('cs2_pro_manager_save_v4');
   if (!raw) return false;
   try {
     const parsed = JSON.parse(raw);
@@ -2056,9 +2179,19 @@ function advanceWeek() {
   const attrsList = ['aim', 'gs', 'util', 'clutch'];
   const activeStarterIds = new Set(getActiveStarters().map(p => p.id));
 
+  // Evolução semanal de entrosamento (duplas titulares +3%, duplas com banco +1%)
+  const curStarters = getActiveStarters();
+  for (let i = 0; i < curStarters.length; i++) {
+    for (let j = i + 1; j < curStarters.length; j++) {
+      adjustPairChem(curStarters[i].id, curStarters[j].id, 3);
+    }
+  }
+  G.bench.forEach(bp => {
+    curStarters.forEach(sp => adjustPairChem(bp.id, sp.id, 1));
+  });
+
   getAllUserPlayers().forEach(p => {
     p.stamina = clamp(p.stamina + 14, 0, 100);
-    p.chem = clamp((p.chem !== undefined ? p.chem : 75) + 3, 0, 100);
     if (p.contractWeeks > 0) p.contractWeeks--;
     if (p.contractWeeks === 0) { p.contractWeeks = 12; p.morale = clamp(p.morale - 6, 15, 100); }
 
@@ -2101,7 +2234,7 @@ function advanceWeek() {
     processAnnualAgingAndRetirements();
     yrMsg = ` Ano ${G.year} iniciado!`;
   }
-  G.trainedThisWeek = false;
+  G.weekTrainMode = 'NONE';
   sanitizeAllPlayerIds();
   recordWeeklyAnalyticsSnapshot();
   initWeekEvents();
@@ -2119,7 +2252,7 @@ function acceptOffer(idx) {
   let chemNote = '';
   if (inS !== -1) {
     removeStarterAtSlot(inS);
-    chemNote = ' (-30% Química do elenco)';
+    chemNote = '';
   } else {
     G.bench = G.bench.filter(x => x.id !== of.playerId);
   }
@@ -2138,21 +2271,39 @@ function renderRosterTab(el) {
   ensureFiveStarterSlots();
   const activeCount = getActiveStarters().length;
   const totalCount = activeCount + G.bench.length;
+  const userOvr = getUserOvr();
+  const ovrTier = getOvrTier(userOvr);
   const chem = getUserChemistry();
-  const chemCls = chem >= 80 ? 'badge-green' : chem >= 60 ? 'badge-amber' : 'badge-red';
+  const chemSt = getChemStatus(chem);
+
   let html = `<div class="card">
-    <div class="flex-between flex-wrap gap-8">
-      <div><strong>Elenco (${totalCount}/8)</strong>
-      <div class="text-xs text-muted">Slots fixos: se um titular sair, somente o slot dele é alterado (e a química do elenco cai 30%). Reservas perdem moral semanalmente no banco.</div>
-      <div class="flex gap-6 mt-6 flex-wrap text-xs">
-        <span class="ovr-pill ovr-bronze">≤64 Bronze</span>
-        <span class="ovr-pill ovr-silver">65–74 Prata</span>
-        <span class="ovr-pill ovr-gold">75–84 Ouro</span>
-        <span class="ovr-pill ovr-elite">85+ Elite</span>
-      </div></div>
-      <div class="flex gap-6">
-        <span class="badge badge-accent">OVR Efetivo ${getUserOvr()}</span>
-        <span class="badge ${chemCls}">Química ${chem}%</span>
+    <div class="flex-between">
+      <div>
+        <strong style="font-size:1.02rem">Gestão de Elenco (${totalCount}/8)</strong>
+        <div class="text-xs text-muted mt-6">Química calculada pelas 10 conexões reais entre os 5 titulares.</div>
+      </div>
+    </div>
+    <div class="roster-kpi-grid">
+      <div class="kpi-box">
+        <div class="kpi-label">OVR Efetivo</div>
+        <div class="kpi-ovr-row">
+          <div class="kpi-ovr-badge ${ovrTier.cls}">${userOvr}</div>
+          <div>
+            <div style="font-weight:800;font-size:0.86rem">${ovrTier.label}</div>
+            <div class="text-xs text-muted">Titulares: ${activeCount}/5</div>
+          </div>
+        </div>
+      </div>
+      <div class="kpi-box">
+        <div class="flex-between">
+          <span class="kpi-label">Química da Line-up</span>
+          <span class="badge ${chemSt.badge}">${chemSt.label}</span>
+        </div>
+        <div class="flex-between mt-6 mb-6">
+          <span class="kpi-chem-val" style="color:${chemSt.color}">${chem}%</span>
+          <span class="text-xs text-muted">10 duplas</span>
+        </div>
+        <div class="bar-wrap"><div class="bar-fill" style="width:${chem}%;background:${chemSt.color}"></div></div>
       </div>
     </div>
   </div>`;
@@ -2224,7 +2375,7 @@ function renderPlayerCard(p, isStarter, slotIdx = -1) {
   const xpPct = Math.min(100, Math.round((xpCur / thresh) * 100));
   const relCost = getReleaseCost(p);
   const stamColor = p.stamina > 70 ? '#22c55e' : p.stamina > 45 ? '#f59e0b' : '#ef4444';
-  const chem = p.chem !== undefined ? p.chem : 75;
+  const chem = getPlayerLineupChem(p.id);
   const slotInfo = isStarter && slotIdx >= 0 ? getSlotPenaltyInfo(p, slotIdx) : null;
   const displayOvr = slotInfo ? slotInfo.effOvr : p.ovr;
   const lowMorale = p.morale < 45;
@@ -2262,7 +2413,7 @@ function renderPlayerCard(p, isStarter, slotIdx = -1) {
       <div class="attr-box"><span>UTIL</span><strong>${p.util}</strong></div>
       <div class="attr-box"><span>CLUTCH</span><strong>${p.clutch}</strong></div>
     </div>
-    <div class="text-xs flex-between"><span>Stamina: ${p.stamina}%</span><span class="${lowMorale ? 'text-red' : ''}">Moral: ${p.morale}% • Química: ${chem}%</span></div>
+    <div class="text-xs flex-between"><span>Stamina: ${p.stamina}%</span><span class="${lowMorale ? 'text-red' : ''}">Moral: ${p.morale}% • Entrosamento: ${chem}%</span></div>
     <div class="bar-wrap mb-6"><div class="bar-fill" style="width:${p.stamina}%;background:${stamColor}"></div></div>
     ${ageSt.growthMult > 0
       ? `<div class="text-xs flex-between"><span>XP (Próx. +1)</span><span>${xpCur} / ${thresh} XP</span></div>
@@ -2329,7 +2480,7 @@ function releasePlayer(id) {
   let extra = '';
   if (inS !== -1) {
     removeStarterAtSlot(inS);
-    extra = ' (-30% Química do elenco)';
+    extra = '';
   } else {
     G.bench = G.bench.filter(x => x.id !== id);
   }
@@ -2342,22 +2493,63 @@ function releasePlayer(id) {
 /* =========================================================
    14. TAB: TREINO & MAP POOL (WITH DECAY INDICATORS)
    ========================================================= */
+const MIN_TRAIN_STAMINA = 20;
+const COST_GENERAL_TRAIN = 8;
+const COST_MAP_TRAIN = 6;
+
+function getFirstTiredPlayer(players, cost) {
+  return (players || []).find(p => (p.stamina - cost) < MIN_TRAIN_STAMINA) || null;
+}
+
 function renderTrainingTab(el) {
   const aw = curAbsWeek();
+  const mode = G.weekTrainMode || 'NONE';
+  const allPlayers = getAllUserPlayers();
+  const starters = getActiveStarters();
+
+  const lowestPlayer = allPlayers.slice().sort((a, b) => a.stamina - b.stamina)[0];
+  const tiredGeneral = getFirstTiredPlayer(allPlayers, COST_GENERAL_TRAIN);
+  const tiredMap = getFirstTiredPlayer(starters, COST_MAP_TRAIN);
+
+  const canGeneral = mode !== 'RESTED' && !tiredGeneral && allPlayers.length > 0;
+  const canMap = mode !== 'RESTED' && !tiredMap && starters.length > 0;
+  const canRest = mode === 'NONE';
+
+  const modeBadge = mode === 'RESTED'
+    ? '<span class="badge badge-green">Semana de Descanso</span>'
+    : mode === 'TRAINED'
+    ? '<span class="badge badge-blue">Em Treinamento (Repetível)</span>'
+    : '<span class="badge badge-accent">Disponível</span>';
+
+  let warnHtml = '';
+  if (mode === 'RESTED') {
+    warnHtml = `<div class="train-warn-box" style="background:rgba(34,197,94,0.12);border-color:rgba(34,197,94,0.45);color:#86efac">🛌 Descanso aplicado esta semana. Nenhuma outra sessão de treino pode ser realizada até a próxima semana.</div>`;
+  } else if (tiredGeneral || tiredMap) {
+    const msgs = [];
+    if (tiredGeneral) msgs.push(`<strong>${tiredGeneral.name}</strong> (${tiredGeneral.stamina}%) sem stamina para Mira/Táticas (mín. ${MIN_TRAIN_STAMINA + COST_GENERAL_TRAIN}%).`);
+    if (tiredMap) msgs.push(`<strong>${tiredMap.name}</strong> (${tiredMap.stamina}%) sem stamina para Mapas (mín. ${MIN_TRAIN_STAMINA + COST_MAP_TRAIN}%).`);
+    warnHtml = `<div class="train-warn-box">⚠️ ${msgs.join(' ')}</div>`;
+  }
+
   let html = `<div class="card">
     <div class="flex-between">
-      <strong>Treino Semanal</strong>
-      <span class="badge ${G.trainedThisWeek ? 'badge-red' : 'badge-green'}">${G.trainedThisWeek ? 'Já treinou' : 'Disponível'}</span>
+      <strong>Centro de Treinamento</strong>
+      ${modeBadge}
     </div>
-    <p class="text-xs text-muted mt-6">Jogadores de OVR menor em times fortes recebem até 3.5x XP (Mentoria). Jogadores de OVR maior exigem mais XP para evoluir. Mapas sem jogar/treinar por 1+ semana já sofrem decay (-2% a -4% por semana).</p>
+    <p class="text-xs text-muted mt-6">Repita treinos enquanto todos tiverem stamina suficiente (piso ${MIN_TRAIN_STAMINA}%). Escolher <strong>Descanso</strong> bloqueia treinos na semana; fazer qualquer treino bloqueia o Descanso.</p>
+    ${lowestPlayer ? `<div class="flex-between text-xs mt-8" style="background:#0d121e;padding:7px 10px;border-radius:8px">
+      <span class="text-muted">Menor Stamina do Elenco</span>
+      <strong>${lowestPlayer.name}: <span class="${lowestPlayer.stamina < 30 ? 'text-red' : lowestPlayer.stamina < 50 ? 'text-amber' : 'text-green'}">${lowestPlayer.stamina}%</span></strong>
+    </div>` : ''}
     <div class="flex gap-8 mt-12 flex-wrap">
-      <button class="btn-primary" style="flex:1" ${G.trainedThisWeek ? 'disabled' : ''} onclick="doGeneralTrain('aim')">🎯 Mira</button>
-      <button class="btn-blue" style="flex:1" ${G.trainedThisWeek ? 'disabled' : ''} onclick="doGeneralTrain('tac')">🧠 Táticas</button>
-      <button class="btn-green" style="flex:1" ${G.trainedThisWeek ? 'disabled' : ''} onclick="doGeneralTrain('rest')">🛌 Descanso</button>
+      <button class="btn-primary" style="flex:1" ${!canGeneral ? 'disabled' : ''} onclick="doGeneralTrain('aim')">🎯 Mira (-${COST_GENERAL_TRAIN}%)</button>
+      <button class="btn-blue" style="flex:1" ${!canGeneral ? 'disabled' : ''} onclick="doGeneralTrain('tac')">🧠 Táticas (-${COST_GENERAL_TRAIN}%)</button>
+      <button class="btn-green" style="flex:1" ${!canRest ? 'disabled' : ''} onclick="doGeneralTrain('rest')">🛌 Descanso</button>
     </div>
+    ${warnHtml}
   </div>`;
 
-  html += `<div class="card"><strong class="mb-8" style="display:block">Active Duty Map Pool (Treinar: +5% a +8%)</strong>`;
+  html += `<div class="card"><strong class="mb-8" style="display:block">Active Duty Map Pool (Treinar: +5% a +8% | -${COST_MAP_TRAIN}% Stamina Titulares)</strong>`;
   MAPS.forEach(m => {
     const val = G.mapPool[m] || 50;
     const idle = aw - (G.mapLastPlayed[m] || 1);
@@ -2367,7 +2559,7 @@ function renderTrainingTab(el) {
         <div class="flex gap-6" style="align-items:center"><strong>${m}</strong> ${decayWarn}</div>
         <div class="flex gap-8" style="align-items:center">
           <span>${val}%</span>
-          <button class="btn-secondary btn-xs" ${G.trainedThisWeek ? 'disabled' : ''} onclick="trainMap('${m}')">Treinar</button>
+          <button class="btn-secondary btn-xs" ${!canMap ? 'disabled' : ''} onclick="trainMap('${m}')">Treinar</button>
         </div>
       </div>
       <div class="bar-wrap"><div class="bar-fill" style="width:${val}%;background:var(--accent)"></div></div>
@@ -2378,32 +2570,47 @@ function renderTrainingTab(el) {
 }
 
 function doGeneralTrain(type) {
-  if (G.trainedThisWeek) return;
+  const mode = G.weekTrainMode || 'NONE';
   const all = getAllUserPlayers();
   if (type === 'rest') {
+    if (mode !== 'NONE') return showToast('Você já treinou ou descansou nesta semana.');
     const gain = rand(14, 20);
     all.forEach(p => { p.stamina = clamp(p.stamina + gain, 0, 100); p.morale = clamp(p.morale + 4, 0, 100); });
-    showToast(`Descanso concluído! +${gain}% Stamina.`);
-  } else {
-    let ups = [];
-    const focus = type === 'aim' ? 'aim' : (Math.random() < 0.5 ? 'gs' : 'util');
-    all.forEach(p => {
-      const up = grantPlayerXP(p, rand(55, 75), focus, getUserOvr());
-      if (up) ups.push(`${p.name} (+1 ${up.toUpperCase()})`);
-      p.stamina = clamp(p.stamina - 5, 20, 100);
-    });
-    showToast(ups.length ? 'Evolução: ' + ups.join(', ') : 'Treino concluído! XP acumulado.');
+    G.weekTrainMode = 'RESTED';
+    saveGame(); renderCurrentTab();
+    showToast(`Descanso concluído! +${gain}% Stamina para o elenco.`);
+    return;
   }
-  G.trainedThisWeek = true; saveGame(); renderCurrentTab();
+
+  if (mode === 'RESTED') return showToast('Semana definida como Descanso — treinos bloqueados.');
+  const tired = getFirstTiredPlayer(all, COST_GENERAL_TRAIN);
+  if (tired) return showToast(`${tired.name} (${tired.stamina}%) está sem stamina para este treino!`);
+
+  let ups = [];
+  const focus = type === 'aim' ? 'aim' : (Math.random() < 0.5 ? 'gs' : 'util');
+  all.forEach(p => {
+    const up = grantPlayerXP(p, rand(55, 75), focus, getUserOvr());
+    if (up) ups.push(`${p.name} (+1 ${up.toUpperCase()})`);
+    p.stamina = clamp(p.stamina - COST_GENERAL_TRAIN, 0, 100);
+  });
+  G.weekTrainMode = 'TRAINED';
+  saveGame(); renderCurrentTab();
+  showToast(ups.length ? 'Evolução: ' + ups.join(', ') : 'Treino concluído! XP acumulado.');
 }
 
 function trainMap(mapName) {
-  if (G.trainedThisWeek) return;
+  const mode = G.weekTrainMode || 'NONE';
+  if (mode === 'RESTED') return showToast('Semana definida como Descanso — treinos bloqueados.');
+  const starters = getActiveStarters();
+  const tired = getFirstTiredPlayer(starters, COST_MAP_TRAIN);
+  if (tired) return showToast(`${tired.name} (${tired.stamina}%) está sem stamina para treinar mapa!`);
+
   const gain = rand(5, 8);
   G.mapPool[mapName] = clamp((G.mapPool[mapName] || 50) + gain, 0, 100);
   G.mapLastPlayed[mapName] = curAbsWeek();
-  getActiveStarters().forEach(p => p.stamina = clamp(p.stamina - 4, 20, 100));
-  G.trainedThisWeek = true; saveGame(); renderCurrentTab();
+  starters.forEach(p => p.stamina = clamp(p.stamina - COST_MAP_TRAIN, 0, 100));
+  G.weekTrainMode = 'TRAINED';
+  saveGame(); renderCurrentTab();
   showToast(`${mapName} treinado (+${gain}%)! Decay resetado.`);
 }
 
@@ -3078,7 +3285,16 @@ function simulateSingleRound() {
     const mapGain = rand(1, 3);
     G.mapPool[curMap] = clamp((G.mapPool[curMap] || 50) + mapGain, 0, 100);
     G.mapLastPlayed[curMap] = curAbsWeek();
-    ms.lastMapGains = [`${curMap} +${mapGain}%`, `Química +1%`];
+    const chemBefore = getUserChemistry();
+    const mapStarters = getActiveStarters();
+    for (let i = 0; i < mapStarters.length; i++) {
+      for (let j = i + 1; j < mapStarters.length; j++) {
+        adjustPairChem(mapStarters[i].id, mapStarters[j].id, 2);
+      }
+    }
+    const chemAfter = getUserChemistry();
+    const chemDiff = chemAfter - chemBefore;
+    ms.lastMapGains = [`${curMap} +${mapGain}%`, chemDiff > 0 ? `Química +${chemDiff}% (${chemAfter}%)` : `Química ${chemAfter}%`];
 
     const rPlayed = Math.max(1, ms.userScore + ms.oppScore);
     const mapMoraleDelta = winner === 'USER' ? 2 : -3;
@@ -3086,7 +3302,6 @@ function simulateSingleRound() {
       if (!p) return;
       p.stamina = clamp(p.stamina - rand(4, 6), 15, 100);
       p.morale = clamp(p.morale + mapMoraleDelta, 15, 100);
-      p.chem = clamp((p.chem !== undefined ? p.chem : 75) + 1, 0, 100);
       const st = ms.stats[p.id] || { k: 0 };
       const up = grantPlayerXP(p, rand(12, 18) + ((st.k / rPlayed) > 0.75 ? 6 : 0), null, getUserOvr());
       if (up) ms.lastMapGains.push(`${p.name} +1 ${up.toUpperCase()}`);
