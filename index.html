@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>CS2 Pro Manager v10</title>
+<title>CS2 Pro Manager v11</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -489,7 +489,7 @@ const SafeStorage = (() => {
     remove(k) { try { window.localStorage.removeItem(k); } catch (e) { delete mem[k]; } }
   };
 })();
-const SAVE_KEY = 'cs2_pro_manager_save_v10';
+const SAVE_KEY = 'cs2_pro_manager_save_v11';
 
 /* =========================================================
    2. CONSTANTS & 2026 PRO DATABASE (CLEAR TIER GAP)
@@ -832,22 +832,37 @@ function generateNewgen(minOvr = 50, maxOvr = 60) {
   return p;
 }
 
-function grantPlayerXP(p, baseXp, focusAttr = null) {
+function getTeamEnvXpMult(p, teamAvgOvr) {
+  if (!teamAvgOvr || !p) return 1.0;
+  const gap = teamAvgOvr - p.ovr;
+  if (gap >= 15) return 3.5;  // Jovem/baixo OVR em time de elite
+  if (gap >= 10) return 2.75; // Grande salto de ambiente
+  if (gap >= 6)  return 2.1;  // Bom bônus de mentoria
+  if (gap >= 3)  return 1.55; // Leve bônus de mentoria
+  return 1.0;
+}
+
+function grantPlayerXP(p, baseXp, focusAttr = null, teamAvgOvr = null) {
   const stage = getAgeStage(p.age);
   if (stage.growthMult <= 0) return null;
-  const thresh = getXpThreshold(p.ovr);
-  p.xp = (p.xp || 0) + baseXp * stage.growthMult;
-  if (p.xp >= thresh) {
+  const envMult = getTeamEnvXpMult(p, teamAvgOvr);
+  p.xp = (p.xp || 0) + baseXp * stage.growthMult * envMult;
+  let gainedAttr = null;
+  let safety = 0;
+  while (safety < 2) {
+    const thresh = getXpThreshold(p.ovr);
+    if (p.xp < thresh) break;
     p.xp -= thresh;
     const attrs = focusAttr ? [focusAttr] : ['aim', 'gs', 'util', 'clutch'];
     const attr = attrs[rand(0, attrs.length - 1)];
     if (p[attr] < 99) {
       p[attr]++;
       recalcPlayerMetrics(p);
-      return attr;
+      gainedAttr = attr;
     }
+    safety++;
   }
-  return null;
+  return gainedAttr;
 }
 
 function applyAnnualAgeDecline(p) {
@@ -1303,7 +1318,7 @@ function simulateAIEcosystemForWeek() {
     const payroll = ai.players.reduce((s, p) => s + p.salary, 0) + ai.bench.reduce((s, p) => s + Math.round(p.salary * 0.5), 0);
     ai.cash = clamp(ai.cash + Math.round(payroll * 0.86) - payroll, 15000, 3500000);
     ai.players.forEach(p => {
-      grantPlayerXP(p, rand(18, 32));
+      grantPlayerXP(p, rand(18, 32), null, ai.ovr);
       if (p.contractWeeks > 0) p.contractWeeks--;
       // Proactively renew starters before contract drops below 32 weeks so buyout stays high
       if (p.contractWeeks < 32 && Math.random() < 0.72) {
@@ -1314,7 +1329,7 @@ function simulateAIEcosystemForWeek() {
       recalcPlayerMetrics(p);
     });
     ai.bench.forEach(p => {
-      grantPlayerXP(p, rand(12, 22));
+      grantPlayerXP(p, rand(12, 22), null, ai.ovr);
       if (p.contractWeeks > 0) p.contractWeeks--;
       if (p.contractWeeks <= 0) p.contractWeeks = rand(26, 44);
       recalcPlayerMetrics(p);
@@ -1332,10 +1347,14 @@ function simulateAIEcosystemForWeek() {
       const weakIdx = buyer.players.reduce((mi, p, i, arr) => p.ovr < arr[mi].ovr ? i : mi, 0);
       const neededRole = buyer.players[weakIdx].role;
       const weakOvr = buyer.players[weakIdx].ovr;
-      let targetIdx = G.starters.findIndex(p => p && p.role === neededRole && p.ovr >= weakOvr - 2);
+      const canBuyFromUser = (pl) => pl && !(pl.noBuybackTags && pl.noBuybackTags.includes(buyer.tag));
+      let targetIdx = G.starters.findIndex(p => canBuyFromUser(p) && p.role === neededRole && p.ovr >= weakOvr - 2);
       if (targetIdx === -1) {
-        const bestUserIdx = activeStarterIndices.reduce((bi, idx) => G.starters[idx].ovr > G.starters[bi].ovr ? idx : bi, activeStarterIndices[0]);
-        if (G.starters[bestUserIdx].ovr >= weakOvr - 1) targetIdx = bestUserIdx;
+        const eligibleIndices = activeStarterIndices.filter(idx => canBuyFromUser(G.starters[idx]));
+        if (eligibleIndices.length) {
+          const bestUserIdx = eligibleIndices.reduce((bi, idx) => G.starters[idx].ovr > G.starters[bi].ovr ? idx : bi, eligibleIndices[0]);
+          if (G.starters[bestUserIdx].ovr >= weakOvr - 1) targetIdx = bestUserIdx;
+        }
       }
       if (targetIdx !== -1) {
         const p = G.starters[targetIdx];
@@ -1361,40 +1380,83 @@ function simulateAIEcosystemForWeek() {
     }
   }
 
-  // 3B. AI-to-AI Transfers (targeting specific positional weakness)
-  if (Math.random() < 0.55) {
-    const buyer = G.aiTeams[rand(0, G.aiTeams.length - 1)];
+  // Helper for AI-to-AI active recruitment (supports urgent replacements & domino market)
+  const executeAIToAITransfer = (buyer, isUrgent = false) => {
     const weakIdx = buyer.players.reduce((mi, p, i, arr) => p.ovr < arr[mi].ovr ? i : mi, 0);
     const weak = buyer.players[weakIdx];
     const neededRole = weak.role;
-    // Search another AI team for a better player in the same role
-    const sellers = G.aiTeams.filter(t => t.id !== buyer.id);
-    const seller = sellers[rand(0, sellers.length - 1)];
-    if (seller) {
-      const candIdx = seller.players.findIndex(p => p.role === neededRole && p.ovr >= weak.ovr + 2 && buyer.cash >= getBuyoutCost(p));
-      if (candIdx !== -1) {
-        const bought = seller.players[candIdx];
-        const fee = getBuyoutCost(bought);
-        buyer.cash -= fee;
-        seller.cash += fee;
-        // Seller replaces from bench or newgen
-        const sellerRep = seller.bench.length ? seller.bench.shift() : generateNewgen(50, 60);
-        sellerRep.teamTag = seller.tag; sellerRep.contractWeeks = rand(36, 52); recalcPlayerMetrics(sellerRep);
-        seller.players[candIdx] = sellerRep;
-        seller.ovr = Math.round(seller.players.reduce((s, p) => s + p.ovr, 0) / 5);
+    const sellers = G.aiTeams.filter(t => t.id !== buyer.id).sort(() => Math.random() - 0.5);
+    const scanLimit = isUrgent ? sellers.length : 8;
 
-        // Buyer moves old weak starter to bench or FA
-        weak.teamTag = null; weak.contractWeeks = 0; recalcPlayerMetrics(weak);
-        G.freeAgents.push(weak);
-        bought.teamTag = buyer.tag; bought.contractWeeks = rand(44, 54); recalcPlayerMetrics(bought);
-        buyer.players[weakIdx] = bought;
-        buyer.ovr = Math.round(buyer.players.reduce((s, p) => s + p.ovr, 0) / 5);
+    let bestMatch = null;
+    for (let s = 0; s < Math.min(scanLimit, sellers.length); s++) {
+      const seller = sellers[s];
+      // Look for a strong starter in the same role (or any strong upgrade if urgent)
+      for (let i = 0; i < seller.players.length; i++) {
+        const cand = seller.players[i];
+        const roleOk = cand.role === neededRole || (isUrgent && cand.ovr >= weak.ovr + 6);
+        const fee = getBuyoutCost(cand);
+        const canAfford = buyer.cash >= fee || (isUrgent && buyer.cash >= fee * 0.65);
+        if (roleOk && cand.ovr >= weak.ovr + 2 && canAfford) {
+          if (!bestMatch || cand.ovr > bestMatch.cand.ovr) {
+            bestMatch = { seller, candIdx: i, cand, fee };
+          }
+        }
+      }
+      if (bestMatch && !isUrgent) break;
+    }
 
-        const msg = `💼 [${buyer.tag}] ${buyer.name} contratou ${getFlagEmoji(bought.nat)} ${bought.name} (${bought.role}, OVR ${bought.ovr}) de [${seller.tag}] ${seller.name} por ${fmtMoney(fee)}!`;
-        G.transferLog.push({ year: G.year, week: G.week, text: msg, buyerId: buyer.id });
-        G.newsLog.push({ year: G.year, week: G.week, text: msg });
+    if (!bestMatch) return false;
+    const { seller, candIdx, cand: bought, fee } = bestMatch;
+    buyer.cash = Math.max(15000, buyer.cash - fee);
+    seller.cash += fee;
+
+    // Seller replaces temporarily from bench or newgen, and triggers domino urgency if they lost a strong player!
+    const lostStrong = bought.ovr >= seller.ovr - 1;
+    const sellerRep = seller.bench.length ? seller.bench.shift() : generateNewgen(50, 60);
+    sellerRep.teamTag = seller.tag; sellerRep.contractWeeks = rand(36, 52); recalcPlayerMetrics(sellerRep);
+    seller.players[candIdx] = sellerRep;
+    seller.ovr = Math.round(seller.players.reduce((s, p) => s + p.ovr, 0) / 5);
+    if (lostStrong && (seller.tier === 'TS' || seller.tier === 'T1')) {
+      seller.transferUrgency = Math.max(seller.transferUrgency || 0, 2);
+    }
+
+    // Buyer installs new signing and releases/benches the weak link
+    weak.teamTag = null; weak.contractWeeks = 0; recalcPlayerMetrics(weak);
+    G.freeAgents.push(weak);
+    bought.teamTag = buyer.tag; bought.contractWeeks = rand(44, 54); recalcPlayerMetrics(bought);
+    buyer.players[weakIdx] = bought;
+    buyer.ovr = Math.round(buyer.players.reduce((s, p) => s + p.ovr, 0) / 5);
+
+    const tagIcon = isUrgent ? '🔥' : '💼';
+    const msg = `${tagIcon} [${buyer.tag}] ${buyer.name} contratou ${getFlagEmoji(bought.nat)} ${bought.name} (${bought.role}, OVR ${bought.ovr}) de [${seller.tag}] ${seller.name} por ${fmtMoney(fee)}!`;
+    G.transferLog.push({ year: G.year, week: G.week, text: msg, buyerId: buyer.id });
+    G.newsLog.push({ year: G.year, week: G.week, text: msg });
+    return true;
+  };
+
+  // 3B.1 Urgent Replacements (clubs that recently lost a good player aggressively hunt replacements!)
+  let urgentDone = 0;
+  G.aiTeams.forEach(ai => {
+    if ((ai.transferUrgency || 0) > 0 && urgentDone < 3) {
+      if (Math.random() < 0.85) {
+        const boughtOk = executeAIToAITransfer(ai, true);
+        if (boughtOk) {
+          ai.transferUrgency = Math.max(0, ai.transferUrgency - 2);
+          urgentDone++;
+        } else {
+          ai.transferUrgency--;
+        }
+      } else {
+        ai.transferUrgency--;
       }
     }
+  });
+
+  // 3B.2 Regular AI-to-AI Transfers (keeping the market active)
+  if (Math.random() < 0.65) {
+    const buyer = G.aiTeams[rand(0, G.aiTeams.length - 1)];
+    executeAIToAITransfer(buyer, false);
   }
 
   // 3C. AI Free Agent Signings (targeting positional weakness)
@@ -1738,7 +1800,7 @@ function handleSaveFileUpload(ev) {
    ========================================================= */
 function saveGame() { if (!G) return; try { SafeStorage.set(SAVE_KEY, JSON.stringify(G)); } catch (e) {} }
 function loadGame() {
-  const raw = SafeStorage.get(SAVE_KEY) || SafeStorage.get('cs2_pro_manager_save_v9') || SafeStorage.get('cs2_pro_manager_save_v8') || SafeStorage.get('cs2_pro_manager_save_v7') || SafeStorage.get('cs2_pro_manager_save_v6') || SafeStorage.get('cs2_pro_manager_save_v5') || SafeStorage.get('cs2_pro_manager_save_v4');
+  const raw = SafeStorage.get(SAVE_KEY) || SafeStorage.get('cs2_pro_manager_save_v10') || SafeStorage.get('cs2_pro_manager_save_v9') || SafeStorage.get('cs2_pro_manager_save_v8') || SafeStorage.get('cs2_pro_manager_save_v7') || SafeStorage.get('cs2_pro_manager_save_v6') || SafeStorage.get('cs2_pro_manager_save_v5') || SafeStorage.get('cs2_pro_manager_save_v4');
   if (!raw) return false;
   try {
     const parsed = JSON.parse(raw);
@@ -2185,7 +2247,7 @@ function renderPlayerCard(p, isStarter, slotIdx = -1) {
             <span class="badge badge-blue">${p.role}</span>
             <span class="badge ${ageSt.badge}">${ageSt.label}</span>
             ${p.listed ? '<span class="badge badge-amber">Listado</span>' : ''}
-            ${lowMorale ? '<span class="badge badge-red">⚠️ Moral Baixa</span>' : ''}
+            ${lowMorale ? '<span class="badge badge-red">⚠️ Moral Baixa</span>' : ''}${(ageSt.growthMult > 0 && getTeamEnvXpMult(p, getUserOvr()) > 1) ? `<span class="badge badge-purple">🚀 Mentoria ${getTeamEnvXpMult(p, getUserOvr())}x</span>` : ''}
           </div>
         </div>
       </div>
@@ -2287,7 +2349,7 @@ function renderTrainingTab(el) {
       <strong>Treino Semanal</strong>
       <span class="badge ${G.trainedThisWeek ? 'badge-red' : 'badge-green'}">${G.trainedThisWeek ? 'Já treinou' : 'Disponível'}</span>
     </div>
-    <p class="text-xs text-muted mt-6">Jogadores de OVR maior exigem muito mais XP para evoluir. Mapas sem jogar/treinar por 1+ semana já sofrem decay (-2% a -4% por semana).</p>
+    <p class="text-xs text-muted mt-6">Jogadores de OVR menor em times fortes recebem até 3.5x XP (Mentoria). Jogadores de OVR maior exigem mais XP para evoluir. Mapas sem jogar/treinar por 1+ semana já sofrem decay (-2% a -4% por semana).</p>
     <div class="flex gap-8 mt-12 flex-wrap">
       <button class="btn-primary" style="flex:1" ${G.trainedThisWeek ? 'disabled' : ''} onclick="doGeneralTrain('aim')">🎯 Mira</button>
       <button class="btn-blue" style="flex:1" ${G.trainedThisWeek ? 'disabled' : ''} onclick="doGeneralTrain('tac')">🧠 Táticas</button>
@@ -2326,7 +2388,7 @@ function doGeneralTrain(type) {
     let ups = [];
     const focus = type === 'aim' ? 'aim' : (Math.random() < 0.5 ? 'gs' : 'util');
     all.forEach(p => {
-      const up = grantPlayerXP(p, rand(55, 75), focus);
+      const up = grantPlayerXP(p, rand(55, 75), focus, getUserOvr());
       if (up) ups.push(`${p.name} (+1 ${up.toUpperCase()})`);
       p.stamina = clamp(p.stamina - 5, 20, 100);
     });
@@ -2519,12 +2581,21 @@ function buyPlayer(pid, teamTag) {
     cost = getBuyoutCost(player);
     if (G.cash < cost) return showToast(`Caixa insuficiente (Valor: ${fmtMoneyFull(cost)}).`);
     G.cash -= cost; club.cash += cost; origin = `[${club.tag}] ${club.name}`;
+    // Registrar clube anterior para impedir que recompre este mesmo jogador do usuário
+    if (!Array.isArray(player.noBuybackTags)) player.noBuybackTags = [];
+    if (!player.noBuybackTags.includes(club.tag)) player.noBuybackTags.push(club.tag);
+
     if (fromBench) { club.bench.splice(idx, 1); }
     else {
+      const lostGoodPlayer = player.ovr >= club.ovr - 3;
       const rep = club.bench.length ? club.bench.shift() : generateNewgen(50, 60);
       rep.teamTag = club.tag; rep.contractWeeks = rand(26, 52); recalcPlayerMetrics(rep);
       club.players[idx] = rep;
       club.ovr = Math.round(club.players.reduce((s, p) => s + p.ovr, 0) / 5);
+      // Aumenta muito a probabilidade desse clube ir ao mercado repor com outro jogador bom
+      if (lostGoodPlayer) {
+        club.transferUrgency = (club.transferUrgency || 0) + 4;
+      }
     }
   }
   player.teamTag = 'USER'; player.contractWeeks = 36; player.listed = false; player.chem = 20; recalcPlayerMetrics(player);
@@ -3017,7 +3088,7 @@ function simulateSingleRound() {
       p.morale = clamp(p.morale + mapMoraleDelta, 15, 100);
       p.chem = clamp((p.chem !== undefined ? p.chem : 75) + 1, 0, 100);
       const st = ms.stats[p.id] || { k: 0 };
-      const up = grantPlayerXP(p, rand(12, 18) + ((st.k / rPlayed) > 0.75 ? 6 : 0));
+      const up = grantPlayerXP(p, rand(12, 18) + ((st.k / rPlayed) > 0.75 ? 6 : 0), null, getUserOvr());
       if (up) ms.lastMapGains.push(`${p.name} +1 ${up.toUpperCase()}`);
     });
 
