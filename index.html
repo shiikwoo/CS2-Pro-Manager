@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>CS2 Pro Manager v13</title>
+<title>CS2 Pro Manager v14</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -71,22 +71,56 @@ button:disabled { opacity: 0.42; cursor: not-allowed; transform: none; }
 .clickable-team { cursor: pointer; text-decoration: underline; text-decoration-color: rgba(255,255,255,0.25); text-underline-offset: 2px; }
 .clickable-team:hover { color: var(--accent); }
 
-/* Buttons */
+/* Buttons — Paleta Semântica de Alto Contraste */
 .btn-primary {
   background: linear-gradient(135deg, #38bdf8, #0284c7);
   color: #04101d; padding: 12px 16px; font-size: 0.9rem; font-weight: 800;
   box-shadow: 0 4px 14px rgba(56, 189, 248, 0.28);
 }
 .btn-secondary {
-  background: var(--card2); color: var(--text); border: 1px solid var(--border);
+  background: #1d2740; color: #f1f5f9; border: 1px solid #35476e;
   padding: 10px 14px; font-size: 0.84rem;
 }
-.btn-green { background: #16a34a; color: #fff; padding: 10px 14px; font-size: 0.84rem; }
-.btn-red { background: #dc2626; color: #fff; padding: 10px 14px; font-size: 0.84rem; }
-.btn-blue { background: #2563eb; color: #fff; padding: 10px 14px; font-size: 0.84rem; }
+.btn-green {
+  background: linear-gradient(135deg, #22c55e, #15803d);
+  color: #ffffff; padding: 10px 14px; font-size: 0.84rem; font-weight: 800;
+  box-shadow: 0 3px 10px rgba(34, 197, 94, 0.24);
+}
+.btn-red {
+  background: linear-gradient(135deg, #ef4444, #b91c1c);
+  color: #ffffff; padding: 10px 14px; font-size: 0.84rem; font-weight: 800;
+}
+.btn-blue, .btn-ct {
+  background: linear-gradient(135deg, #3b82f6, #1d4ed8);
+  color: #ffffff; padding: 10px 14px; font-size: 0.84rem; font-weight: 800;
+  box-shadow: 0 4px 14px rgba(37, 99, 235, 0.30);
+}
+.btn-tr, .btn-amber {
+  background: linear-gradient(135deg, #fbbf24, #d97706);
+  color: #1c1002; padding: 10px 14px; font-size: 0.84rem; font-weight: 800;
+  box-shadow: 0 4px 14px rgba(245, 158, 11, 0.30);
+}
+.btn-orange {
+  background: linear-gradient(135deg, #fb923c, #ea580c);
+  color: #ffffff; padding: 10px 14px; font-size: 0.84rem; font-weight: 800;
+  box-shadow: 0 4px 12px rgba(234, 88, 12, 0.28);
+}
+.btn-purple {
+  background: linear-gradient(135deg, #8b5cf6, #6d28d9);
+  color: #ffffff; padding: 10px 14px; font-size: 0.84rem; font-weight: 800;
+  box-shadow: 0 4px 12px rgba(124, 58, 237, 0.28);
+}
+.btn-amber-soft {
+  background: rgba(245, 158, 11, 0.22);
+  color: #fde047; border: 1px solid rgba(245, 158, 11, 0.55);
+  padding: 10px 14px; font-size: 0.84rem; font-weight: 800;
+}
 .btn-sm { padding: 7px 10px; font-size: 0.75rem; border-radius: 8px; }
 .btn-xs { padding: 5px 8px; font-size: 0.7rem; border-radius: 7px; }
 .btn-full { width: 100%; }
+.sub-card {
+  background: #0d1424; border: 1px solid #263554; border-radius: 12px; padding: 12px;
+}
 
 /* Cards */
 .card {
@@ -461,7 +495,7 @@ details.save-adv summary { cursor: pointer; font-size: 0.78rem; color: var(--mut
     </div>
     <button class="btn-primary btn-full" onclick="startNewCareer()">INICIAR CARREIRA</button>
     <div class="flex gap-8 mt-8">
-      <button class="btn-blue" style="flex:1" onclick="triggerLoadSaveFile()">Carregar Save (.txt)</button>
+      <button class="btn-green" style="flex:1" onclick="triggerLoadSaveFile()">Carregar Save (.txt)</button>
       <button class="btn-secondary" style="flex:1" onclick="openSaveModal()">Código Base64</button>
     </div>
   </div>
@@ -518,7 +552,7 @@ details.save-adv summary { cursor: pointer; font-size: 0.78rem; color: var(--mut
       <textarea id="save-code-area" class="form-input mt-8" rows="4" placeholder="Código Base64 do save..."></textarea>
       <div class="flex gap-8 mt-8">
         <button class="btn-secondary btn-sm" style="flex:1" onclick="exportSaveCode()">Copiar Código</button>
-        <button class="btn-blue btn-sm" style="flex:1" onclick="importSaveCode()">Importar Código</button>
+        <button class="btn-green btn-sm" style="flex:1" onclick="importSaveCode()">Importar Código</button>
       </div>
     </details>
     <button class="btn-red btn-full mt-12" onclick="resetCareerConfirm()">Iniciar Nova Carreira (Apagar Atual)</button>
@@ -547,7 +581,7 @@ const SafeStorage = (() => {
     remove(k) { try { window.localStorage.removeItem(k); } catch (e) { delete mem[k]; } }
   };
 })();
-const SAVE_KEY = 'cs2_pro_manager_save_v13';
+const SAVE_KEY = 'cs2_pro_manager_save_v14';
 
 /* =========================================================
    2. CONSTANTS & 2026 PRO DATABASE (CLEAR TIER GAP)
@@ -2028,7 +2062,7 @@ function handleSaveFileUpload(ev) {
    ========================================================= */
 function saveGame() { if (!G) return; try { SafeStorage.set(SAVE_KEY, JSON.stringify(G)); } catch (e) {} }
 function loadGame() {
-  const raw = SafeStorage.get(SAVE_KEY) || SafeStorage.get('cs2_pro_manager_save_v12') || SafeStorage.get('cs2_pro_manager_save_v11') || SafeStorage.get('cs2_pro_manager_save_v10') || SafeStorage.get('cs2_pro_manager_save_v9') || SafeStorage.get('cs2_pro_manager_save_v8') || SafeStorage.get('cs2_pro_manager_save_v7') || SafeStorage.get('cs2_pro_manager_save_v6') || SafeStorage.get('cs2_pro_manager_save_v5') || SafeStorage.get('cs2_pro_manager_save_v4');
+  const raw = SafeStorage.get(SAVE_KEY) || SafeStorage.get('cs2_pro_manager_save_v13') || SafeStorage.get('cs2_pro_manager_save_v12') || SafeStorage.get('cs2_pro_manager_save_v11') || SafeStorage.get('cs2_pro_manager_save_v10') || SafeStorage.get('cs2_pro_manager_save_v9') || SafeStorage.get('cs2_pro_manager_save_v8') || SafeStorage.get('cs2_pro_manager_save_v7') || SafeStorage.get('cs2_pro_manager_save_v6') || SafeStorage.get('cs2_pro_manager_save_v5') || SafeStorage.get('cs2_pro_manager_save_v4');
   if (!raw) return false;
   try {
     const parsed = JSON.parse(raw);
@@ -2113,7 +2147,7 @@ function renderHomeTab(el) {
       <strong class="text-red">⚠️ ELENCO INCOMPLETO (${getActiveStarters().length}/5 TITULARES)</strong>
       <p class="text-sm mt-6">Você não pode se inscrever em torneios com menos de 5 titulares. Vá ao <strong>Mercado</strong> ou ao <strong>Elenco</strong> para preencher o slot vazio.</p>
       <div class="flex gap-8 mt-8">
-        <button class="btn-primary btn-sm" style="flex:1" onclick="switchTab('market')">💼 Ir ao Mercado</button>
+        <button class="btn-amber btn-sm" style="flex:1" onclick="switchTab('market')">💼 Ir ao Mercado</button>
         <button class="btn-secondary btn-sm" style="flex:1" onclick="switchTab('roster')">👥 Ver Elenco</button>
       </div>
     </div>`;
@@ -2233,7 +2267,7 @@ function renderHomeTab(el) {
     <div class="flex-between mb-6"><strong>Finanças Semanais</strong><span class="badge ${net >= 0 ? 'badge-green' : 'badge-amber'}">${net >= 0 ? '+' : ''}${fmtMoney(net)}/sem</span></div>
     <div class="flex-between text-sm"><span class="text-muted">Patrocínios Fixos</span><span class="text-green">+${fmtMoneyFull(sponsor)}</span></div>
     <div class="flex-between text-sm mt-6"><span class="text-muted">Folha Salarial</span><span class="text-red">-${fmtMoneyFull(payroll)}</span></div>
-    <button class="btn-blue btn-full mt-12" onclick="advanceWeek()">AVANÇAR PARA SEMANA ${G.week < 52 ? G.week + 1 : 1}</button>
+    <button class="btn-purple btn-full mt-12" onclick="advanceWeek()">⏭ AVANÇAR PARA SEMANA ${G.week < 52 ? G.week + 1 : 1}</button>
   </div>`;
 
   // Upcoming Competitions Preview (Next 6 Weeks)
@@ -2536,9 +2570,9 @@ function renderPlayerCard(p, isStarter, slotIdx = -1) {
       : `<div class="text-xs text-muted mb-6">Evolução encerrada (${p.age >= 31 ? 'declínio físico' : 'veterano'})</div>`}
     <div class="text-xs text-muted mb-8">Rescisão / Multa IA (Sal×Sem): <strong class="text-amber">${fmtMoneyFull(relCost)}</strong> • Luvas Renov.: <strong class="text-blue">${getRenewalBonusWeeks(p.ovr)}s (${fmtMoney(getRenewalInfo(p).signBonus)})</strong></div>
     <div class="flex gap-6 flex-wrap">
-      <button class="btn-secondary btn-xs" style="flex:1" onclick="handleSwapClick('${p.id}')">${isSel ? 'Sel. ✓' : '⇄ Trocar'}</button>
+      <button class="${isSel ? 'btn-primary' : 'btn-secondary'} btn-xs" style="flex:1" onclick="handleSwapClick('${p.id}')">${isSel ? 'Sel. ✓' : '⇄ Trocar'}</button>
       ${isStarter && G.bench.length ? `<button class="btn-secondary btn-xs" onclick="moveToBench('${p.id}')">↓ Banco</button>` : ''}
-      <button class="btn-secondary btn-xs" onclick="toggleListPlayer('${p.id}')">${p.listed ? 'Deslistar' : 'Listar'}</button>
+      <button class="${p.listed ? 'btn-amber-soft' : 'btn-secondary'} btn-xs" onclick="toggleListPlayer('${p.id}')">${p.listed ? '🏷️ Deslistar' : 'Listar'}</button>
       <button class="btn-secondary btn-xs" onclick="renewContract('${p.id}')">Renovar (+${getRenewalRaisePct(p.ovr)}% | ${getRenewalBonusWeeks(p.ovr)}s)</button>
       <button class="btn-red btn-xs" onclick="releasePlayer('${p.id}')">Desligar (-${fmtMoney(relCost)})</button>
     </div>
@@ -2657,8 +2691,8 @@ function renderTrainingTab(el) {
       <strong>${lowestPlayer.name}: <span class="${lowestPlayer.stamina < 30 ? 'text-red' : lowestPlayer.stamina < 50 ? 'text-amber' : 'text-green'}">${lowestPlayer.stamina}%</span></strong>
     </div>` : ''}
     <div class="flex gap-8 mt-12 flex-wrap">
-      <button class="btn-primary" style="flex:1" ${!canGeneral ? 'disabled' : ''} onclick="doGeneralTrain('aim')">🎯 Mira (-${COST_GENERAL_TRAIN}%)</button>
-      <button class="btn-blue" style="flex:1" ${!canGeneral ? 'disabled' : ''} onclick="doGeneralTrain('tac')">🧠 Táticas (-${COST_GENERAL_TRAIN}%)</button>
+      <button class="btn-orange" style="flex:1" ${!canGeneral ? 'disabled' : ''} onclick="doGeneralTrain('aim')">🎯 Mira (-${COST_GENERAL_TRAIN}%)</button>
+      <button class="btn-purple" style="flex:1" ${!canGeneral ? 'disabled' : ''} onclick="doGeneralTrain('tac')">🧠 Táticas (-${COST_GENERAL_TRAIN}%)</button>
       <button class="btn-green" style="flex:1" ${!canRest ? 'disabled' : ''} onclick="doGeneralTrain('rest')">🛌 Descanso</button>
     </div>
     ${warnHtml}
@@ -2733,10 +2767,21 @@ function trainMap(mapName) {
    15. TAB: MERCADO (CONTRACT BUYOUT = WEEKS * SAL * 1.30)
    ========================================================= */
 function renderMarketTab(el) {
-  const contractedCount = G.aiTeams.reduce((s, t) => s + t.players.length + t.bench.length, 0);
+  let contractedCount = 0;
+  let listedCount = 0;
+  G.aiTeams.forEach(t => {
+    contractedCount += t.players.length + t.bench.length;
+    listedCount += t.players.filter(p => p.listed).length + t.bench.filter(p => p.listed).length;
+  });
+
   let list = [];
   if (marketState.filter === 'FA') {
     list = G.freeAgents.map(p => ({ ...p, clubName: p.isNewgen ? 'Free Agent (Newgen 🌟)' : 'Free Agent', clubId: null, isBenchAI: false }));
+  } else if (marketState.filter === 'LISTED') {
+    G.aiTeams.forEach(t => {
+      t.players.filter(p => p.listed).forEach(p => list.push({ ...p, clubName: `[${t.tag}] ${t.name}`, clubId: t.id, isBenchAI: false }));
+      t.bench.filter(p => p.listed).forEach(p => list.push({ ...p, clubName: `[${t.tag}] ${t.name} (Banco)`, clubId: t.id, isBenchAI: true }));
+    });
   } else {
     G.aiTeams.forEach(t => {
       t.players.forEach(p => list.push({ ...p, clubName: `[${t.tag}] ${t.name}`, clubId: t.id, isBenchAI: false }));
@@ -2758,7 +2803,7 @@ function renderMarketTab(el) {
   else if (marketState.price === '200K_500K') list = list.filter(p => getCost(p) > 200000 && getCost(p) <= 500000);
   else if (marketState.price === 'O500K') list = list.filter(p => getCost(p) > 500000);
 
-  if (marketState.filter === 'CLUB' && marketState.contract !== 'ALL') {
+  if ((marketState.filter === 'CLUB' || marketState.filter === 'LISTED') && marketState.contract !== 'ALL') {
     if (marketState.contract === 'U12') list = list.filter(p => p.contractWeeks <= 12);
     else if (marketState.contract === '13_26') list = list.filter(p => p.contractWeeks >= 13 && p.contractWeeks <= 26);
     else if (marketState.contract === '27_40') list = list.filter(p => p.contractWeeks >= 27 && p.contractWeeks <= 40);
@@ -2794,9 +2839,10 @@ function renderMarketTab(el) {
   };
 
   let html = `<div class="card">
-    <div class="flex gap-8 mb-8">
-      <button class="${marketState.filter === 'FA' ? 'btn-primary' : 'btn-secondary'}" style="flex:1" onclick="setMarketFilter('FA')">Sem Contrato (${G.freeAgents.length})</button>
-      <button class="${marketState.filter === 'CLUB' ? 'btn-primary' : 'btn-secondary'}" style="flex:1" onclick="setMarketFilter('CLUB')">Sob Contrato (${contractedCount})</button>
+    <div class="flex gap-6 mb-8 flex-wrap">
+      <button class="${marketState.filter === 'FA' ? 'btn-primary' : 'btn-secondary'} btn-sm" style="flex:1;min-width:105px" onclick="setMarketFilter('FA')">Sem Contrato (${G.freeAgents.length})</button>
+      <button class="${marketState.filter === 'CLUB' ? 'btn-primary' : 'btn-secondary'} btn-sm" style="flex:1;min-width:105px" onclick="setMarketFilter('CLUB')">Sob Contrato (${contractedCount})</button>
+      <button class="${marketState.filter === 'LISTED' ? 'btn-amber' : 'btn-secondary'} btn-sm" style="flex:1;min-width:115px" onclick="setMarketFilter('LISTED')">🏷️ Listados (${listedCount})</button>
     </div>
     <div class="flex gap-6 flex-wrap">
       <input class="form-input" style="flex:2;min-width:140px;padding:8px" placeholder="Buscar jogador ou clube..." value="${marketState.search}" oninput="setMarketSearch(this.value)">
@@ -2819,7 +2865,7 @@ function renderMarketTab(el) {
         <option value="200K_500K" ${marketState.price==='200K_500K'?'selected':''}>$200k – $500k</option>
         <option value="O500K" ${marketState.price==='O500K'?'selected':''}>Acima $500k</option>
       </select>
-      ${marketState.filter === 'CLUB' ? `<select class="form-select" style="flex:1;min-width:115px;padding:8px" onchange="setMarketOpt('contract',this.value)">
+      ${(marketState.filter === 'CLUB' || marketState.filter === 'LISTED') ? `<select class="form-select" style="flex:1;min-width:115px;padding:8px" onchange="setMarketOpt('contract',this.value)">
         <option value="ALL" ${marketState.contract==='ALL'?'selected':''}>Todos Contratos</option>
         <option value="U12" ${marketState.contract==='U12'?'selected':''}>Até 12 sem</option>
         <option value="13_26" ${marketState.contract==='13_26'?'selected':''}>13–26 sem</option>
@@ -3144,8 +3190,8 @@ function renderSidePickUI(el) {
     <div class="mb-8"><span class="badge badge-purple">Perfil do Mapa: ${meta.label}</span></div>
     <p class="text-sm text-muted mb-12">Série: <strong>${G.org.tag} ${ms.seriesUser} - ${ms.seriesOpp} ${ms.opp.tag}</strong></p>
     <div class="flex gap-12">
-      <button class="btn-blue" style="flex:1;padding:16px" onclick="startMapWithSide('CT')">🛡️ COMEÇAR DE CT</button>
-      <button class="btn-primary" style="flex:1;padding:16px" onclick="startMapWithSide('TR')">💣 COMEÇAR DE TR</button>
+      <button class="btn-ct" style="flex:1;padding:16px;font-size:0.95rem" onclick="startMapWithSide('CT')">🛡️ COMEÇAR DE CT</button>
+      <button class="btn-tr" style="flex:1;padding:16px;font-size:0.95rem" onclick="startMapWithSide('TR')">💣 COMEÇAR DE TR</button>
     </div>
   </div>`;
 }
@@ -3238,7 +3284,7 @@ function renderLiveArenaUI(el) {
     const halfBtnLabel = ms.round <= 12 ? '⏩ Simular 1º Half' : '⏩ Simular 2º Half / Fim';
     html += `<div class="flex gap-8 mb-12">
       <button class="btn-primary" style="flex:2" onclick="simToHalfOrEnd()">${halfBtnLabel}</button>
-      <button class="btn-blue" style="flex:1" onclick="simRounds(1)">▶ 1 Round</button>
+      <button class="btn-purple" style="flex:1" onclick="simRounds(1)">▶ 1 Round</button>
       <button class="btn-secondary" style="flex:1" onclick="simWholeMap()">⏭ Mapa</button>
     </div>`;
   } else {
