@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>CS2 Pro Manager v22</title>
+<title>CS2 Pro Manager v23</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -714,7 +714,7 @@ const SafeStorage = (() => {
     remove(k) { try { window.localStorage.removeItem(k); } catch (e) { delete mem[k]; } }
   };
 })();
-const SAVE_KEY = 'cs2_pro_manager_save_v22';
+const SAVE_KEY = 'cs2_pro_manager_save_v23';
 
 /* =========================================================
    2. CONSTANTS & 2026 PRO DATABASE (CLEAR TIER GAP)
@@ -2984,7 +2984,7 @@ function handleSaveFileUpload(ev) {
    ========================================================= */
 function saveGame() { if (!G) return; try { SafeStorage.set(SAVE_KEY, JSON.stringify(G)); } catch (e) {} }
 function loadGame() {
-  const raw = SafeStorage.get(SAVE_KEY) || SafeStorage.get('cs2_pro_manager_save_v21') || SafeStorage.get('cs2_pro_manager_save_v20') || SafeStorage.get('cs2_pro_manager_save_v19') || SafeStorage.get('cs2_pro_manager_save_v18') || SafeStorage.get('cs2_pro_manager_save_v17') || SafeStorage.get('cs2_pro_manager_save_v16') || SafeStorage.get('cs2_pro_manager_save_v15') || SafeStorage.get('cs2_pro_manager_save_v14') || SafeStorage.get('cs2_pro_manager_save_v13') || SafeStorage.get('cs2_pro_manager_save_v12') || SafeStorage.get('cs2_pro_manager_save_v11') || SafeStorage.get('cs2_pro_manager_save_v10') || SafeStorage.get('cs2_pro_manager_save_v9') || SafeStorage.get('cs2_pro_manager_save_v8') || SafeStorage.get('cs2_pro_manager_save_v7') || SafeStorage.get('cs2_pro_manager_save_v6') || SafeStorage.get('cs2_pro_manager_save_v5') || SafeStorage.get('cs2_pro_manager_save_v4');
+  const raw = SafeStorage.get(SAVE_KEY) || SafeStorage.get('cs2_pro_manager_save_v22') || SafeStorage.get('cs2_pro_manager_save_v21') || SafeStorage.get('cs2_pro_manager_save_v20') || SafeStorage.get('cs2_pro_manager_save_v19') || SafeStorage.get('cs2_pro_manager_save_v18') || SafeStorage.get('cs2_pro_manager_save_v17') || SafeStorage.get('cs2_pro_manager_save_v16') || SafeStorage.get('cs2_pro_manager_save_v15') || SafeStorage.get('cs2_pro_manager_save_v14') || SafeStorage.get('cs2_pro_manager_save_v13') || SafeStorage.get('cs2_pro_manager_save_v12') || SafeStorage.get('cs2_pro_manager_save_v11') || SafeStorage.get('cs2_pro_manager_save_v10') || SafeStorage.get('cs2_pro_manager_save_v9') || SafeStorage.get('cs2_pro_manager_save_v8') || SafeStorage.get('cs2_pro_manager_save_v7') || SafeStorage.get('cs2_pro_manager_save_v6') || SafeStorage.get('cs2_pro_manager_save_v5') || SafeStorage.get('cs2_pro_manager_save_v4');
   if (!raw) return false;
   try {
     const parsed = JSON.parse(raw);
@@ -3714,15 +3714,15 @@ function renderTrainingTab(el) {
   html += `<div class="card">
     <div class="flex-between mb-6 flex-wrap gap-6">
       <strong>🎯 Treino Individual (Foco por Jogador)</strong>
-      <span class="badge badge-purple">30–45 XP Base • -${COST_GENERAL_TRAIN}% Stamina • Liberado no Descanso</span>
     </div>
     <p class="text-xs text-muted mb-12">Ideal para evoluir reservas no banco, aproveitar sobra de stamina ou continuar treinando atletas individuais mesmo quando o time está em <strong>Descanso coletivo</strong>.</p>`;
 
   allPlayers.forEach(p => {
     const isStarter = starters.some(s => s.id === p.id);
-    const canInd = (p.stamina - COST_GENERAL_TRAIN) >= MIN_TRAIN_STAMINA;
-    const stamCls = p.stamina < 30 ? 'text-red' : p.stamina < 55 ? 'text-amber' : 'text-green';
     const ageSt = getAgeStage(p.age);
+    const noXpGrowth = ageSt.growthMult <= 0;
+    const canInd = !noXpGrowth && (p.stamina - COST_GENERAL_TRAIN) >= MIN_TRAIN_STAMINA;
+    const stamCls = p.stamina < 30 ? 'text-red' : p.stamina < 55 ? 'text-amber' : 'text-green';
     const thresh = getXpThreshold(p.ovr);
     const xpCur = Math.round(p.xp || 0);
     const xpPct = Math.min(100, Math.round((xpCur / thresh) * 100));
@@ -3759,10 +3759,10 @@ function renderTrainingTab(el) {
         : `<div class="text-xs text-muted">Evolução de XP encerrada (${p.age >= 31 ? 'declínio físico' : 'veterano'}).</div>`}
 
       <div class="ind-btn-grid">
-        <button class="btn-orange btn-xs" ${!canInd ? 'disabled' : ''} onclick="doIndividualTrain('${p.id}','aim')">🎯 Mira</button>
-        <button class="btn-purple btn-xs" ${!canInd ? 'disabled' : ''} onclick="doIndividualTrain('${p.id}','gs')">🧠 Noção</button>
-        <button class="btn-util btn-xs" ${!canInd ? 'disabled' : ''} onclick="doIndividualTrain('${p.id}','util')">💣 Util</button>
-        <button class="btn-clutch btn-xs" ${!canInd ? 'disabled' : ''} onclick="doIndividualTrain('${p.id}','clutch')">❄️ Clutch</button>
+        <button class="${noXpGrowth ? 'btn-secondary' : 'btn-orange'} btn-xs" ${!canInd ? 'disabled' : ''} onclick="doIndividualTrain('${p.id}','aim')">🎯 Mira</button>
+        <button class="${noXpGrowth ? 'btn-secondary' : 'btn-purple'} btn-xs" ${!canInd ? 'disabled' : ''} onclick="doIndividualTrain('${p.id}','gs')">🧠 Noção</button>
+        <button class="${noXpGrowth ? 'btn-secondary' : 'btn-util'} btn-xs" ${!canInd ? 'disabled' : ''} onclick="doIndividualTrain('${p.id}','util')">💣 Util</button>
+        <button class="${noXpGrowth ? 'btn-secondary' : 'btn-clutch'} btn-xs" ${!canInd ? 'disabled' : ''} onclick="doIndividualTrain('${p.id}','clutch')">❄️ Clutch</button>
       </div>
     </div>`;
   });
@@ -3773,6 +3773,9 @@ function renderTrainingTab(el) {
 function doIndividualTrain(pid, attr) {
   const p = getAllUserPlayers().find(x => x.id === pid);
   if (!p) return;
+  if (getAgeStage(p.age).growthMult <= 0) {
+    return showToast(`${p.name} não evolui mais XP (${getAgeStage(p.age).label}).`);
+  }
   if ((p.stamina - COST_GENERAL_TRAIN) < MIN_TRAIN_STAMINA) {
     return showToast(`${p.name} (${p.stamina}%) está sem stamina suficiente.`);
   }
