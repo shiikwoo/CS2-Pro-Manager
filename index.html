@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>CS2 Pro Manager v19</title>
+<title>CS2 Pro Manager v20</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -495,6 +495,23 @@ details.save-adv summary { cursor: pointer; font-size: 0.78rem; color: var(--mut
   color: #e2e8f0;
 }
 
+
+/* v20 Debt Alert & Finance Ledger */
+.stat-chip-debt {
+  background: rgba(239, 68, 68, 0.22) !important;
+  border-color: #ef4444 !important;
+  color: #fca5a5 !important;
+}
+.finance-note {
+  background: rgba(56, 189, 248, 0.10);
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  border-radius: 10px;
+  padding: 9px 11px;
+  font-size: 0.74rem;
+  color: #cbd5e1;
+  margin-bottom: 10px;
+}
+
 /* Tables */
 .table-wrap { overflow-x: auto; }
 .data-table { width: 100%; border-collapse: collapse; font-size: 0.79rem; }
@@ -649,7 +666,7 @@ const SafeStorage = (() => {
     remove(k) { try { window.localStorage.removeItem(k); } catch (e) { delete mem[k]; } }
   };
 })();
-const SAVE_KEY = 'cs2_pro_manager_save_v19';
+const SAVE_KEY = 'cs2_pro_manager_save_v20';
 
 /* =========================================================
    2. CONSTANTS & 2026 PRO DATABASE (CLEAR TIER GAP)
@@ -770,6 +787,7 @@ let G = null;
 let activeTab = 'home';
 let rankingSubTab = 'teams';
 let historySubTab = 'tournaments';
+let chartsSubTab = 'overview';
 let statsState = { search: '', role: 'ALL', minMaps: 0, sort: 'RATING', page: 1 };
 let swapSelectedId = null;
 let marketState = { filter: 'FA', role: 'ALL', age: 'ALL', price: 'ALL', contract: 'ALL', sort: 'OVR', search: '', page: 1 };
@@ -884,9 +902,102 @@ function getBuyoutCost(p) {
   return p.listed ? Math.round(base * 0.80) : base;
 }
 
+function isInDebt() {
+  return Boolean(G && G.cash < 0);
+}
+
+function isPlayerListedForSale(p) {
+  if (!p) return false;
+  if (p.teamTag === 'USER' && isInDebt()) return true;
+  return Boolean(p.listed);
+}
+
 function isTransferLocked(p) {
   if (!p || !p.teamTag) return false; // Sem contrato nunca fica bloqueado
+  if (p.teamTag === 'USER' && isInDebt()) return false; // Em dívida, todos estão à venda sem trava
   return (p.transferLockWeeks || 0) > 0 && !p.listed;
+}
+
+function ensureFinanceLedger() {
+  if (!G) return;
+  if (!Array.isArray(G.financeLog)) G.financeLog = [];
+}
+
+function getOrCreateWeekFinance(year, week) {
+  ensureFinanceLedger();
+  const y = year !== undefined ? year : G.year;
+  const w = week !== undefined ? week : G.week;
+  const label = `A${y} S${w}`;
+  let entry = G.financeLog.find(x => x.label === label);
+  if (!entry) {
+    entry = {
+      label, year: y, week: w,
+      prize: 0, sponsor: 0, starterPayroll: 0, benchPayroll: 0,
+      buys: 0, sales: 0, endCash: Math.round(G.cash)
+    };
+    G.financeLog.push(entry);
+    if (G.financeLog.length > 104) G.financeLog.shift();
+  }
+  return entry;
+}
+
+function logFinance(field, amount) {
+  if (!G || !amount) return;
+  const entry = getOrCreateWeekFinance(G.year, G.week);
+  entry[field] = (entry[field] || 0) + Math.round(amount);
+  entry.endCash = Math.round(G.cash);
+}
+
+function renderDebtAlertBanner() {
+  if (!isInDebt()) return '';
+  return `<div class="card" style="background:linear-gradient(145deg, rgba(239,68,68,0.22), #240e13);border-color:#ef4444">
+    <div class="flex-between">
+      <strong class="text-red">🚨 ALERTA: CAIXA NEGATIVO (${fmtMoneyFull(G.cash)})</strong>
+      <span class="badge badge-red">CRISE FINANCEIRA</span>
+    </div>
+    <p class="text-xs mt-6" style="color:#fecaca">Seu clube está no vermelho! A <strong>moral dos jogadores cai a cada semana</strong> por atraso nos salários e <strong>todo o elenco foi colocado automaticamente na lista de venda</strong> (sem possibilidade de retirada). Assim que o caixa voltar a ficar positivo, os jogadores retornam ao status anterior.</p>
+  </div>`;
+}
+
+function renderWeeklyFinancesCard() {
+  ensureFinanceLedger();
+  const rows = G.financeLog.slice().reverse();
+  let html = `<div class="card">
+    <div class="flex-between mb-6">
+      <h3>💰 Finanças Semana a Semana</h3>
+      <span class="badge ${isInDebt() ? 'badge-red' : 'badge-green'}">Caixa: ${fmtMoneyFull(G.cash)}</span>
+    </div>
+    <div class="finance-note">
+      ℹ️ <strong>Observação sobre Premiações:</strong> Os valores exibidos em <strong>Premiação</strong> representam apenas a parte da <strong>organização (50%)</strong>. Os outros <strong>50%</strong> do prêmio de cada torneio são divididos diretamente entre os jogadores do elenco.
+    </div>`;
+  if (!rows.length) {
+    html += `<p class="text-sm text-muted">Nenhuma movimentação financeira registrada ainda. Avance semanas ou faça negociações para acompanhar o extrato.</p>`;
+  } else {
+    html += `<div class="table-wrap"><table class="data-table">
+      <thead><tr>
+        <th>Sem.</th><th>Premiação</th><th>Patrocínio</th><th>Sal. Tit.</th><th>Sal. Res.</th><th>Compras</th><th>Vendas</th><th>Saldo</th><th>Caixa</th>
+      </tr></thead>
+      <tbody>`;
+    rows.forEach(r => {
+      const net = (r.prize || 0) + (r.sponsor || 0) + (r.sales || 0) - (r.starterPayroll || 0) - (r.benchPayroll || 0) - (r.buys || 0);
+      const netCls = net > 0 ? 'text-green' : net < 0 ? 'text-red' : 'text-muted';
+      const cashCls = r.endCash < 0 ? 'text-red' : 'text-green';
+      html += `<tr>
+        <td><strong>${r.label}</strong></td>
+        <td class="${r.prize > 0 ? 'text-green' : 'text-muted'}">${r.prize > 0 ? '+' + fmtMoney(r.prize) : '—'}</td>
+        <td class="${r.sponsor > 0 ? 'text-green' : 'text-muted'}">${r.sponsor > 0 ? '+' + fmtMoney(r.sponsor) : '—'}</td>
+        <td class="${r.starterPayroll > 0 ? 'text-red' : 'text-muted'}">${r.starterPayroll > 0 ? '-' + fmtMoney(r.starterPayroll) : '—'}</td>
+        <td class="${r.benchPayroll > 0 ? 'text-red' : 'text-muted'}">${r.benchPayroll > 0 ? '-' + fmtMoney(r.benchPayroll) : '—'}</td>
+        <td class="${r.buys > 0 ? 'text-red' : 'text-muted'}">${r.buys > 0 ? '-' + fmtMoney(r.buys) : '—'}</td>
+        <td class="${r.sales > 0 ? 'text-green' : 'text-muted'}">${r.sales > 0 ? '+' + fmtMoney(r.sales) : '—'}</td>
+        <td class="${netCls}"><strong>${net >= 0 ? '+' : ''}${fmtMoney(net)}</strong></td>
+        <td class="${cashCls}"><strong>${fmtMoney(r.endCash)}</strong></td>
+      </tr>`;
+    });
+    html += `</tbody></table></div>`;
+  }
+  html += `</div>`;
+  return html;
 }
 
 function isShuffleWindow(week) {
@@ -1470,6 +1581,7 @@ function sanitizeAllPlayerIds() {
   });
   G.nextPid = maxNum + 10;
   ensurePairChem();
+  ensureFinanceLedger();
 }
 
 function makePlayer(name, role, baseOvr, teamTag = null, age = null, nat = 'BR') {
@@ -1755,7 +1867,8 @@ function startNewCareer() {
     lossStreak: 0,
     declineAlerts: [],
     rankHistory: [],
-    cashHistory: []
+    cashHistory: [],
+    financeLog: []
   };
 
   sanitizeAllPlayerIds();
@@ -2159,6 +2272,7 @@ function simulateAIEcosystemForWeek() {
         const p = G.starters[targetIdx];
         const buyout = getBuyoutCost(p);
         G.cash += buyout;
+        logFinance('sales', buyout);
         const sub = removeStarterAtSlot(targetIdx);
 
         const replaced = buyer.players[need.weakIdx];
@@ -2764,7 +2878,7 @@ function handleSaveFileUpload(ev) {
    ========================================================= */
 function saveGame() { if (!G) return; try { SafeStorage.set(SAVE_KEY, JSON.stringify(G)); } catch (e) {} }
 function loadGame() {
-  const raw = SafeStorage.get(SAVE_KEY) || SafeStorage.get('cs2_pro_manager_save_v18') || SafeStorage.get('cs2_pro_manager_save_v17') || SafeStorage.get('cs2_pro_manager_save_v16') || SafeStorage.get('cs2_pro_manager_save_v15') || SafeStorage.get('cs2_pro_manager_save_v14') || SafeStorage.get('cs2_pro_manager_save_v13') || SafeStorage.get('cs2_pro_manager_save_v12') || SafeStorage.get('cs2_pro_manager_save_v11') || SafeStorage.get('cs2_pro_manager_save_v10') || SafeStorage.get('cs2_pro_manager_save_v9') || SafeStorage.get('cs2_pro_manager_save_v8') || SafeStorage.get('cs2_pro_manager_save_v7') || SafeStorage.get('cs2_pro_manager_save_v6') || SafeStorage.get('cs2_pro_manager_save_v5') || SafeStorage.get('cs2_pro_manager_save_v4');
+  const raw = SafeStorage.get(SAVE_KEY) || SafeStorage.get('cs2_pro_manager_save_v19') || SafeStorage.get('cs2_pro_manager_save_v18') || SafeStorage.get('cs2_pro_manager_save_v17') || SafeStorage.get('cs2_pro_manager_save_v16') || SafeStorage.get('cs2_pro_manager_save_v15') || SafeStorage.get('cs2_pro_manager_save_v14') || SafeStorage.get('cs2_pro_manager_save_v13') || SafeStorage.get('cs2_pro_manager_save_v12') || SafeStorage.get('cs2_pro_manager_save_v11') || SafeStorage.get('cs2_pro_manager_save_v10') || SafeStorage.get('cs2_pro_manager_save_v9') || SafeStorage.get('cs2_pro_manager_save_v8') || SafeStorage.get('cs2_pro_manager_save_v7') || SafeStorage.get('cs2_pro_manager_save_v6') || SafeStorage.get('cs2_pro_manager_save_v5') || SafeStorage.get('cs2_pro_manager_save_v4');
   if (!raw) return false;
   try {
     const parsed = JSON.parse(raw);
@@ -2813,7 +2927,9 @@ function updateTopBar() {
   document.getElementById('top-shield').innerHTML = renderShieldSVG(G.org.tag, G.org.color.hex, 36);
   document.getElementById('top-org-name').textContent = G.org.name;
   document.getElementById('top-week-info').textContent = `Ano ${G.year} • Sem ${G.week}/52`;
-  document.getElementById('top-cash').textContent = fmtMoney(G.cash);
+  const cashEl = document.getElementById('top-cash');
+  cashEl.textContent = (isInDebt() ? '⚠️ ' : '') + fmtMoney(G.cash);
+  cashEl.classList.toggle('stat-chip-debt', isInDebt());
   document.getElementById('top-rank').textContent = '#' + getUserRank();
 }
 function switchTab(tab) {
@@ -2842,7 +2958,7 @@ function renderHomeTab(el) {
   const sponsor = getWeeklySponsor(), payroll = getWeeklyPayroll();
   const defNow = getPointsDefendingInWeek(G.pointsHistory, curAbsWeek());
   const def4w = getPointsDefendingNext4Weeks(G.pointsHistory, curAbsWeek());
-  let html = '';
+  let html = renderDebtAlertBanner();
 
   if (!isRosterComplete()) {
     html += `<div class="card" style="background:#2a1216;border-color:#ef4444">
@@ -3006,7 +3122,15 @@ function advanceWeek() {
   }
 
   simulateAIEcosystemForWeek();
-  G.cash += (getWeeklySponsor() - getWeeklyPayroll());
+  const wkSponsor = getWeeklySponsor();
+  const wkStarterPay = getActiveStarters().reduce((s, p) => s + p.salary, 0);
+  const wkBenchPay = G.bench.reduce((s, p) => s + Math.round(p.salary * 0.5), 0);
+  G.cash += (wkSponsor - wkStarterPay - wkBenchPay);
+  const wkFin = getOrCreateWeekFinance(G.year, G.week);
+  wkFin.sponsor += wkSponsor;
+  wkFin.starterPayroll += wkStarterPay;
+  wkFin.benchPayroll += wkBenchPay;
+  wkFin.endCash = Math.round(G.cash);
 
   // Map Pool Decay for maps not played/trained in 1+ week
   const aw = curAbsWeek();
@@ -3022,8 +3146,17 @@ function advanceWeek() {
 
   // Queda de moral no banco de reservas
   G.bench.forEach(p => {
-    p.morale = clamp(p.morale - rand(4, 6), 15, 100);
+    p.morale = clamp(p.morale - rand(4, 6), 10, 100);
   });
+
+  // Queda de moral semanal em caso de caixa negativo (salários atrasados)
+  if (isInDebt()) {
+    const debtDrop = rand(6, 10);
+    getAllUserPlayers().forEach(p => {
+      p.morale = clamp(p.morale - debtDrop, 10, 100);
+    });
+    G.newsLog.push({ year: G.year, week: G.week, text: `🚨 CRISE FINANCEIRA: Caixa negativo (${fmtMoneyFull(G.cash)})! Elenco perdeu -${debtDrop}% de moral por atraso salarial e segue na lista de venda.` });
+  }
 
   // Stamina, química semanal, contratos e queda de atributos por moral baixa / má fase
   G.declineAlerts = [];
@@ -3071,7 +3204,7 @@ function advanceWeek() {
   // AI Offers for listed players: Demanda Real + Caixa Real + Trava Anti-Flip de Free Agent + Valorização por Desempenho
   G.pendingOffers = [];
   const awNow = curAbsWeek();
-  getAllUserPlayers().filter(p => p.listed).forEach(p => {
+  getAllUserPlayers().filter(p => isPlayerListedForSale(p)).forEach(p => {
     ensurePlayerCareerStats(p);
     const weeksAtClub = awNow - (p.joinedAbsWeek || 1);
     const mapsAtClub = p.mapsAtClub || 0;
@@ -3146,6 +3279,7 @@ function acceptOffer(idx) {
     G.bench = G.bench.filter(x => x.id !== of.playerId);
   }
   G.cash += of.amount;
+  logFinance('sales', of.amount);
   const msg = `💰 ${of.buyerName} comprou ${p.name} (OVR ${p.ovr}) de ${G.org.name} por ${fmtMoneyFull(of.amount)}.${chemNote}`;
   G.transferLog.push({ year: G.year, week: G.week, text: msg, buyerId: of.buyerId });
   G.pendingOffers.splice(idx, 1);
@@ -3165,7 +3299,7 @@ function renderRosterTab(el) {
   const chem = getUserChemistry();
   const chemSt = getChemStatus(chem);
 
-  let html = `<div class="card">
+  let html = renderDebtAlertBanner() + `<div class="card">
     <div class="flex-between">
       <div>
         <strong style="font-size:1.02rem">Gestão de Elenco (${totalCount}/8)</strong>
@@ -3286,7 +3420,7 @@ function renderPlayerCard(p, isStarter, slotIdx = -1) {
           <div class="flex gap-6 mt-6 flex-wrap">
             <span class="badge badge-blue">${p.role}</span>
             <span class="badge ${ageSt.badge}">${ageSt.label}</span>
-            ${p.listed ? '<span class="badge badge-amber">Listado</span>' : ''}${(p.transferLockWeeks > 0 && !p.listed) ? `<span class="badge badge-gray">🔒 ${p.transferLockWeeks}s</span>` : ''}
+            ${isInDebt() ? '<span class="badge badge-red">🚨 Listado (Dívida)</span>' : p.listed ? '<span class="badge badge-amber">Listado</span>' : ''}${(p.transferLockWeeks > 0 && !p.listed && !isInDebt()) ? `<span class="badge badge-gray">🔒 ${p.transferLockWeeks}s</span>` : ''}
             ${lowMorale ? '<span class="badge badge-red">⚠️ Moral Baixa</span>' : ''}${(ageSt.growthMult > 0 && getTeamEnvXpMult(p, getUserOvr()) > 1) ? `<span class="badge badge-purple">🚀 Mentoria ${getTeamEnvXpMult(p, getUserOvr())}x</span>` : ''}
           </div>
         </div>
@@ -3312,7 +3446,7 @@ function renderPlayerCard(p, isStarter, slotIdx = -1) {
     <div class="flex gap-6 flex-wrap">
       <button class="${isSel ? 'btn-primary' : 'btn-secondary'} btn-xs" style="flex:1" onclick="handleSwapClick('${p.id}')">${isSel ? 'Sel. ✓' : '⇄ Trocar'}</button>
       ${isStarter && G.bench.length ? `<button class="btn-secondary btn-xs" onclick="moveToBench('${p.id}')">↓ Banco</button>` : ''}
-      <button class="${p.listed ? 'btn-amber-soft' : 'btn-secondary'} btn-xs" onclick="toggleListPlayer('${p.id}')">${p.listed ? '🏷️ Deslistar' : 'Listar'}</button>
+      ${isInDebt() ? `<button class="btn-red btn-xs" disabled title="Regularize o caixa para remover da lista">🔒 À Venda (Dívida)</button>` : `<button class="${p.listed ? 'btn-amber-soft' : 'btn-secondary'} btn-xs" onclick="toggleListPlayer('${p.id}')">${p.listed ? '🏷️ Deslistar' : 'Listar'}</button>`}
       <button class="btn-secondary btn-xs" onclick="renewContract('${p.id}')">Renovar (+${getRenewalRaisePct(p.ovr)}% | ${getRenewalBonusWeeks(p.ovr)}s)</button>
       <button class="btn-red btn-xs" onclick="releasePlayer('${p.id}')">Desligar (-${fmtMoney(relCost)})</button>
     </div>
@@ -3339,6 +3473,7 @@ function moveToBench(id) {
   saveGame(); renderCurrentTab();
 }
 function toggleListPlayer(id) {
+  if (isInDebt()) return showToast('Caixa negativo! Não é possível retirar jogadores da lista de venda até quitar a dívida.');
   const p = getAllUserPlayers().find(x => x.id === id);
   if (p) { p.listed = !p.listed; saveGame(); renderCurrentTab(); }
 }
@@ -3350,6 +3485,7 @@ function renewContract(id) {
     return showToast(`Caixa insuficiente! ${p.name} pede ${info.bonusWeeks} sem de luvas (${fmtMoneyFull(info.signBonus)}).`);
   }
   G.cash -= info.signBonus;
+  logFinance('buys', info.signBonus);
   p.negotiatedSalary = info.newSal;
   p.salaryMult = (p.salaryMult || 1.0) * (1 + info.raisePct / 100);
   p.salary = info.newSal;
@@ -3366,6 +3502,7 @@ function releasePlayer(id) {
   const cost = getReleaseCost(p);
   if (G.cash < cost) return showToast(`Caixa insuficiente para pagar rescisão (${fmtMoneyFull(cost)}).`);
   G.cash -= cost;
+  logFinance('buys', cost);
   let extra = '';
   if (inS !== -1) {
     removeStarterAtSlot(inS);
@@ -3683,7 +3820,7 @@ function buyPlayer(pid, teamTag) {
     if (interest.level === 'LOW') return showToast(interest.reason);
     if (interest.level === 'MED' && Math.random() < 0.65) return showToast('Negociação recusada: ' + interest.reason);
     if (G.cash < cost) return showToast('Caixa insuficiente.');
-    G.cash -= cost; G.freeAgents.splice(idx, 1); player.signedFromFA = true;
+    G.cash -= cost; logFinance('buys', cost); G.freeAgents.splice(idx, 1); player.signedFromFA = true;
   } else {
     const club = G.aiTeams.find(t => t.tag === teamTag);
     if (!club) return;
@@ -3697,7 +3834,7 @@ function buyPlayer(pid, teamTag) {
     if (interest.level === 'MED' && Math.random() < 0.65) return showToast('Negociação recusada: ' + interest.reason);
     cost = getBuyoutCost(player);
     if (G.cash < cost) return showToast(`Caixa insuficiente (Valor: ${fmtMoneyFull(cost)}).`);
-    G.cash -= cost; club.cash += cost; origin = `[${club.tag}] ${club.name}`; player.signedFromFA = false;
+    G.cash -= cost; logFinance('buys', cost); club.cash += cost; origin = `[${club.tag}] ${club.name}`; player.signedFromFA = false;
     // Registrar clube anterior para impedir que recompre este mesmo jogador do usuário
     if (!Array.isArray(player.noBuybackTags)) player.noBuybackTags = [];
     if (!player.noBuybackTags.includes(club.tag)) player.noBuybackTags.push(club.tag);
@@ -3744,6 +3881,7 @@ function renderRankingTab(el) {
   let html = `<div class="subtab-bar">
     <button class="subtab-btn ${rankingSubTab==='teams'?'active':''}" onclick="setRankingSubTab('teams')">🏆 Ranking Equipes</button>
     <button class="subtab-btn ${rankingSubTab==='players'?'active':''}" onclick="setRankingSubTab('players')">📊 Estatísticas Jogadores</button>
+    <button class="subtab-btn ${rankingSubTab==='finances'?'active':''}" onclick="setRankingSubTab('finances')">💰 Finanças</button>
   </div>`;
 
   if (rankingSubTab === 'teams') {
@@ -3777,6 +3915,23 @@ function renderRankingTab(el) {
       renderLineChart('rank-evo-chart', rh.map(x => x.label), rh.map(x => x.rank), {
         label: 'Posição HLTV', color: '#38bdf8', fill: 'rgba(56,189,248,0.16)',
         reverse: true, min: 1, max: 43, tickFmt: v => '#' + v
+      });
+    }, 20);
+    return;
+  }
+
+  if (rankingSubTab === 'finances') {
+    html += renderDebtAlertBanner();
+    html += `<div class="card">
+      <div class="flex-between mb-6"><h3>Fluxo de Caixa ($)</h3><span class="badge ${isInDebt() ? 'badge-red' : 'badge-green'}">${fmtMoneyFull(G.cash)}</span></div>
+      <div class="chart-box"><canvas id="rank-cash-chart"></canvas></div>
+    </div>`;
+    html += renderWeeklyFinancesCard();
+    el.innerHTML = html;
+    setTimeout(() => {
+      const ch = G.cashHistory || [];
+      renderLineChart('rank-cash-chart', ch.map(x => x.label), ch.map(x => x.cash), {
+        label: 'Caixa ($)', color: isInDebt() ? '#ef4444' : '#22c55e', fill: isInDebt() ? 'rgba(239,68,68,0.16)' : 'rgba(34,197,94,0.16)', tickFmt: v => fmtMoney(v)
       });
     }, 20);
     return;
@@ -3993,22 +4148,30 @@ function renderHistoryTab(el) {
       });
     }
   } else if (historySubTab === 'charts') {
-    html += `<div class="card">
-      <div class="flex-between mb-6"><h3>Fluxo de Caixa ($)</h3><span class="badge badge-green">${fmtMoneyFull(G.cash)}</span></div>
-      <div class="chart-box"><canvas id="cash-evo-chart"></canvas></div>
-    </div>
-    <div class="card">
-      <div class="flex-between mb-6"><h3>Evolução de Pontos HLTV (52 Semanas)</h3><span class="badge badge-amber">${getUserPoints()} pts</span></div>
-      <div class="chart-box"><canvas id="pts-evo-chart"></canvas></div>
+    html += `<div class="subtab-bar">
+      <button class="subtab-btn ${chartsSubTab==='overview'?'active':''}" onclick="setChartsSubTab('overview')">📈 Evolução (Caixa & Pontos)</button>
+      <button class="subtab-btn ${chartsSubTab==='finances'?'active':''}" onclick="setChartsSubTab('finances')">💰 Finanças Semana a Semana</button>
     </div>`;
+    if (chartsSubTab === 'finances') {
+      html += renderDebtAlertBanner() + renderWeeklyFinancesCard();
+    } else {
+      html += `<div class="card">
+        <div class="flex-between mb-6"><h3>Fluxo de Caixa ($)</h3><span class="badge ${isInDebt() ? 'badge-red' : 'badge-green'}">${fmtMoneyFull(G.cash)}</span></div>
+        <div class="chart-box"><canvas id="cash-evo-chart"></canvas></div>
+      </div>
+      <div class="card">
+        <div class="flex-between mb-6"><h3>Evolução de Pontos HLTV (52 Semanas)</h3><span class="badge badge-amber">${getUserPoints()} pts</span></div>
+        <div class="chart-box"><canvas id="pts-evo-chart"></canvas></div>
+      </div>`;
+    }
   }
   el.innerHTML = html;
-  if (historySubTab === 'charts') {
+  if (historySubTab === 'charts' && chartsSubTab === 'overview') {
     setTimeout(() => {
       const ch = G.cashHistory || [];
       const rh = G.rankHistory || [];
       renderLineChart('cash-evo-chart', ch.map(x => x.label), ch.map(x => x.cash), {
-        label: 'Caixa ($)', color: '#22c55e', fill: 'rgba(34,197,94,0.16)', tickFmt: v => fmtMoney(v)
+        label: 'Caixa ($)', color: isInDebt() ? '#ef4444' : '#22c55e', fill: isInDebt() ? 'rgba(239,68,68,0.16)' : 'rgba(34,197,94,0.16)', tickFmt: v => fmtMoney(v)
       });
       renderLineChart('pts-evo-chart', rh.map(x => x.label), rh.map(x => x.pts), {
         label: 'Pontos HLTV', color: '#f59e0b', fill: 'rgba(245,158,11,0.16)', min: 0
@@ -4016,6 +4179,7 @@ function renderHistoryTab(el) {
     }, 20);
   }
 }
+function setChartsSubTab(s) { chartsSubTab = s; renderCurrentTab(); }
 function setHistorySubTab(s) { historySubTab = s; renderCurrentTab(); }
 
 /* =========================================================
@@ -4537,6 +4701,7 @@ function finishSeries() {
       t.wonTournament = true; t.userRecordedInGlobal = true;
       const orgShare = Math.round((t.prize + (t.tier === 'MAJOR' ? 350000 : 0)) * 0.5);
       G.cash += orgShare;
+      logFinance('prize', orgShare);
       G.pointsHistory.push({ absWeek: aw, year: G.year, week: G.week, event: t.name, pts: t.pts });
       if (t.tier === 'MAJOR') G.titles.major++;
       else if (t.tier === 'TS') G.titles.ts++;
@@ -4557,6 +4722,7 @@ function finishSeries() {
     const prize = Math.round(t.prize * stage.prizeMult * 0.5);
     const pts = Math.round(t.pts * stage.ptsMult);
     G.cash += prize;
+    logFinance('prize', prize);
     G.pointsHistory.push({ absWeek: aw, year: G.year, week: G.week, event: t.name, pts });
     G.lossStreak = (G.lossStreak || 0) + 1;
     const elimMoraleDrop = t.stage === 0 ? 6 : t.stage === 1 ? 4 : 2;
