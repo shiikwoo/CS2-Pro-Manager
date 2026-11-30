@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>CS2 Pro Manager v24</title>
+<title>CS2 Pro Manager v25</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -714,7 +714,7 @@ const SafeStorage = (() => {
     remove(k) { try { window.localStorage.removeItem(k); } catch (e) { delete mem[k]; } }
   };
 })();
-const SAVE_KEY = 'cs2_pro_manager_save_v24';
+const SAVE_KEY = 'cs2_pro_manager_save_v25';
 
 /* =========================================================
    2. CONSTANTS & 2026 PRO DATABASE (CLEAR TIER GAP)
@@ -1675,6 +1675,7 @@ function sanitizeAllPlayerIds() {
     });
   });
   G.nextPid = maxNum + 10;
+  G.aiTeams.forEach(ai => optimizeAILineup(ai));
   ensurePairChem();
   ensureFinanceLedger();
 }
@@ -2106,6 +2107,157 @@ function getUserOvr() {
   if (!active.length) return 50;
   return Math.round(active.reduce((s, v) => s + v, 0) / active.length);
 }
+
+/* =========================================================
+   V25: AI BEST LINEUP OPTIMIZER & STD-DEV NEED ANALYZER
+   ========================================================= */
+function calcAIEffectiveOvr(ai) {
+  if (!ai || !ai.players || !ai.players.length) return 50;
+  let sum = 0;
+  for (let i = 0; i < ai.players.length; i++) {
+    sum += getSlotPenaltyInfo(ai.players[i], i).effOvr;
+  }
+  return Math.round(sum / ai.players.length);
+}
+
+function optimizeAILineup(ai) {
+  if (!ai) return;
+  const rawPool = [...(ai.players || []), ...(ai.bench || [])].filter(Boolean);
+  // Deduplicar por ID
+  const seen = new Set();
+  const pool = [];
+  rawPool.forEach(p => {
+    if (!seen.has(p.id)) { seen.add(p.id); pool.push(p); }
+  });
+  if (pool.length < 5) return;
+
+  // Se o elenco tiver até 10 jogadores, busca combinatória EXATA pelo Best Lineup global!
+  // Maximiza soma do OVR Efetivo nos 5 slots fixos + bônus de desempate para função natural
+  let bestAssign = null;
+  let bestScore = -1;
+
+  if (pool.length <= 10) {
+    const used = new Array(pool.length).fill(false);
+    const cur = new Array(5);
+    const dfs = (slotIdx, accScore) => {
+      if (slotIdx === 5) {
+        if (accScore > bestScore) {
+          bestScore = accScore;
+          bestAssign = cur.slice();
+        }
+        return;
+      }
+      for (let i = 0; i < pool.length; i++) {
+        if (used[i]) continue;
+        const p = pool[i];
+        const info = getSlotPenaltyInfo(p, slotIdx);
+        // Prioriza OVR efetivo (peso 100) e usa função natural (+18) + OVR bruto (+1) como desempate
+        const slotScore = info.effOvr * 100 + (info.outOfPos ? 0 : 18) + p.ovr;
+        used[i] = true;
+        cur[slotIdx] = p;
+        dfs(slotIdx + 1, accScore + slotScore);
+        used[i] = false;
+      }
+    };
+    dfs(0, 0);
+  } else {
+    // Fallback guloso para elencos muito grandes
+    const rem = pool.slice();
+    bestAssign = new Array(5);
+    for (let s = 0; s < 5; s++) {
+      let bestI = 0, bestS = -1;
+      for (let i = 0; i < rem.length; i++) {
+        const info = getSlotPenaltyInfo(rem[i], s);
+        const sc = info.effOvr * 100 + (info.outOfPos ? 0 : 18) + rem[i].ovr;
+        if (sc > bestS) { bestS = sc; bestI = i; }
+      }
+      bestAssign[s] = rem.splice(bestI, 1)[0];
+    }
+  }
+
+  const starterIds = new Set(bestAssign.map(p => p.id));
+  ai.players = bestAssign;
+  ai.bench = pool.filter(p => !starterIds.has(p.id)).sort((a, b) => b.ovr - a.ovr);
+
+  // Titulares NUNCA ficam listados como excedentes
+  ai.players.forEach(p => {
+    p.teamTag = ai.tag;
+    p.listed = false;
+    recalcPlayerMetrics(p);
+  });
+
+  // Banco: lista automaticamente excedentes claros (ou se banco >= 2)
+  ai.bench.forEach((p, idx) => {
+    p.teamTag = ai.tag;
+    const slotIdx = ROLES.indexOf(p.role);
+    const starterInRole = slotIdx !== -1 ? ai.players[slotIdx] : null;
+    const clearlyBehind = starterInRole && starterInRole.role === p.role && starterInRole.ovr >= p.ovr + 2;
+    p.listed = Boolean(clearlyBehind || ai.bench.length >= 2 || idx >= 1);
+    recalcPlayerMetrics(p);
+  });
+
+  ai.ovr = calcAIEffectiveOvr(ai);
+}
+
+function getAICoreOvr(ai, excludeIdx = -1) {
+  const others = ai.players
+    .map((p, i) => ({ p, i, eff: getSlotPenaltyInfo(p, i).effOvr }))
+    .filter(x => x.i !== excludeIdx);
+  const othersAvg = others.length ? Math.round(others.reduce((s, x) => s + x.eff, 0) / others.length) : ai.ovr;
+  const savedTarget = (ai.slotTargetOvr && excludeIdx >= 0) ? (ai.slotTargetOvr[excludeIdx] || 0) : 0;
+  return Math.max(ai.ovr, othersAvg, savedTarget);
+}
+
+function analyzeAIRosterNeeds(ai) {
+  if (!ai.slotTargetOvr) ai.slotTargetOvr = {};
+  const effs = ai.players.map((p, i) => getSlotPenaltyInfo(p, i).effOvr);
+  const mean = effs.reduce((s, v) => s + v, 0) / 5;
+  const variance = effs.reduce((s, v) => s + Math.pow(v - mean, 2), 0) / 5;
+  const stdDev = Math.sqrt(variance);
+
+  const hasImprovised = ai.players.some((p, i) => p.role !== ROLES[i]);
+  const isLeveled = !hasImprovised && stdDev < 0.8;
+
+  const needs = ai.players.map((p, i) => {
+    const effOvr = effs[i];
+    const improvised = p.role !== ROLES[i];
+    const zScore = stdDev > 0.001 ? (effOvr - mean) / stdDev : 0;
+    const coreOvr = getAICoreOvr(ai, i);
+    const targetOvr = Math.max(ai.slotTargetOvr[i] || 0, coreOvr);
+    const deficit = targetOvr - effOvr;
+
+    // Prioridade estatística: improviso > desvio padrão negativo (Z-score) > déficit do alvo/estrela perdida
+    let priorityScore = 0;
+    if (improvised) priorityScore += 120 + Math.max(0, deficit * 2);
+    if (zScore < 0) priorityScore += (-zScore) * 30;
+    if (deficit > 0) priorityScore += deficit * 2.2;
+
+    const urgent = improvised || zScore <= -0.75 || deficit >= 6;
+    return {
+      weakIdx: i,
+      weak: p,
+      effOvr,
+      neededRole: ROLES[i],
+      targetOvr,
+      improvised,
+      zScore: Number(zScore.toFixed(2)),
+      mean: Number(mean.toFixed(1)),
+      stdDev: Number(stdDev.toFixed(2)),
+      priorityScore,
+      urgent
+    };
+  });
+
+  if (isLeveled) {
+    // Elenco totalmente nivelado: ordem aleatória focando em subir o overall geral
+    needs.sort(() => Math.random() - 0.5);
+  } else {
+    // Ordena da posição mais carente (menor Z-score / improvisada) até a mais forte
+    needs.sort((a, b) => (b.priorityScore - a.priorityScore) || (a.effOvr - b.effOvr));
+  }
+  return { mean, stdDev, isLeveled, hasImprovised, queue: needs, primary: needs[0] };
+}
+
 function getWeeklyPayroll() {
   return getActiveStarters().reduce((s, p) => s + p.salary, 0) + G.bench.reduce((s, p) => s + Math.round(p.salary * 0.5), 0);
 }
@@ -2316,7 +2468,7 @@ function simulateAIEcosystemForWeek() {
       }
       recalcPlayerMetrics(p);
     });
-    ai.ovr = Math.round(ai.players.reduce((s, p) => s + p.ovr, 0) / 5);
+    optimizeAILineup(ai);
   });
 
   const shuffleActive = isShuffleWindow(G.week);
@@ -2326,41 +2478,7 @@ function simulateAIEcosystemForWeek() {
     return idx !== -1 ? idx + 1 : 35;
   };
 
-  // Força real do núcleo da equipe ignorando um buraco temporário (ex: newgen 55 após perda de estrela)
-  const getAICoreOvr = (ai, excludeIdx = -1) => {
-    const others = ai.players.filter((_, i) => i !== excludeIdx);
-    const othersAvg = others.length ? Math.round(others.reduce((s, p) => s + p.ovr, 0) / others.length) : ai.ovr;
-    const savedTarget = (ai.slotTargetOvr && excludeIdx >= 0) ? (ai.slotTargetOvr[excludeIdx] || 0) : 0;
-    return Math.max(ai.ovr, othersAvg, savedTarget);
-  };
-
-  // Detector de carências de um time da IA: prioriza posição improvisada ou maior buraco em relação ao núcleo/jogador perdido
-  const detectAINeed = (ai) => {
-    if (!ai.slotTargetOvr) ai.slotTargetOvr = {};
-    // 1. Posição improvisada (jogador fora da função correta do slot, ex: Entry Fragger no slot de IGL)
-    for (let i = 0; i < ai.players.length; i++) {
-      if (ai.players[i].role !== ROLES[i]) {
-        const targetOvr = Math.max(ai.slotTargetOvr[i] || 0, getAICoreOvr(ai, i));
-        return { weakIdx: i, weak: ai.players[i], neededRole: ROLES[i], targetOvr, improvised: true, urgent: true };
-      }
-    }
-    // 2. Maior déficit de OVR considerando o nível do jogador perdido (slotTargetOvr) ou do núcleo
-    let bestIdx = 0;
-    let bestGap = -999;
-    for (let i = 0; i < ai.players.length; i++) {
-      const target = Math.max(ai.slotTargetOvr[i] || 0, getAICoreOvr(ai, i));
-      const gap = target - ai.players[i].ovr;
-      if (gap > bestGap || (gap === bestGap && ai.players[i].ovr < ai.players[bestIdx].ovr)) {
-        bestGap = gap;
-        bestIdx = i;
-      }
-    }
-    const weak = ai.players[bestIdx];
-    const targetOvr = Math.max(ai.slotTargetOvr[bestIdx] || 0, getAICoreOvr(ai, bestIdx));
-    return { weakIdx: bestIdx, weak, neededRole: ROLES[bestIdx], targetOvr, improvised: false, urgent: bestGap >= 5 };
-  };
-
-  // 3A. AI Poaching User's Starters via Buyout (sempre na função exata da carência e avaliando força real do clube!)
+  // 3A. AI Poaching User's Starters via Buyout (usando fila priorizada por desvio padrão + Best Lineup!)
   G.poachAlerts = [];
   const activeStarterIndices = G.starters.map((p, i) => p ? i : -1).filter(i => i !== -1);
   const poachChance = shuffleActive ? 0.32 : 0.18;
@@ -2368,194 +2486,215 @@ function simulateAIEcosystemForWeek() {
     const topAIs = G.aiTeams.filter(t => t.tier === 'TS' || t.tier === 'T1');
     const buyer = topAIs[rand(0, topAIs.length - 1)];
     if (buyer) {
-      const need = detectAINeed(buyer);
+      const analysis = analyzeAIRosterNeeds(buyer);
       const buyerRank = getAIRank(buyer.id);
-      const buyerEffOvr = getAICoreOvr(buyer, need.weakIdx);
-      const canBuyFromUser = (pl) => {
-        if (!pl) return false;
-        if (pl.role !== need.neededRole) return false; // Função EXATA obrigatória!
-        if (isTransferLocked(pl)) return false; // Respeita trava de 5 semanas!
-        if (pl.noBuybackTags && pl.noBuybackTags.includes(buyer.tag)) return false;
-        const intr = getClubInterestForPlayer(pl, buyerRank, buyerEffOvr, false);
-        return intr.level === 'HIGH';
-      };
-      const targetIdx = G.starters.findIndex(p => canBuyFromUser(p) && (need.improvised || p.ovr >= need.weak.ovr + 1) && p.ovr >= need.targetOvr - 6);
-      if (targetIdx !== -1) {
-        const p = G.starters[targetIdx];
-        const buyout = getBuyoutCost(p);
-        if (buyer.cash >= buyout) {
-          buyer.cash = Math.max(15000, buyer.cash - buyout);
-          G.cash += buyout;
-          logFinance('sales', buyout);
-          const sub = removeStarterAtSlot(targetIdx);
+      const needsToCheck = analysis.isLeveled ? analysis.queue.slice(0, 2) : analysis.queue.filter(n => n.urgent || n.zScore < 0).slice(0, 2);
+      if (!needsToCheck.length) needsToCheck.push(analysis.primary);
 
-          const replaced = buyer.players[need.weakIdx];
-          replaced.teamTag = buyer.tag; replaced.listed = true;
-          buyer.bench.push(replaced);
-          p.teamTag = buyer.tag; p.contractWeeks = rand(44, 54); p.listed = false; recordClubHistory(p, buyer.tag);
-          p.transferLockWeeks = 5; // Trava de 5 semanas!
-          recalcPlayerMetrics(p);
-          buyer.players[need.weakIdx] = p;
-          if (!buyer.slotTargetOvr) buyer.slotTargetOvr = {};
-          buyer.slotTargetOvr[need.weakIdx] = Math.max(buyer.slotTargetOvr[need.weakIdx] || 0, p.ovr);
-          buyer.ovr = Math.round(buyer.players.reduce((s, x) => s + x.ovr, 0) / 5);
+      for (const need of needsToCheck) {
+        const buyerEffOvr = getAICoreOvr(buyer, need.weakIdx);
+        const canBuyFromUser = (pl) => {
+          if (!pl) return false;
+          if (pl.role !== need.neededRole) return false; // Função EXATA obrigatória!
+          if (isTransferLocked(pl)) return false;
+          if (pl.noBuybackTags && pl.noBuybackTags.includes(buyer.tag)) return false;
+          const intr = getClubInterestForPlayer(pl, buyerRank, buyerEffOvr, false);
+          return intr.level === 'HIGH';
+        };
+        const targetIdx = G.starters.findIndex(p => canBuyFromUser(p) && (need.improvised || p.ovr >= need.effOvr + 2) && p.ovr >= need.targetOvr - 5);
+        if (targetIdx !== -1) {
+          const p = G.starters[targetIdx];
+          const buyout = getBuyoutCost(p);
+          if (buyer.cash >= buyout) {
+            buyer.cash = Math.max(15000, buyer.cash - buyout);
+            G.cash += buyout;
+            logFinance('sales', buyout);
+            const sub = removeStarterAtSlot(targetIdx);
 
-          const subNote = sub
-            ? `${sub.name} assumiu o slot ${ROLES[targetIdx]}.`
-            : `Sem reservas: o slot ${ROLES[targetIdx]} ficou VAZIO!`;
-          const msg = `🚨 MULTA PAGA! [${buyer.tag}] ${buyer.name} pagou ${fmtMoneyFull(buyout)} e tirou ${getFlagEmoji(p.nat)} ${p.name} (OVR ${p.ovr}, ${p.role})! ${subNote}`;
-          G.poachAlerts.push(msg);
-          G.transferLog.push({ year: G.year, week: G.week, text: msg, buyerId: buyer.id });
-          G.newsLog.push({ year: G.year, week: G.week, text: msg });
+            const replaced = buyer.players[need.weakIdx];
+            replaced.teamTag = buyer.tag;
+            buyer.bench.push(replaced);
+            p.teamTag = buyer.tag; p.contractWeeks = rand(44, 54); p.listed = false; recordClubHistory(p, buyer.tag);
+            p.transferLockWeeks = 5;
+            recalcPlayerMetrics(p);
+            buyer.players[need.weakIdx] = p;
+            if (!buyer.slotTargetOvr) buyer.slotTargetOvr = {};
+            buyer.slotTargetOvr[need.weakIdx] = Math.max(buyer.slotTargetOvr[need.weakIdx] || 0, p.ovr);
+            optimizeAILineup(buyer);
+
+            const subNote = sub
+              ? `${sub.name} assumiu o slot ${ROLES[targetIdx]}.`
+              : `Sem reservas: o slot ${ROLES[targetIdx]} ficou VAZIO!`;
+            const msg = `🚨 MULTA PAGA! [${buyer.tag}] ${buyer.name} pagou ${fmtMoneyFull(buyout)} e tirou ${getFlagEmoji(p.nat)} ${p.name} (OVR ${p.ovr}, ${p.role})! ${subNote}`;
+            G.poachAlerts.push(msg);
+            G.transferLog.push({ year: G.year, week: G.week, text: msg, buyerId: buyer.id });
+            G.newsLog.push({ year: G.year, week: G.week, text: msg });
+            break;
+          }
         }
       }
     }
   }
 
-  // Helper para transferências IA -> IA (Função EXATA + Nível do jogador perdido/núcleo + Trava 5s + Interesse Realista)
+  // Helper para transferências IA -> IA (Priorização por Desvio Padrão / Z-Score + Best Lineup!)
   const executeAIToAITransfer = (buyer, isUrgent = false) => {
-    const need = detectAINeed(buyer);
+    optimizeAILineup(buyer);
+    const analysis = analyzeAIRosterNeeds(buyer);
     const buyerRank = getAIRank(buyer.id);
-    const buyerEffOvr = getAICoreOvr(buyer, need.weakIdx);
     const sellers = G.aiTeams.filter(t => t.id !== buyer.id).sort(() => Math.random() - 0.5);
-    const candidates = [];
 
-    for (let s = 0; s < sellers.length; s++) {
-      const seller = sellers[s];
-      const checkPool = [
-        ...seller.players.map((p, idx) => ({ p, idx, fromBench: false })),
-        ...seller.bench.map((p, idx) => ({ p, idx, fromBench: true }))
-      ];
-      for (const item of checkPool) {
-        const cand = item.p;
-        if (isTransferLocked(cand)) continue; // Trava de 5 semanas!
-        // REGRA RÍGIDA DE POSIÇÃO: nunca contratar jogador de função diferente da vaga carente!
-        if (cand.role !== need.neededRole) continue;
-        // Precisa melhorar o slot atual (ou corrigir improviso com jogador compatível)
-        if (!need.improvised && cand.ovr < need.weak.ovr + 2) continue;
-        if (need.improvised && cand.ovr < Math.max(55, need.targetOvr - 12)) continue;
+    // Se o time for nivelado (σ < 0.8), tenta até 3 posições aleatórias; senão, percorre da mais carente para a menos carente
+    const slotsToTry = analysis.isLeveled
+      ? analysis.queue.slice(0, 3)
+      : analysis.queue.filter(n => n.urgent || n.zScore <= 0).slice(0, 3);
+    if (!slotsToTry.length) slotsToTry.push(analysis.primary);
 
-        const fee = getBuyoutCost(cand);
-        const canAfford = buyer.cash >= fee || (isUrgent && buyer.cash >= fee * 0.72);
-        if (!canAfford) continue;
+    for (const need of slotsToTry) {
+      const buyerEffOvr = getAICoreOvr(buyer, need.weakIdx);
+      const candidates = [];
 
-        // Interesse avaliado pela força REAL do clube (buyerEffOvr), não depreciada por um buraco temporário!
-        const intr = getClubInterestForPlayer(cand, buyerRank, buyerEffOvr, item.fromBench);
-        if (intr.level === 'LOW') continue;
-        if (intr.level === 'MED' && Math.random() < 0.50) continue;
-        candidates.push({ seller, candIdx: item.idx, fromBench: item.fromBench, cand, fee });
+      for (let s = 0; s < sellers.length; s++) {
+        const seller = sellers[s];
+        const checkPool = [
+          ...seller.players.map((p, idx) => ({ p, idx, fromBench: false })),
+          ...seller.bench.map((p, idx) => ({ p, idx, fromBench: true }))
+        ];
+        for (const item of checkPool) {
+          const cand = item.p;
+          if (isTransferLocked(cand)) continue;
+          if (cand.role !== need.neededRole) continue; // Função EXATA obrigatória!
+          if (!need.improvised && cand.ovr < need.effOvr + 2) continue;
+          if (need.improvised && cand.ovr < Math.max(55, need.targetOvr - 12)) continue;
+
+          const fee = getBuyoutCost(cand);
+          const canAfford = buyer.cash >= fee || (isUrgent && buyer.cash >= fee * 0.72);
+          if (!canAfford) continue;
+
+          const intr = getClubInterestForPlayer(cand, buyerRank, buyerEffOvr, item.fromBench);
+          if (intr.level === 'LOW') continue;
+          if (intr.level === 'MED' && Math.random() < 0.50) continue;
+          candidates.push({ seller, candIdx: item.idx, fromBench: item.fromBench, cand, fee });
+        }
       }
-    }
 
-    if (!candidates.length) return false;
+      if (!candidates.length) continue;
 
-    // Priorizar jogadores no mesmo nível (ou melhor) do jogador perdido / núcleo do time
-    candidates.sort((a, b) => b.cand.ovr - a.cand.ovr);
-    const targetFloor = need.targetOvr - 4;
-    const eliteMatches = candidates.filter(c => c.cand.ovr >= targetFloor);
-    const poolToPick = eliteMatches.length ? eliteMatches : candidates;
-    // Em reposição urgente/estrela, escolhe entre os 2 melhores; em compras normais, entre os 3 melhores
-    const sliceSize = (isUrgent || need.urgent) ? Math.min(2, poolToPick.length) : Math.min(3, poolToPick.length);
-    const chosen = poolToPick[rand(0, sliceSize - 1)];
-    const { seller, candIdx, fromBench, cand: bought, fee } = chosen;
+      candidates.sort((a, b) => b.cand.ovr - a.cand.ovr);
+      const targetFloor = need.targetOvr - 4;
+      const eliteMatches = candidates.filter(c => c.cand.ovr >= targetFloor);
+      const poolToPick = eliteMatches.length ? eliteMatches : candidates;
+      const sliceSize = (isUrgent || need.urgent) ? Math.min(2, poolToPick.length) : Math.min(3, poolToPick.length);
+      const chosen = poolToPick[rand(0, sliceSize - 1)];
+      const { seller, candIdx, fromBench, cand: bought, fee } = chosen;
 
-    buyer.cash = Math.max(15000, buyer.cash - fee);
-    seller.cash += fee;
+      buyer.cash = Math.max(15000, buyer.cash - fee);
+      seller.cash += fee;
 
-    if (fromBench) {
-      seller.bench.splice(candIdx, 1);
-    } else {
-      if (!seller.slotTargetOvr) seller.slotTargetOvr = {};
-      seller.slotTargetOvr[candIdx] = Math.max(seller.slotTargetOvr[candIdx] || 0, bought.ovr);
-      const lostStrong = bought.ovr >= seller.ovr - 2;
-      // Prefere reserva da mesma função antes de gerar newgen
-      const sameRoleBenchIdx = seller.bench.findIndex(b => b.role === ROLES[candIdx]);
-      let sellerRep;
-      if (sameRoleBenchIdx !== -1) {
-        sellerRep = seller.bench.splice(sameRoleBenchIdx, 1)[0];
+      if (fromBench) {
+        seller.bench.splice(candIdx, 1);
       } else {
-        sellerRep = generateNewgen(50, 60);
-        sellerRep.role = ROLES[candIdx];
+        if (!seller.slotTargetOvr) seller.slotTargetOvr = {};
+        seller.slotTargetOvr[candIdx] = Math.max(seller.slotTargetOvr[candIdx] || 0, bought.ovr);
+        const lostStrong = bought.ovr >= seller.ovr - 2;
+        const sameRoleBenchIdx = seller.bench.findIndex(b => b.role === ROLES[candIdx]);
+        let sellerRep;
+        if (sameRoleBenchIdx !== -1) {
+          sellerRep = seller.bench.splice(sameRoleBenchIdx, 1)[0];
+        } else {
+          sellerRep = generateNewgen(50, 60);
+          sellerRep.role = ROLES[candIdx];
+        }
+        sellerRep.teamTag = seller.tag; sellerRep.contractWeeks = rand(36, 52); sellerRep.listed = false;
+        recordClubHistory(sellerRep, seller.tag); recalcPlayerMetrics(sellerRep);
+        seller.players[candIdx] = sellerRep;
+        if (lostStrong) seller.transferUrgency = Math.max(seller.transferUrgency || 0, 4);
       }
-      sellerRep.teamTag = seller.tag; sellerRep.contractWeeks = rand(36, 52); sellerRep.listed = false;
-      recordClubHistory(sellerRep, seller.tag); recalcPlayerMetrics(sellerRep);
-      seller.players[candIdx] = sellerRep;
-      seller.ovr = Math.round(seller.players.reduce((s, p) => s + p.ovr, 0) / 5);
-      if (lostStrong) seller.transferUrgency = Math.max(seller.transferUrgency || 0, 4);
+      optimizeAILineup(seller);
+
+      // Jogador substituído do comprador: vai para banco ou Free Agents (nunca desaparece!)
+      if (need.weak.ovr >= Math.max(68, buyerEffOvr - 12) && buyer.bench.length < 3) {
+        need.weak.teamTag = buyer.tag; recalcPlayerMetrics(need.weak);
+        buyer.bench.push(need.weak);
+      } else {
+        need.weak.teamTag = null; need.weak.contractWeeks = 0; need.weak.listed = false; need.weak.transferLockWeeks = 0; recalcPlayerMetrics(need.weak);
+        G.freeAgents.push(need.weak);
+      }
+
+      bought.teamTag = buyer.tag; bought.contractWeeks = rand(44, 54); bought.listed = false; recordClubHistory(bought, buyer.tag);
+      bought.transferLockWeeks = 5;
+      recalcPlayerMetrics(bought);
+      buyer.players[need.weakIdx] = bought;
+      if (!buyer.slotTargetOvr) buyer.slotTargetOvr = {};
+      buyer.slotTargetOvr[need.weakIdx] = Math.max(buyer.slotTargetOvr[need.weakIdx] || 0, bought.ovr);
+      optimizeAILineup(buyer);
+
+      const tagIcon = isUrgent ? '🔥' : '💼';
+      const msg = `${tagIcon} [${buyer.tag}] ${buyer.name} contratou ${getFlagEmoji(bought.nat)} ${bought.name} (${bought.role}, OVR ${bought.ovr}) de [${seller.tag}] ${seller.name} por ${fmtMoney(fee)}!`;
+      G.transferLog.push({ year: G.year, week: G.week, text: msg, buyerId: buyer.id });
+      G.newsLog.push({ year: G.year, week: G.week, text: msg });
+      return true;
     }
-
-    // Jogador substituído do comprador: vai para o banco (listado) se for forte, ou Free Agents (nunca desaparece!)
-    if (need.weak.ovr >= Math.max(68, buyerEffOvr - 12) && buyer.bench.length < 3) {
-      need.weak.teamTag = buyer.tag; need.weak.listed = true; recalcPlayerMetrics(need.weak);
-      buyer.bench.push(need.weak);
-    } else {
-      need.weak.teamTag = null; need.weak.contractWeeks = 0; need.weak.listed = false; need.weak.transferLockWeeks = 0; recalcPlayerMetrics(need.weak);
-      G.freeAgents.push(need.weak);
-    }
-
-    bought.teamTag = buyer.tag; bought.contractWeeks = rand(44, 54); bought.listed = false; recordClubHistory(bought, buyer.tag);
-    bought.transferLockWeeks = 5; // Trava de 5 semanas!
-    recalcPlayerMetrics(bought);
-    buyer.players[need.weakIdx] = bought;
-    if (!buyer.slotTargetOvr) buyer.slotTargetOvr = {};
-    buyer.slotTargetOvr[need.weakIdx] = Math.max(buyer.slotTargetOvr[need.weakIdx] || 0, bought.ovr);
-    buyer.ovr = Math.round(buyer.players.reduce((s, p) => s + p.ovr, 0) / 5);
-
-    const tagIcon = isUrgent ? '🔥' : '💼';
-    const msg = `${tagIcon} [${buyer.tag}] ${buyer.name} contratou ${getFlagEmoji(bought.nat)} ${bought.name} (${bought.role}, OVR ${bought.ovr}) de [${seller.tag}] ${seller.name} por ${fmtMoney(fee)}!`;
-    G.transferLog.push({ year: G.year, week: G.week, text: msg, buyerId: buyer.id });
-    G.newsLog.push({ year: G.year, week: G.week, text: msg });
-    return true;
+    return false;
   };
 
-  // Helper para IA contratar Free Agent (sempre na função EXATA da carência!)
+  // Helper para IA contratar Free Agent seguindo a fila de prioridades por Desvio Padrão
   const executeAIFreeAgentSigning = (ai) => {
     if (G.freeAgents.length < 3) return false;
-    const need = detectAINeed(ai);
+    optimizeAILineup(ai);
+    const analysis = analyzeAIRosterNeeds(ai);
     const aiRank = getAIRank(ai.id);
-    const aiEffOvr = getAICoreOvr(ai, need.weakIdx);
-    const validFAs = G.freeAgents
-      .map((fa, idx) => ({ fa, idx }))
-      .filter(({ fa }) => {
-        if (isTransferLocked(fa)) return false;
-        if (fa.role !== need.neededRole) return false; // Função EXATA obrigatória!
-        if (ai.cash < fa.salary * 2) return false;
-        if (!need.improvised && fa.ovr < need.weak.ovr + 1) return false;
-        if (need.improvised && fa.ovr < Math.max(55, need.targetOvr - 12)) return false;
-        const intr = getClubInterestForPlayer(fa, aiRank, aiEffOvr, false);
-        return intr.level !== 'LOW';
-      })
-      .sort((a, b) => b.fa.ovr - a.fa.ovr);
+    const slotsToTry = analysis.isLeveled
+      ? analysis.queue.slice(0, 3)
+      : analysis.queue.filter(n => n.urgent || n.zScore <= 0).slice(0, 3);
+    if (!slotsToTry.length) slotsToTry.push(analysis.primary);
 
-    if (!validFAs.length) return false;
-    const pick = validFAs[rand(0, Math.min(1, validFAs.length - 1))];
-    const signed = G.freeAgents.splice(pick.idx, 1)[0];
-    const fee = signed.salary * 2;
-    ai.cash = Math.max(10000, ai.cash - fee);
-    signed.teamTag = ai.tag; signed.contractWeeks = rand(36, 52); signed.listed = false; recordClubHistory(signed, ai.tag);
-    signed.transferLockWeeks = 5; // Trava de 5 semanas!
-    recalcPlayerMetrics(signed);
-    if (need.weak.ovr >= Math.max(68, aiEffOvr - 12) && ai.bench.length < 3) {
-      need.weak.teamTag = ai.tag; need.weak.listed = true; recalcPlayerMetrics(need.weak);
-      ai.bench.push(need.weak);
-    } else {
-      need.weak.teamTag = null; need.weak.contractWeeks = 0; need.weak.listed = false; need.weak.transferLockWeeks = 0; recalcPlayerMetrics(need.weak);
-      G.freeAgents.push(need.weak);
+    for (const need of slotsToTry) {
+      const aiEffOvr = getAICoreOvr(ai, need.weakIdx);
+      const validFAs = G.freeAgents
+        .map((fa, idx) => ({ fa, idx }))
+        .filter(({ fa }) => {
+          if (isTransferLocked(fa)) return false;
+          if (fa.role !== need.neededRole) return false;
+          if (ai.cash < fa.salary * 2) return false;
+          if (!need.improvised && fa.ovr < need.effOvr + 1) return false;
+          if (need.improvised && fa.ovr < Math.max(55, need.targetOvr - 12)) return false;
+          const intr = getClubInterestForPlayer(fa, aiRank, aiEffOvr, false);
+          return intr.level !== 'LOW';
+        })
+        .sort((a, b) => b.fa.ovr - a.fa.ovr);
+
+      if (!validFAs.length) continue;
+      const pick = validFAs[rand(0, Math.min(1, validFAs.length - 1))];
+      const signed = G.freeAgents.splice(pick.idx, 1)[0];
+      const fee = signed.salary * 2;
+      ai.cash = Math.max(10000, ai.cash - fee);
+      signed.teamTag = ai.tag; signed.contractWeeks = rand(36, 52); signed.listed = false; recordClubHistory(signed, ai.tag);
+      signed.transferLockWeeks = 5;
+      recalcPlayerMetrics(signed);
+      if (need.weak.ovr >= Math.max(68, aiEffOvr - 12) && ai.bench.length < 3) {
+        need.weak.teamTag = ai.tag; recalcPlayerMetrics(need.weak);
+        ai.bench.push(need.weak);
+      } else {
+        need.weak.teamTag = null; need.weak.contractWeeks = 0; need.weak.listed = false; need.weak.transferLockWeeks = 0; recalcPlayerMetrics(need.weak);
+        G.freeAgents.push(need.weak);
+      }
+      ai.players[need.weakIdx] = signed;
+      optimizeAILineup(ai);
+      const msg = `🔄 [${ai.tag}] ${ai.name} contratou ${getFlagEmoji(signed.nat)} ${signed.name} (OVR ${signed.ovr}, ${signed.role}) como Free Agent (luvas ${fmtMoney(fee)}) e liberou ${need.weak.name}.`;
+      G.transferLog.push({ year: G.year, week: G.week, text: msg, buyerId: ai.id });
+      G.newsLog.push({ year: G.year, week: G.week, text: msg });
+      return true;
     }
-    ai.players[need.weakIdx] = signed;
-    ai.ovr = Math.round(ai.players.reduce((s, p) => s + p.ovr, 0) / 5);
-    const msg = `🔄 [${ai.tag}] ${ai.name} contratou ${getFlagEmoji(signed.nat)} ${signed.name} (OVR ${signed.ovr}, ${signed.role}) como Free Agent (luvas ${fmtMoney(fee)}) e liberou ${need.weak.name}.`;
-    G.transferLog.push({ year: G.year, week: G.week, text: msg, buyerId: ai.id });
-    G.newsLog.push({ year: G.year, week: G.week, text: msg });
-    return true;
+    return false;
   };
 
-  // 3B.1 Urgent Replacements (clubes com urgência, posição improvisada ou buraco >= 10 OVR do núcleo!)
+  // 3B.1 Urgent Replacements (clubes com urgência, improviso ou outlier negativo no Z-score / déficit >= 8 OVR!)
   let urgentDone = 0;
   const maxUrgent = shuffleActive ? 8 : 5;
   G.aiTeams.forEach(ai => {
-    const need = detectAINeed(ai);
-    const hasBigHole = need.improvised || (need.targetOvr - need.weak.ovr) >= 10;
+    const analysis = analyzeAIRosterNeeds(ai);
+    const topNeed = analysis.primary;
+    const hasBigHole = topNeed.improvised || topNeed.zScore <= -1.1 || (topNeed.targetOvr - topNeed.effOvr) >= 8;
     if (((ai.transferUrgency || 0) > 0 || hasBigHole) && urgentDone < maxUrgent) {
       const boughtOk = executeAIToAITransfer(ai, true) || executeAIFreeAgentSigning(ai);
       if (boughtOk) {
@@ -2657,7 +2796,7 @@ function processAnnualAgingAndRetirements() {
         retirePlayerRecord(bp);
       }
     }
-    ai.ovr = Math.round(ai.players.reduce((s, p) => s + p.ovr, 0) / 5);
+    optimizeAILineup(ai);
   });
 
   for (let i = G.freeAgents.length - 1; i >= 0; i--) {
@@ -2680,7 +2819,7 @@ function openTeamModal(teamId) {
   const rank = getAllRankings().findIndex(r => r.id === ai.id) + 1;
 
   const renderMiniRow = (p) => `<tr>
-    <td>${getFlag(p.nat)} <strong class="clickable-team" onclick="closeTeamModal();openPlayerModal('${p.id}')">${p.name}</strong></td>
+    <td>${getFlag(p.nat)} <strong class="clickable-team" onclick="closeTeamModal();openPlayerModal('${p.id}')">${p.name}</strong>${p.listed ? ' <span class="badge badge-amber" style="font-size:0.58rem;padding:1px 4px">List.</span>' : ''}</td>
     <td><span class="badge badge-blue">${p.role}</span></td>
     <td>${p.age}a</td>
     <td><span class="ovr-pill ${getOvrTier(p.ovr).cls}">${p.ovr}</span></td>
@@ -3094,7 +3233,7 @@ function handleSaveFileUpload(ev) {
    ========================================================= */
 function saveGame() { if (!G) return; try { SafeStorage.set(SAVE_KEY, JSON.stringify(G)); } catch (e) {} }
 function loadGame() {
-  const raw = SafeStorage.get(SAVE_KEY) || SafeStorage.get('cs2_pro_manager_save_v23') || SafeStorage.get('cs2_pro_manager_save_v22') || SafeStorage.get('cs2_pro_manager_save_v21') || SafeStorage.get('cs2_pro_manager_save_v20') || SafeStorage.get('cs2_pro_manager_save_v19') || SafeStorage.get('cs2_pro_manager_save_v18') || SafeStorage.get('cs2_pro_manager_save_v17') || SafeStorage.get('cs2_pro_manager_save_v16') || SafeStorage.get('cs2_pro_manager_save_v15') || SafeStorage.get('cs2_pro_manager_save_v14') || SafeStorage.get('cs2_pro_manager_save_v13') || SafeStorage.get('cs2_pro_manager_save_v12') || SafeStorage.get('cs2_pro_manager_save_v11') || SafeStorage.get('cs2_pro_manager_save_v10') || SafeStorage.get('cs2_pro_manager_save_v9') || SafeStorage.get('cs2_pro_manager_save_v8') || SafeStorage.get('cs2_pro_manager_save_v7') || SafeStorage.get('cs2_pro_manager_save_v6') || SafeStorage.get('cs2_pro_manager_save_v5') || SafeStorage.get('cs2_pro_manager_save_v4');
+  const raw = SafeStorage.get(SAVE_KEY) || SafeStorage.get('cs2_pro_manager_save_v24') || SafeStorage.get('cs2_pro_manager_save_v23') || SafeStorage.get('cs2_pro_manager_save_v22') || SafeStorage.get('cs2_pro_manager_save_v21') || SafeStorage.get('cs2_pro_manager_save_v20') || SafeStorage.get('cs2_pro_manager_save_v19') || SafeStorage.get('cs2_pro_manager_save_v18') || SafeStorage.get('cs2_pro_manager_save_v17') || SafeStorage.get('cs2_pro_manager_save_v16') || SafeStorage.get('cs2_pro_manager_save_v15') || SafeStorage.get('cs2_pro_manager_save_v14') || SafeStorage.get('cs2_pro_manager_save_v13') || SafeStorage.get('cs2_pro_manager_save_v12') || SafeStorage.get('cs2_pro_manager_save_v11') || SafeStorage.get('cs2_pro_manager_save_v10') || SafeStorage.get('cs2_pro_manager_save_v9') || SafeStorage.get('cs2_pro_manager_save_v8') || SafeStorage.get('cs2_pro_manager_save_v7') || SafeStorage.get('cs2_pro_manager_save_v6') || SafeStorage.get('cs2_pro_manager_save_v5') || SafeStorage.get('cs2_pro_manager_save_v4');
   if (!raw) return false;
   try {
     const parsed = JSON.parse(raw);
@@ -3526,7 +3665,7 @@ function acceptOffer(idx) {
     } else {
       buyer.bench.push(p);
     }
-    buyer.ovr = Math.round(buyer.players.reduce((s, x) => s + x.ovr, 0) / 5);
+    optimizeAILineup(buyer);
   } else {
     // Fallback seguro caso o comprador não exista: vai para Free Agents
     p.teamTag = null; p.contractWeeks = 0; p.listed = false; p.transferLockWeeks = 0;
@@ -4216,7 +4355,7 @@ function buyPlayer(pid, teamTag) {
       rep.teamTag = club.tag; rep.contractWeeks = rand(26, 52); rep.listed = false;
       recordClubHistory(rep, club.tag); recalcPlayerMetrics(rep);
       club.players[idx] = rep;
-      club.ovr = Math.round(club.players.reduce((s, p) => s + p.ovr, 0) / 5);
+      optimizeAILineup(club);
       // Aumenta muito a probabilidade desse clube ir ao mercado repor com jogador do mesmo nível na função exata
       if (lostGoodPlayer) {
         club.transferUrgency = Math.max(club.transferUrgency || 0, 5);
