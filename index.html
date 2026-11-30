@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>CS2 Pro Manager v25</title>
+<title>CS2 Pro Manager v26</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -714,7 +714,7 @@ const SafeStorage = (() => {
     remove(k) { try { window.localStorage.removeItem(k); } catch (e) { delete mem[k]; } }
   };
 })();
-const SAVE_KEY = 'cs2_pro_manager_save_v25';
+const SAVE_KEY = 'cs2_pro_manager_save_v26';
 
 /* =========================================================
    2. CONSTANTS & 2026 PRO DATABASE (CLEAR TIER GAP)
@@ -2478,59 +2478,65 @@ function simulateAIEcosystemForWeek() {
     return idx !== -1 ? idx + 1 : 35;
   };
 
-  // 3A. AI Poaching User's Starters via Buyout (usando fila priorizada por desvio padrão + Best Lineup!)
+  // 3A. AI Poaching User's Starters via Buyout (até 2 clubes por semana, aceitando interesse HIGH e MED!)
   G.poachAlerts = [];
-  const activeStarterIndices = G.starters.map((p, i) => p ? i : -1).filter(i => i !== -1);
-  const poachChance = shuffleActive ? 0.32 : 0.18;
-  if (activeStarterIndices.length > 0 && Math.random() < poachChance) {
-    const topAIs = G.aiTeams.filter(t => t.tier === 'TS' || t.tier === 'T1');
-    const buyer = topAIs[rand(0, topAIs.length - 1)];
-    if (buyer) {
-      const analysis = analyzeAIRosterNeeds(buyer);
-      const buyerRank = getAIRank(buyer.id);
-      const needsToCheck = analysis.isLeveled ? analysis.queue.slice(0, 2) : analysis.queue.filter(n => n.urgent || n.zScore < 0).slice(0, 2);
-      if (!needsToCheck.length) needsToCheck.push(analysis.primary);
+  const poachChance = shuffleActive ? 0.35 : 0.22;
+  const topAIsPool = G.aiTeams.filter(t => t.tier === 'TS' || t.tier === 'T1').sort(() => Math.random() - 0.5);
+  const triedPoachIds = new Set();
 
-      for (const need of needsToCheck) {
-        const buyerEffOvr = getAICoreOvr(buyer, need.weakIdx);
-        const canBuyFromUser = (pl) => {
-          if (!pl) return false;
-          if (pl.role !== need.neededRole) return false; // Função EXATA obrigatória!
-          if (isTransferLocked(pl)) return false;
-          if (pl.noBuybackTags && pl.noBuybackTags.includes(buyer.tag)) return false;
-          const intr = getClubInterestForPlayer(pl, buyerRank, buyerEffOvr, false);
-          return intr.level === 'HIGH';
-        };
-        const targetIdx = G.starters.findIndex(p => canBuyFromUser(p) && (need.improvised || p.ovr >= need.effOvr + 2) && p.ovr >= need.targetOvr - 5);
-        if (targetIdx !== -1) {
-          const p = G.starters[targetIdx];
-          const buyout = getBuyoutCost(p);
-          if (buyer.cash >= buyout) {
-            buyer.cash = Math.max(15000, buyer.cash - buyout);
-            G.cash += buyout;
-            logFinance('sales', buyout);
-            const sub = removeStarterAtSlot(targetIdx);
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const activeStarterIndices = G.starters.map((p, i) => p ? i : -1).filter(i => i !== -1);
+    if (!activeStarterIndices.length) break;
+    if (Math.random() >= poachChance) continue;
 
-            const replaced = buyer.players[need.weakIdx];
-            replaced.teamTag = buyer.tag;
-            buyer.bench.push(replaced);
-            p.teamTag = buyer.tag; p.contractWeeks = rand(44, 54); p.listed = false; recordClubHistory(p, buyer.tag);
-            p.transferLockWeeks = 5;
-            recalcPlayerMetrics(p);
-            buyer.players[need.weakIdx] = p;
-            if (!buyer.slotTargetOvr) buyer.slotTargetOvr = {};
-            buyer.slotTargetOvr[need.weakIdx] = Math.max(buyer.slotTargetOvr[need.weakIdx] || 0, p.ovr);
-            optimizeAILineup(buyer);
+    const buyer = topAIsPool.find(t => !triedPoachIds.has(t.id));
+    if (!buyer) break;
+    triedPoachIds.add(buyer.id);
 
-            const subNote = sub
-              ? `${sub.name} assumiu o slot ${ROLES[targetIdx]}.`
-              : `Sem reservas: o slot ${ROLES[targetIdx]} ficou VAZIO!`;
-            const msg = `🚨 MULTA PAGA! [${buyer.tag}] ${buyer.name} pagou ${fmtMoneyFull(buyout)} e tirou ${getFlagEmoji(p.nat)} ${p.name} (OVR ${p.ovr}, ${p.role})! ${subNote}`;
-            G.poachAlerts.push(msg);
-            G.transferLog.push({ year: G.year, week: G.week, text: msg, buyerId: buyer.id });
-            G.newsLog.push({ year: G.year, week: G.week, text: msg });
-            break;
-          }
+    const analysis = analyzeAIRosterNeeds(buyer);
+    const buyerRank = getAIRank(buyer.id);
+    const needsToCheck = analysis.isLeveled ? analysis.queue.slice(0, 2) : analysis.queue.filter(n => n.urgent || n.zScore < 0).slice(0, 2);
+    if (!needsToCheck.length) needsToCheck.push(analysis.primary);
+
+    for (const need of needsToCheck) {
+      const buyerEffOvr = getAICoreOvr(buyer, need.weakIdx);
+      const canBuyFromUser = (pl) => {
+        if (!pl) return false;
+        if (pl.role !== need.neededRole) return false; // Função EXATA obrigatória!
+        if (isTransferLocked(pl)) return false;
+        if (pl.noBuybackTags && pl.noBuybackTags.includes(buyer.tag)) return false;
+        const intr = getClubInterestForPlayer(pl, buyerRank, buyerEffOvr, false);
+        return intr.level === 'HIGH' || intr.level === 'MED';
+      };
+      const targetIdx = G.starters.findIndex(p => canBuyFromUser(p) && (need.improvised || p.ovr >= need.effOvr + 2) && p.ovr >= need.targetOvr - 5);
+      if (targetIdx !== -1) {
+        const p = G.starters[targetIdx];
+        const buyout = getBuyoutCost(p);
+        if (buyer.cash >= buyout) {
+          buyer.cash = Math.max(15000, buyer.cash - buyout);
+          G.cash += buyout;
+          logFinance('sales', buyout);
+          const sub = removeStarterAtSlot(targetIdx);
+
+          const replaced = buyer.players[need.weakIdx];
+          replaced.teamTag = buyer.tag;
+          buyer.bench.push(replaced);
+          p.teamTag = buyer.tag; p.contractWeeks = rand(44, 54); p.listed = false; recordClubHistory(p, buyer.tag);
+          p.transferLockWeeks = 5;
+          recalcPlayerMetrics(p);
+          buyer.players[need.weakIdx] = p;
+          if (!buyer.slotTargetOvr) buyer.slotTargetOvr = {};
+          buyer.slotTargetOvr[need.weakIdx] = Math.max(buyer.slotTargetOvr[need.weakIdx] || 0, p.ovr);
+          optimizeAILineup(buyer);
+
+          const subNote = sub
+            ? `${sub.name} assumiu o slot ${ROLES[targetIdx]}.`
+            : `Sem reservas: o slot ${ROLES[targetIdx]} ficou VAZIO!`;
+          const msg = `🚨 MULTA PAGA! [${buyer.tag}] ${buyer.name} pagou ${fmtMoneyFull(buyout)} e tirou ${getFlagEmoji(p.nat)} ${p.name} (OVR ${p.ovr}, ${p.role})! ${subNote}`;
+          G.poachAlerts.push(msg);
+          G.transferLog.push({ year: G.year, week: G.week, text: msg, buyerId: buyer.id });
+          G.newsLog.push({ year: G.year, week: G.week, text: msg });
+          break;
         }
       }
     }
@@ -3233,7 +3239,7 @@ function handleSaveFileUpload(ev) {
    ========================================================= */
 function saveGame() { if (!G) return; try { SafeStorage.set(SAVE_KEY, JSON.stringify(G)); } catch (e) {} }
 function loadGame() {
-  const raw = SafeStorage.get(SAVE_KEY) || SafeStorage.get('cs2_pro_manager_save_v24') || SafeStorage.get('cs2_pro_manager_save_v23') || SafeStorage.get('cs2_pro_manager_save_v22') || SafeStorage.get('cs2_pro_manager_save_v21') || SafeStorage.get('cs2_pro_manager_save_v20') || SafeStorage.get('cs2_pro_manager_save_v19') || SafeStorage.get('cs2_pro_manager_save_v18') || SafeStorage.get('cs2_pro_manager_save_v17') || SafeStorage.get('cs2_pro_manager_save_v16') || SafeStorage.get('cs2_pro_manager_save_v15') || SafeStorage.get('cs2_pro_manager_save_v14') || SafeStorage.get('cs2_pro_manager_save_v13') || SafeStorage.get('cs2_pro_manager_save_v12') || SafeStorage.get('cs2_pro_manager_save_v11') || SafeStorage.get('cs2_pro_manager_save_v10') || SafeStorage.get('cs2_pro_manager_save_v9') || SafeStorage.get('cs2_pro_manager_save_v8') || SafeStorage.get('cs2_pro_manager_save_v7') || SafeStorage.get('cs2_pro_manager_save_v6') || SafeStorage.get('cs2_pro_manager_save_v5') || SafeStorage.get('cs2_pro_manager_save_v4');
+  const raw = SafeStorage.get(SAVE_KEY) || SafeStorage.get('cs2_pro_manager_save_v25') || SafeStorage.get('cs2_pro_manager_save_v24') || SafeStorage.get('cs2_pro_manager_save_v23') || SafeStorage.get('cs2_pro_manager_save_v22') || SafeStorage.get('cs2_pro_manager_save_v21') || SafeStorage.get('cs2_pro_manager_save_v20') || SafeStorage.get('cs2_pro_manager_save_v19') || SafeStorage.get('cs2_pro_manager_save_v18') || SafeStorage.get('cs2_pro_manager_save_v17') || SafeStorage.get('cs2_pro_manager_save_v16') || SafeStorage.get('cs2_pro_manager_save_v15') || SafeStorage.get('cs2_pro_manager_save_v14') || SafeStorage.get('cs2_pro_manager_save_v13') || SafeStorage.get('cs2_pro_manager_save_v12') || SafeStorage.get('cs2_pro_manager_save_v11') || SafeStorage.get('cs2_pro_manager_save_v10') || SafeStorage.get('cs2_pro_manager_save_v9') || SafeStorage.get('cs2_pro_manager_save_v8') || SafeStorage.get('cs2_pro_manager_save_v7') || SafeStorage.get('cs2_pro_manager_save_v6') || SafeStorage.get('cs2_pro_manager_save_v5') || SafeStorage.get('cs2_pro_manager_save_v4');
   if (!raw) return false;
   try {
     const parsed = JSON.parse(raw);
