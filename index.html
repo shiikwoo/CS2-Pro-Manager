@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>CS2 Pro Manager v18</title>
+<title>CS2 Pro Manager v19</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -649,7 +649,7 @@ const SafeStorage = (() => {
     remove(k) { try { window.localStorage.removeItem(k); } catch (e) { delete mem[k]; } }
   };
 })();
-const SAVE_KEY = 'cs2_pro_manager_save_v18';
+const SAVE_KEY = 'cs2_pro_manager_save_v19';
 
 /* =========================================================
    2. CONSTANTS & 2026 PRO DATABASE (CLEAR TIER GAP)
@@ -952,10 +952,28 @@ function ensurePlayerCareerStats(p, clubTag = null) {
     p.titles = { major: 0, ts: 0, t1: 0, t2: 0 };
   }
   if (!Array.isArray(p.top20Awards)) p.top20Awards = [];
+  if (p.mapsAtClub === undefined) p.mapsAtClub = p.stats.maps || 0;
+  if (p.joinedAbsWeek === undefined) p.joinedAbsWeek = 1;
   if (!Array.isArray(p.clubs)) p.clubs = [];
+
+  // Migrar strings antigas (ex: ['SPR', 'BAR']) para objetos com Ano/Semana
+  const curY = (G && G.year) ? G.year : 1;
+  const curW = (G && G.week) ? G.week : 1;
+  p.clubs = p.clubs.map((c, idx, arr) => {
+    if (typeof c === 'string') {
+      const isLast = idx === arr.length - 1;
+      return { tag: c, startY: 1, startW: 1, endY: isLast ? null : curY, endW: isLast ? null : curW };
+    }
+    return c;
+  });
+
   const tagToUse = clubTag || (p.teamTag === 'USER' ? (G && G.org ? G.org.tag : 'USER') : p.teamTag);
-  if (tagToUse && p.clubs[p.clubs.length - 1] !== tagToUse) {
-    p.clubs.push(tagToUse);
+  if (tagToUse) {
+    const last = p.clubs[p.clubs.length - 1];
+    if (!last || last.tag !== tagToUse) {
+      if (last && !last.endY) { last.endY = curY; last.endW = curW; }
+      p.clubs.push({ tag: tagToUse, startY: curY, startW: curW, endY: null, endW: null });
+    }
   }
 }
 
@@ -1040,8 +1058,15 @@ function finalizeAnnualHLTVTop20(completedYear) {
 
 function recordClubHistory(p, tag) {
   if (!p || !tag) return;
-  if (!Array.isArray(p.clubs)) p.clubs = [];
-  if (p.clubs[p.clubs.length - 1] !== tag) p.clubs.push(tag);
+  ensurePlayerCareerStats(p);
+  const curY = (G && G.year) ? G.year : 1;
+  const curW = (G && G.week) ? G.week : 1;
+  const last = p.clubs[p.clubs.length - 1];
+  if (last && last.tag === tag && !last.endY) return;
+  if (last && !last.endY) { last.endY = curY; last.endW = curW; }
+  p.clubs.push({ tag, startY: curY, startW: curW, endY: null, endW: null });
+  p.mapsAtClub = 0;
+  p.joinedAbsWeek = getAbsWeek(curY, curW);
 }
 
 function awardTeamTitle(players, tier) {
@@ -1186,6 +1211,7 @@ function commitMapStatsToCareer(players, statsMap, roundsPlayed, tourneyStats = 
     const st = statsMap[p.id];
     if (!st) return;
     p.stats.maps += 1;
+    p.mapsAtClub = (p.mapsAtClub || 0) + 1;
     p.stats.rounds += roundsPlayed;
     p.stats.kills += st.k;
     p.stats.deaths += st.d;
@@ -2116,7 +2142,7 @@ function simulateAIEcosystemForWeek() {
       const buyerRank = getAIRank(buyer.id);
       const canBuyFromUser = (pl) => {
         if (!pl) return false;
-        if (isTransferLocked(pl)) return false; // Respeita trava de 10 semanas!
+        if (isTransferLocked(pl)) return false; // Respeita trava de 5 semanas!
         if (pl.noBuybackTags && pl.noBuybackTags.includes(buyer.tag)) return false;
         const intr = getClubInterestForPlayer(pl, buyerRank, buyer.ovr, false);
         return intr.level === 'HIGH';
@@ -2139,7 +2165,7 @@ function simulateAIEcosystemForWeek() {
         replaced.teamTag = buyer.tag; replaced.listed = true;
         buyer.bench.push(replaced);
         p.teamTag = buyer.tag; p.contractWeeks = rand(44, 54); p.listed = false; recordClubHistory(p, buyer.tag);
-        p.transferLockWeeks = 10; // Trava de 10 semanas!
+        p.transferLockWeeks = 5; // Trava de 5 semanas!
         recalcPlayerMetrics(p);
         buyer.players[need.weakIdx] = p;
         buyer.ovr = Math.round(buyer.players.reduce((s, x) => s + x.ovr, 0) / 5);
@@ -2170,7 +2196,7 @@ function simulateAIEcosystemForWeek() {
       ];
       for (const item of checkPool) {
         const cand = item.p;
-        if (isTransferLocked(cand)) continue; // Trava de 10 semanas!
+        if (isTransferLocked(cand)) continue; // Trava de 5 semanas!
         const roleOk = cand.role === need.neededRole || (isUrgent && cand.ovr >= need.weak.ovr + 5);
         if (!roleOk || cand.ovr < need.weak.ovr + 2) continue;
         const fee = getBuyoutCost(cand);
@@ -2211,7 +2237,7 @@ function simulateAIEcosystemForWeek() {
     need.weak.teamTag = null; need.weak.contractWeeks = 0; need.weak.listed = false; need.weak.transferLockWeeks = 0; recalcPlayerMetrics(need.weak);
     G.freeAgents.push(need.weak);
     bought.teamTag = buyer.tag; bought.contractWeeks = rand(44, 54); bought.listed = false; recordClubHistory(bought, buyer.tag);
-    bought.transferLockWeeks = 10; // Trava de 10 semanas!
+    bought.transferLockWeeks = 5; // Trava de 5 semanas!
     recalcPlayerMetrics(bought);
     buyer.players[need.weakIdx] = bought;
     buyer.ovr = Math.round(buyer.players.reduce((s, p) => s + p.ovr, 0) / 5);
@@ -2246,7 +2272,7 @@ function simulateAIEcosystemForWeek() {
     const fee = signed.salary * 2;
     ai.cash = Math.max(10000, ai.cash - fee);
     signed.teamTag = ai.tag; signed.contractWeeks = rand(36, 52); signed.listed = false; recordClubHistory(signed, ai.tag);
-    signed.transferLockWeeks = 10; // Trava de 10 semanas!
+    signed.transferLockWeeks = 5; // Trava de 5 semanas!
     recalcPlayerMetrics(signed);
     need.weak.teamTag = null; need.weak.contractWeeks = 0; need.weak.listed = false; need.weak.transferLockWeeks = 0; recalcPlayerMetrics(need.weak);
     ai.players[need.weakIdx] = signed;
@@ -2508,23 +2534,36 @@ function openPlayerModal(pid) {
           <span>Total Kills / Deaths: <strong style="color:#fff">${cs.kills} / ${cs.deaths}</strong></span>
           <span>🏅 MVPs: <strong class="text-amber">${cs.mvps}</strong></span>
         </div>
-        <div class="flex gap-6 flex-wrap mt-8">
-          ${(p.top20Awards || []).map(a => `<span class="badge badge-amber">🌟 #${a.rank} HLTV (A${a.year})</span>`).join('')}
-          ${(p.stats.mvpsByTier.major > 0) ? `<span class="badge badge-purple">🏅 ${p.stats.mvpsByTier.major}x MVP Major</span>` : ''}
-          ${(p.stats.mvpsByTier.ts > 0) ? `<span class="badge badge-purple">🏅 ${p.stats.mvpsByTier.ts}x MVP Tier S</span>` : ''}
-          ${(p.stats.mvpsByTier.t1 > 0) ? `<span class="badge badge-blue">🏅 ${p.stats.mvpsByTier.t1}x MVP Tier 1</span>` : ''}
-          ${(p.stats.mvpsByTier.t2 > 0) ? `<span class="badge badge-green">🏅 ${p.stats.mvpsByTier.t2}x MVP Tier 2</span>` : ''}
-          ${t.major > 0 ? `<span class="badge badge-purple">🏆 ${t.major}x Major</span>` : ''}
-          ${t.ts > 0 ? `<span class="badge badge-purple">⭐ ${t.ts}x Tier S</span>` : ''}
-          ${t.t1 > 0 ? `<span class="badge badge-blue">🥇 ${t.t1}x Tier 1</span>` : ''}
-          ${t.t2 > 0 ? `<span class="badge badge-green">🥈 ${t.t2}x Tier 2</span>` : ''}
-          ${(!cs.mvps && !(p.top20Awards && p.top20Awards.length) && !t.major && !t.ts && !t.t1 && !t.t2) ? '<span class="text-xs text-muted">Sem troféus ou prêmios individuais ainda.</span>' : ''}
+        <div style="border-top:1px solid rgba(255,255,255,0.07);margin-top:10px;padding-top:8px">
+          <div class="text-xs text-muted mb-6" style="font-weight:700">🏆 TÍTULOS COLETIVOS</div>
+          <div class="flex gap-6 flex-wrap">
+            ${t.major > 0 ? `<span class="badge badge-purple">🏆 ${t.major}x Major</span>` : ''}
+            ${t.ts > 0 ? `<span class="badge badge-purple">🏆 ${t.ts}x Tier S</span>` : ''}
+            ${t.t1 > 0 ? `<span class="badge badge-blue">🏆 ${t.t1}x Tier 1</span>` : ''}
+            ${t.t2 > 0 ? `<span class="badge badge-green">🏆 ${t.t2}x Tier 2</span>` : ''}
+            ${(!t.major && !t.ts && !t.t1 && !t.t2) ? '<span class="text-xs text-muted">Nenhum título conquistado.</span>' : ''}
+          </div>
+        </div>
+        <div style="border-top:1px solid rgba(255,255,255,0.07);margin-top:8px;padding-top:8px">
+          <div class="text-xs text-muted mb-6" style="font-weight:700">🏅 PRÊMIOS INDIVIDUAIS (MVPs & TOP 20)</div>
+          <div class="flex gap-6 flex-wrap">
+            ${(p.top20Awards || []).map(a => `<span class="badge badge-amber">🌟 #${a.rank} HLTV (A${a.year})</span>`).join('')}
+            ${(p.stats.mvpsByTier.major > 0) ? `<span class="badge badge-amber">🏅 ${p.stats.mvpsByTier.major}x MVP Major</span>` : ''}
+            ${(p.stats.mvpsByTier.ts > 0) ? `<span class="badge badge-amber">🏅 ${p.stats.mvpsByTier.ts}x MVP Tier S</span>` : ''}
+            ${(p.stats.mvpsByTier.t1 > 0) ? `<span class="badge badge-amber">🏅 ${p.stats.mvpsByTier.t1}x MVP Tier 1</span>` : ''}
+            ${(p.stats.mvpsByTier.t2 > 0) ? `<span class="badge badge-amber">🏅 ${p.stats.mvpsByTier.t2}x MVP Tier 2</span>` : ''}
+            ${(!cs.mvps && !(p.top20Awards && p.top20Awards.length)) ? '<span class="text-xs text-muted">Nenhum prêmio individual ainda.</span>' : ''}
+          </div>
         </div>
       </div>
       <div class="card mt-8" style="background:#0d121e">
-        <strong class="text-xs text-muted" style="display:block;margin-bottom:6px">HISTÓRICO DE CLUBES</strong>
+        <strong class="text-xs text-muted" style="display:block;margin-bottom:6px">HISTÓRICO DE CLUBES (TEMPORADA / SEMANA)</strong>
         <div class="flex gap-6 flex-wrap" style="align-items:center">
-          ${clubs.map((c, idx) => `<span class="club-pill">${c}</span>${idx < clubs.length - 1 ? '<span class="text-xs text-muted">→</span>' : ''}`).join('')}
+          ${clubs.map((c, idx) => {
+            const obj = typeof c === 'string' ? { tag: c, startY: 1, startW: 1, endY: null, endW: null } : c;
+            const period = obj.endY ? `A${obj.startY} S${obj.startW}–A${obj.endY} S${obj.endW}` : `A${obj.startY} S${obj.startW}–Atual`;
+            return `<span class="club-pill"><strong>${obj.tag}</strong> <span class="text-muted" style="font-weight:500">(${period})</span></span>${idx < clubs.length - 1 ? '<span class="text-xs text-muted">→</span>' : ''}`;
+          }).join('')}
         </div>
       </div>`;
     })()}
@@ -2725,7 +2764,7 @@ function handleSaveFileUpload(ev) {
    ========================================================= */
 function saveGame() { if (!G) return; try { SafeStorage.set(SAVE_KEY, JSON.stringify(G)); } catch (e) {} }
 function loadGame() {
-  const raw = SafeStorage.get(SAVE_KEY) || SafeStorage.get('cs2_pro_manager_save_v17') || SafeStorage.get('cs2_pro_manager_save_v16') || SafeStorage.get('cs2_pro_manager_save_v15') || SafeStorage.get('cs2_pro_manager_save_v14') || SafeStorage.get('cs2_pro_manager_save_v13') || SafeStorage.get('cs2_pro_manager_save_v12') || SafeStorage.get('cs2_pro_manager_save_v11') || SafeStorage.get('cs2_pro_manager_save_v10') || SafeStorage.get('cs2_pro_manager_save_v9') || SafeStorage.get('cs2_pro_manager_save_v8') || SafeStorage.get('cs2_pro_manager_save_v7') || SafeStorage.get('cs2_pro_manager_save_v6') || SafeStorage.get('cs2_pro_manager_save_v5') || SafeStorage.get('cs2_pro_manager_save_v4');
+  const raw = SafeStorage.get(SAVE_KEY) || SafeStorage.get('cs2_pro_manager_save_v18') || SafeStorage.get('cs2_pro_manager_save_v17') || SafeStorage.get('cs2_pro_manager_save_v16') || SafeStorage.get('cs2_pro_manager_save_v15') || SafeStorage.get('cs2_pro_manager_save_v14') || SafeStorage.get('cs2_pro_manager_save_v13') || SafeStorage.get('cs2_pro_manager_save_v12') || SafeStorage.get('cs2_pro_manager_save_v11') || SafeStorage.get('cs2_pro_manager_save_v10') || SafeStorage.get('cs2_pro_manager_save_v9') || SafeStorage.get('cs2_pro_manager_save_v8') || SafeStorage.get('cs2_pro_manager_save_v7') || SafeStorage.get('cs2_pro_manager_save_v6') || SafeStorage.get('cs2_pro_manager_save_v5') || SafeStorage.get('cs2_pro_manager_save_v4');
   if (!raw) return false;
   try {
     const parsed = JSON.parse(raw);
@@ -3029,15 +3068,51 @@ function advanceWeek() {
     recalcPlayerMetrics(p);
   });
 
-  // AI Offers for listed players (65% to 115% of Market Value)
+  // AI Offers for listed players: Demanda Real + Caixa Real + Trava Anti-Flip de Free Agent + Valorização por Desempenho
   G.pendingOffers = [];
+  const awNow = curAbsWeek();
   getAllUserPlayers().filter(p => p.listed).forEach(p => {
-    if (Math.random() < 0.48) {
-      const buyer = G.aiTeams[rand(0, G.aiTeams.length - 1)];
-      const mktVal = getMarketValue(p);
-      const amount = Math.round(mktVal * (0.65 + Math.random() * 0.50));
-      G.pendingOffers.push({ playerId: p.id, playerName: p.name, buyerId: buyer.id, buyerName: buyer.name, amount, marketValue: mktVal });
+    ensurePlayerCareerStats(p);
+    const weeksAtClub = awNow - (p.joinedAbsWeek || 1);
+    const mapsAtClub = p.mapsAtClub || 0;
+    const isUnprovenFA = !!p.signedFromFA && (weeksAtClub < 12 || mapsAtClub < 10);
+    const cs = getPlayerCareerSummary(p);
+    const isProvenStar = mapsAtClub >= 10 && cs.rating >= 1.05;
+    const mktVal = getMarketValue(p);
+
+    // Probabilidade de atrair interesse real
+    const offerProb = isUnprovenFA ? 0.14 : isProvenStar ? 0.50 : 0.32;
+    if (Math.random() >= offerProb) return;
+
+    // Filtrar clubes da IA que REALMENTE precisam do jogador (OVR >= elo mais fraco na posição ou no time) e têm caixa
+    const interestedBuyers = G.aiTeams.filter(ai => {
+      const sameRoleStarter = ai.players.find(pl => pl.role === p.role);
+      const weakestOvr = Math.min(...ai.players.map(pl => pl.ovr));
+      const improvesTeam = (sameRoleStarter && p.ovr >= sameRoleStarter.ovr) || (p.ovr >= weakestOvr + 1);
+      if (!improvesTeam) return false;
+      const minExpectedOffer = isUnprovenFA ? Math.round(mktVal * 0.20) : Math.round(mktVal * 0.40);
+      return ai.cash >= minExpectedOffer;
+    });
+    if (!interestedBuyers.length) return;
+
+    const buyer = interestedBuyers[rand(0, interestedBuyers.length - 1)];
+    let mult;
+    if (isUnprovenFA) {
+      // Anti-Flip: sem vitrine no clube, mercado paga apenas 20% a 35% do valor (perto das luvas + salários)
+      mult = 0.20 + Math.random() * 0.15;
+    } else if (isProvenStar) {
+      // Provado em quadra (10+ mapas e Rating >= 1.05): propostas fortes (75% a 115%)
+      mult = 0.75 + Math.random() * 0.40;
+    } else {
+      // Deságio natural de jogador listado/banco (40% a 75%)
+      mult = 0.40 + Math.random() * 0.35;
     }
+    const rawAmount = Math.round(mktVal * mult);
+    const amount = Math.min(rawAmount, Math.max(5000, Math.round(buyer.cash * 0.85)));
+    G.pendingOffers.push({
+      playerId: p.id, playerName: p.name, buyerId: buyer.id, buyerName: buyer.name,
+      amount, marketValue: mktVal, isUnprovenFA
+    });
   });
 
   G.week++;
@@ -3608,7 +3683,7 @@ function buyPlayer(pid, teamTag) {
     if (interest.level === 'LOW') return showToast(interest.reason);
     if (interest.level === 'MED' && Math.random() < 0.65) return showToast('Negociação recusada: ' + interest.reason);
     if (G.cash < cost) return showToast('Caixa insuficiente.');
-    G.cash -= cost; G.freeAgents.splice(idx, 1);
+    G.cash -= cost; G.freeAgents.splice(idx, 1); player.signedFromFA = true;
   } else {
     const club = G.aiTeams.find(t => t.tag === teamTag);
     if (!club) return;
@@ -3622,7 +3697,7 @@ function buyPlayer(pid, teamTag) {
     if (interest.level === 'MED' && Math.random() < 0.65) return showToast('Negociação recusada: ' + interest.reason);
     cost = getBuyoutCost(player);
     if (G.cash < cost) return showToast(`Caixa insuficiente (Valor: ${fmtMoneyFull(cost)}).`);
-    G.cash -= cost; club.cash += cost; origin = `[${club.tag}] ${club.name}`;
+    G.cash -= cost; club.cash += cost; origin = `[${club.tag}] ${club.name}`; player.signedFromFA = false;
     // Registrar clube anterior para impedir que recompre este mesmo jogador do usuário
     if (!Array.isArray(player.noBuybackTags)) player.noBuybackTags = [];
     if (!player.noBuybackTags.includes(club.tag)) player.noBuybackTags.push(club.tag);
@@ -3640,7 +3715,7 @@ function buyPlayer(pid, teamTag) {
       }
     }
   }
-  player.teamTag = 'USER'; player.contractWeeks = 36; player.listed = false; player.chem = 20; player.transferLockWeeks = 10; recordClubHistory(player, G.org.tag); recalcPlayerMetrics(player);
+  player.teamTag = 'USER'; player.contractWeeks = 36; player.listed = false; player.chem = 20; player.transferLockWeeks = 5; recordClubHistory(player, G.org.tag); recalcPlayerMetrics(player);
   ensureFiveStarterSlots();
   // Se houver slot titular vazio, preenche automaticamente (preferindo mesma função)
   let emptyIdx = G.starters.findIndex((s, i) => !s && ROLES[i] === player.role);
