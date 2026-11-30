@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>CS2 Pro Manager v20</title>
+<title>CS2 Pro Manager v21</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -666,7 +666,7 @@ const SafeStorage = (() => {
     remove(k) { try { window.localStorage.removeItem(k); } catch (e) { delete mem[k]; } }
   };
 })();
-const SAVE_KEY = 'cs2_pro_manager_save_v20';
+const SAVE_KEY = 'cs2_pro_manager_save_v21';
 
 /* =========================================================
    2. CONSTANTS & 2026 PRO DATABASE (CLEAR TIER GAP)
@@ -755,7 +755,7 @@ const REAL_TEAMS_DATA = [
 ];
 
 const STAGES = [
-  { name: 'Fase de Grupos', format: 'MD1', prizeMult: 0.06, ptsMult: 0.10 },
+  { name: 'Oitavas de Final', format: 'MD1', prizeMult: 0.06, ptsMult: 0.10 },
   { name: 'Quartas de Final', format: 'MD3', prizeMult: 0.12, ptsMult: 0.25 },
   { name: 'Semifinal', format: 'MD3', prizeMult: 0.20, ptsMult: 0.40 },
   { name: 'Grande Final', format: 'MD3', prizeMult: 0.44, ptsMult: 0.65 }
@@ -1063,6 +1063,11 @@ function ensurePlayerCareerStats(p, clubTag = null) {
     p.titles = { major: 0, ts: 0, t1: 0, t2: 0 };
   }
   if (!Array.isArray(p.top20Awards)) p.top20Awards = [];
+  if (!Array.isArray(p.ovrHistory)) {
+    const curY = (G && G.year) ? G.year : 1;
+    const curW = (G && G.week) ? G.week : 1;
+    p.ovrHistory = [{ label: `A${curY} S${curW}`, ovr: p.ovr }];
+  }
   if (p.mapsAtClub === undefined) p.mapsAtClub = p.stats.maps || 0;
   if (p.joinedAbsWeek === undefined) p.joinedAbsWeek = 1;
   if (!Array.isArray(p.clubs)) p.clubs = [];
@@ -1410,6 +1415,17 @@ function simulateFastAIMap(teamA, teamB, curMap, isPlayoffStage, tourneyStats) {
       const rPlayed = scoreA + scoreB;
       commitMapStatsToCareer(teamA.players, statsA, rPlayed, tourneyStats);
       commitMapStatsToCareer(teamB.players, statsB, rPlayed, tourneyStats);
+      // Mesmo ganho de XP por mapa jogado que os jogadores do usuário (com bônus de mentoria!)
+      teamA.players.forEach(p => {
+        const st = statsA[p.id] || { k: 0 };
+        grantPlayerXP(p, rand(12, 18) + ((st.k / rPlayed) > 0.75 ? 6 : 0), null, teamA.ovr);
+      });
+      teamB.players.forEach(p => {
+        const st = statsB[p.id] || { k: 0 };
+        grantPlayerXP(p, rand(12, 18) + ((st.k / rPlayed) > 0.75 ? 6 : 0), null, teamB.ovr);
+      });
+      teamA.ovr = Math.round(teamA.players.reduce((s, p) => s + p.ovr, 0) / 5);
+      teamB.ovr = Math.round(teamB.players.reduce((s, p) => s + p.ovr, 0) / 5);
       return { map: curMap, scoreA, scoreB, winner: w === 'USER' ? 'A' : 'B' };
     }
   }
@@ -1476,37 +1492,46 @@ function electTournamentMVP(tourneyStats, champTag, semiTags, tier = 'T2') {
   };
 }
 
-function pickTournamentField(evTier, excludeIds = []) {
-  let pool = G.aiTeams.filter(t => !excludeIds.includes(t.id));
-  let filtered = pool;
-  if (evTier === 'MAJOR' || evTier === 'TS') filtered = pool.filter(t => t.tier === 'TS' || t.tier === 'T1');
-  else if (evTier === 'T1') filtered = pool.filter(t => t.tier === 'T1' || t.tier === 'TS');
-  else if (evTier === 'T2') filtered = pool.filter(t => t.tier === 'T2');
-  if (filtered.length < 8) filtered = pool;
-  return filtered.slice().sort(() => Math.random() - 0.5).slice(0, 8);
+function pickTournamentField(evTier, excludeIds = [], count = 16) {
+  const pool = G.aiTeams.filter(t => !excludeIds.includes(t.id));
+  let primary = pool;
+  if (evTier === 'MAJOR' || evTier === 'TS') primary = pool.filter(t => t.tier === 'TS' || t.tier === 'T1');
+  else if (evTier === 'T1') primary = pool.filter(t => t.tier === 'T1' || t.tier === 'TS');
+  else if (evTier === 'T2') primary = pool.filter(t => t.tier === 'T2');
+
+  const shuffledPrimary = primary.slice().sort(() => Math.random() - 0.5);
+  const picked = shuffledPrimary.slice(0, count);
+  if (picked.length < count) {
+    const pickedIds = new Set(picked.map(t => t.id));
+    const rest = pool.filter(t => !pickedIds.has(t.id)).sort(() => Math.random() - 0.5);
+    while (picked.length < count && rest.length) picked.push(rest.shift());
+  }
+  return picked;
 }
 
 function runAITournamentBracket(ev) {
-  const field = pickTournamentField(ev.tier);
+  const field = pickTournamentField(ev.tier, [], 16);
   const tourneyStats = {};
   const isElite = ev.tier === 'MAJOR' || ev.tier === 'TS';
 
-  const gs = [
-    simulateFastAIMatch(field[0], field[4], 1, false, tourneyStats),
-    simulateFastAIMatch(field[1], field[5], 1, false, tourneyStats),
-    simulateFastAIMatch(field[2], field[6], 1, false, tourneyStats),
-    simulateFastAIMatch(field[3], field[7], 1, false, tourneyStats)
-  ];
+  // Oitavas de Final (16 times -> 8 partidas MD1; quem perde é ELIMINADO!)
+  const r16 = [];
+  for (let i = 0; i < 8; i++) {
+    r16.push(simulateFastAIMatch(field[i * 2], field[i * 2 + 1], 1, false, tourneyStats));
+  }
+  // Quartas de Final (apenas os 8 vencedores das Oitavas!)
   const qf = [
-    simulateFastAIMatch(field[0], field[7], 2, false, tourneyStats),
-    simulateFastAIMatch(field[3], field[4], 2, false, tourneyStats),
-    simulateFastAIMatch(field[1], field[6], 2, false, tourneyStats),
-    simulateFastAIMatch(field[2], field[5], 2, false, tourneyStats)
+    simulateFastAIMatch(r16[0].winnerTeam, r16[1].winnerTeam, 2, false, tourneyStats),
+    simulateFastAIMatch(r16[2].winnerTeam, r16[3].winnerTeam, 2, false, tourneyStats),
+    simulateFastAIMatch(r16[4].winnerTeam, r16[5].winnerTeam, 2, false, tourneyStats),
+    simulateFastAIMatch(r16[6].winnerTeam, r16[7].winnerTeam, 2, false, tourneyStats)
   ];
+  // Semifinais (apenas os 4 vencedores das Quartas!)
   const sf = [
     simulateFastAIMatch(qf[0].winnerTeam, qf[1].winnerTeam, 2, isElite, tourneyStats),
     simulateFastAIMatch(qf[2].winnerTeam, qf[3].winnerTeam, 2, isElite, tourneyStats)
   ];
+  // Grande Final (os 2 vencedores das Semis!)
   const gf = simulateFastAIMatch(sf[0].winnerTeam, sf[1].winnerTeam, 2, isElite, tourneyStats);
 
   const champ = gf.winnerTeam;
@@ -1523,7 +1548,7 @@ function runAITournamentBracket(ev) {
 
   return {
     champ, runner, semis, mvp,
-    bracket: { gs: gs.map(stripMatch), qf: qf.map(stripMatch), sf: sf.map(stripMatch), gf: stripMatch(gf) }
+    bracket: { gs: r16.map(stripMatch), qf: qf.map(stripMatch), sf: sf.map(stripMatch), gf: stripMatch(gf) }
   };
 }
 
@@ -1864,6 +1889,7 @@ function startNewCareer() {
     transferLog: [],
     newsLog: [{ year: 1, week: 1, text: `Organização ${name} [${tag}] iniciou sua jornada no cenário profissional!` }],
     pendingOffers: [],
+    rejectedThisWeek: [],
     lossStreak: 0,
     declineAlerts: [],
     rankHistory: [],
@@ -2200,7 +2226,7 @@ function simulateAIEcosystemForWeek() {
     const payroll = ai.players.reduce((s, p) => s + p.salary, 0) + ai.bench.reduce((s, p) => s + Math.round(p.salary * 0.5), 0);
     ai.cash = clamp(ai.cash + Math.round(payroll * 0.86) - payroll, 15000, 3500000);
     ai.players.forEach(p => {
-      grantPlayerXP(p, rand(18, 32), null, ai.ovr);
+      grantPlayerXP(p, rand(55, 75), null, ai.ovr);
       if (p.contractWeeks > 0) p.contractWeeks--;
       if ((p.transferLockWeeks || 0) > 0) p.transferLockWeeks--;
       if (p.contractWeeks < 32 && Math.random() < 0.72) p.contractWeeks = rand(46, 56);
@@ -2209,7 +2235,7 @@ function simulateAIEcosystemForWeek() {
       recalcPlayerMetrics(p);
     });
     ai.bench.forEach((p, bIdx) => {
-      grantPlayerXP(p, rand(12, 22), null, ai.ovr);
+      grantPlayerXP(p, rand(35, 55), null, ai.ovr);
       if (p.contractWeeks > 0) p.contractWeeks--;
       if ((p.transferLockWeeks || 0) > 0) p.transferLockWeeks--;
       if (p.contractWeeks <= 0) p.contractWeeks = rand(26, 44);
@@ -2411,26 +2437,36 @@ function simulateAIEcosystemForWeek() {
     }
   });
 
-  // 3B.2 Atividade dedicada para Tier 1 / Tier S (dobrada em janelas de Roster Shuffle!)
-  const eliteTries = shuffleActive ? 3 : 1;
-  const eliteTeams = G.aiTeams.filter(t => t.tier === 'TS' || t.tier === 'T1');
-  for (let i = 0; i < eliteTries; i++) {
-    if (Math.random() < (shuffleActive ? 0.85 : 0.55) && eliteTeams.length) {
-      const buyer = eliteTeams[rand(0, eliteTeams.length - 1)];
+  // 3B.2 Atividade dedicada para Tier S
+  const tsTries = shuffleActive ? 3 : 1;
+  const tsTeams = G.aiTeams.filter(t => t.tier === 'TS');
+  for (let i = 0; i < tsTries; i++) {
+    if (Math.random() < (shuffleActive ? 0.85 : 0.55) && tsTeams.length) {
+      const buyer = tsTeams[rand(0, tsTeams.length - 1)];
       if (!executeAIToAITransfer(buyer, false)) executeAIFreeAgentSigning(buyer);
     }
   }
 
-  // 3B.3 Piso de Atividade Dedicado para Clubes Tier 2 (garante mercado vivo na base!)
-  const t2Tries = shuffleActive ? 4 : 2;
+  // 3B.3 Busca Agressiva de Evolução para Clubes Tier 1 (respeitando interesse e caixa)
+  const t1Tries = shuffleActive ? 6 : 4;
+  const t1Teams = G.aiTeams.filter(t => t.tier === 'T1');
+  for (let i = 0; i < t1Tries; i++) {
+    if (Math.random() < (shuffleActive ? 0.92 : 0.82) && t1Teams.length) {
+      const buyer = t1Teams[rand(0, t1Teams.length - 1)];
+      if (!executeAIToAITransfer(buyer, true)) executeAIFreeAgentSigning(buyer);
+    }
+  }
+
+  // 3B.4 Busca Agressiva de Evolução para Clubes Tier 2 (respeitando interesse e caixa)
+  const t2Tries = shuffleActive ? 8 : 5;
   const t2Teams = G.aiTeams.filter(t => t.tier === 'T2');
   for (let i = 0; i < t2Tries; i++) {
-    if (Math.random() < (shuffleActive ? 0.90 : 0.72) && t2Teams.length) {
+    if (Math.random() < (shuffleActive ? 0.95 : 0.88) && t2Teams.length) {
       const buyer = t2Teams[rand(0, t2Teams.length - 1)];
-      if (Math.random() < 0.55) {
-        if (!executeAIToAITransfer(buyer, false)) executeAIFreeAgentSigning(buyer);
+      if (Math.random() < 0.60) {
+        if (!executeAIToAITransfer(buyer, true)) executeAIFreeAgentSigning(buyer);
       } else {
-        if (!executeAIFreeAgentSigning(buyer)) executeAIToAITransfer(buyer, false);
+        if (!executeAIFreeAgentSigning(buyer)) executeAIToAITransfer(buyer, true);
       }
     }
   }
@@ -2545,6 +2581,17 @@ function recordWeeklyAnalyticsSnapshot() {
     G.cashHistory.push({ label, cash: Math.round(G.cash) });
     if (G.cashHistory.length > 52) G.cashHistory.shift();
   }
+  const logOvr = (p) => {
+    if (!p) return;
+    if (!Array.isArray(p.ovrHistory)) p.ovrHistory = [];
+    if (!p.ovrHistory.length || p.ovrHistory[p.ovrHistory.length - 1].label !== label) {
+      p.ovrHistory.push({ label, ovr: p.ovr });
+      if (p.ovrHistory.length > 52) p.ovrHistory.shift();
+    }
+  };
+  getAllUserPlayers().forEach(logOvr);
+  G.aiTeams.forEach(t => { t.players.forEach(logOvr); t.bench.forEach(logOvr); });
+  G.freeAgents.forEach(logOvr);
 }
 
 function renderLineChart(canvasId, labels, values, opts = {}) {
@@ -2671,6 +2718,10 @@ function openPlayerModal(pid) {
         </div>
       </div>
       <div class="card mt-8" style="background:#0d121e">
+        <div class="flex-between mb-6"><strong class="text-xs text-muted">EVOLUÇÃO DE OVERALL (SEMANA A SEMANA)</strong><span class="badge badge-blue">OVR ${p.ovr}</span></div>
+        <div class="chart-box" style="height:155px"><canvas id="player-ovr-canvas"></canvas></div>
+      </div>
+      <div class="card mt-8" style="background:#0d121e">
         <strong class="text-xs text-muted" style="display:block;margin-bottom:6px">HISTÓRICO DE CLUBES (TEMPORADA / SEMANA)</strong>
         <div class="flex gap-6 flex-wrap" style="align-items:center">
           ${clubs.map((c, idx) => {
@@ -2729,10 +2780,17 @@ function openPlayerModal(pid) {
         }
       }
     });
+    const oh = (p.ovrHistory && p.ovrHistory.length) ? p.ovrHistory : [{ label: `A${G.year} S${G.week}`, ovr: p.ovr }];
+    const ovrVals = oh.map(x => x.ovr);
+    renderLineChart('player-ovr-canvas', oh.map(x => x.label), ovrVals, {
+      label: 'Overall', color: '#a855f7', fill: 'rgba(168, 85, 247, 0.18)',
+      min: Math.max(40, Math.min(...ovrVals) - 3), max: Math.min(99, Math.max(...ovrVals) + 3)
+    });
   }, 20);
 }
 function closePlayerModal() {
   destroyChart('player-radar-canvas');
+  destroyChart('player-ovr-canvas');
   document.getElementById('player-modal').classList.add('hidden');
 }
 
@@ -2790,7 +2848,7 @@ function openTournamentModal(histIndex) {
         ${(h.bracket.qf || []).map(renderMatchBox).join('')}
       </div>
       ${(h.bracket.gs && h.bracket.gs.length) ? `<div class="bracket-section">
-        <div class="bracket-title">Fase de Grupos (MD1)</div>
+        <div class="bracket-title">Oitavas de Final — 16 Times (MD1)</div>
         ${h.bracket.gs.map(renderMatchBox).join('')}
       </div>` : ''}`;
   }
@@ -2878,7 +2936,7 @@ function handleSaveFileUpload(ev) {
    ========================================================= */
 function saveGame() { if (!G) return; try { SafeStorage.set(SAVE_KEY, JSON.stringify(G)); } catch (e) {} }
 function loadGame() {
-  const raw = SafeStorage.get(SAVE_KEY) || SafeStorage.get('cs2_pro_manager_save_v19') || SafeStorage.get('cs2_pro_manager_save_v18') || SafeStorage.get('cs2_pro_manager_save_v17') || SafeStorage.get('cs2_pro_manager_save_v16') || SafeStorage.get('cs2_pro_manager_save_v15') || SafeStorage.get('cs2_pro_manager_save_v14') || SafeStorage.get('cs2_pro_manager_save_v13') || SafeStorage.get('cs2_pro_manager_save_v12') || SafeStorage.get('cs2_pro_manager_save_v11') || SafeStorage.get('cs2_pro_manager_save_v10') || SafeStorage.get('cs2_pro_manager_save_v9') || SafeStorage.get('cs2_pro_manager_save_v8') || SafeStorage.get('cs2_pro_manager_save_v7') || SafeStorage.get('cs2_pro_manager_save_v6') || SafeStorage.get('cs2_pro_manager_save_v5') || SafeStorage.get('cs2_pro_manager_save_v4');
+  const raw = SafeStorage.get(SAVE_KEY) || SafeStorage.get('cs2_pro_manager_save_v20') || SafeStorage.get('cs2_pro_manager_save_v19') || SafeStorage.get('cs2_pro_manager_save_v18') || SafeStorage.get('cs2_pro_manager_save_v17') || SafeStorage.get('cs2_pro_manager_save_v16') || SafeStorage.get('cs2_pro_manager_save_v15') || SafeStorage.get('cs2_pro_manager_save_v14') || SafeStorage.get('cs2_pro_manager_save_v13') || SafeStorage.get('cs2_pro_manager_save_v12') || SafeStorage.get('cs2_pro_manager_save_v11') || SafeStorage.get('cs2_pro_manager_save_v10') || SafeStorage.get('cs2_pro_manager_save_v9') || SafeStorage.get('cs2_pro_manager_save_v8') || SafeStorage.get('cs2_pro_manager_save_v7') || SafeStorage.get('cs2_pro_manager_save_v6') || SafeStorage.get('cs2_pro_manager_save_v5') || SafeStorage.get('cs2_pro_manager_save_v4');
   if (!raw) return false;
   try {
     const parsed = JSON.parse(raw);
@@ -3257,6 +3315,7 @@ function advanceWeek() {
     yrMsg = ` 🌟 HLTV Top 20 premiado! Ano ${G.year} iniciado!`;
   }
   G.weekTrainMode = 'NONE';
+  G.rejectedThisWeek = [];
   sanitizeAllPlayerIds();
   recordWeeklyAnalyticsSnapshot();
   initWeekEvents();
@@ -3575,7 +3634,7 @@ function renderTrainingTab(el) {
     ${warnHtml}
   </div>`;
 
-  html += `<div class="card"><strong class="mb-8" style="display:block">Active Duty Map Pool (Treinar: +5% a +8% | -${COST_MAP_TRAIN}% Stamina Titulares)</strong>`;
+  html += `<div class="card"><strong class="mb-8" style="display:block">Active Duty Map Pool (Treinar: +5% a +8% | +1% Química | -${COST_MAP_TRAIN}% Stamina)</strong>`;
   MAPS.forEach(m => {
     const val = G.mapPool[m] || 50;
     const idle = aw - (G.mapLastPlayed[m] || 1);
@@ -3592,7 +3651,49 @@ function renderTrainingTab(el) {
     </div>`;
   });
   html += `</div>`;
+
+  // Seção: Treino Individual de Jogadores (menos XP que coletivo, ideal para banco ou sobra de stamina)
+  html += `<div class="card">
+    <div class="flex-between mb-6">
+      <strong>🎯 Treino Individual (Foco por Jogador)</strong>
+      <span class="badge badge-purple">30–45 XP • -8% Stamina</span>
+    </div>
+    <p class="text-xs text-muted mb-12">Gera menos XP que o treino coletivo, mas permite evoluir reservas no banco ou gastar stamina sobrando de titulares específicos.</p>`;
+  allPlayers.forEach(p => {
+    const isStarter = starters.some(s => s.id === p.id);
+    const canInd = mode !== 'RESTED' && (p.stamina - COST_GENERAL_TRAIN) >= MIN_TRAIN_STAMINA;
+    const stamCls = p.stamina < 30 ? 'text-red' : p.stamina < 55 ? 'text-amber' : 'text-green';
+    html += `<div class="flex-between" style="padding:8px 0;border-bottom:1px solid var(--border);gap:8px;flex-wrap:wrap">
+      <div>
+        <strong class="clickable-team" onclick="openPlayerModal('${p.id}')">${getFlag(p.nat)} ${p.name}</strong>
+        <span class="badge ${isStarter ? 'badge-blue' : 'badge-gray'}" style="margin-left:4px">${isStarter ? 'Titular' : 'Banco'}</span>
+        <div class="text-xs text-muted mt-6">OVR <strong>${p.ovr}</strong> • Stamina: <strong class="${stamCls}">${p.stamina}%</strong></div>
+      </div>
+      <div class="flex gap-6">
+        <button class="btn-orange btn-xs" ${!canInd ? 'disabled' : ''} onclick="doIndividualTrain('${p.id}','aim')">🎯 Mira</button>
+        <button class="btn-purple btn-xs" ${!canInd ? 'disabled' : ''} onclick="doIndividualTrain('${p.id}','gs')">🧠 Noção</button>
+        <button class="btn-secondary btn-xs" ${!canInd ? 'disabled' : ''} onclick="doIndividualTrain('${p.id}','util')">💣 Util</button>
+        <button class="btn-secondary btn-xs" ${!canInd ? 'disabled' : ''} onclick="doIndividualTrain('${p.id}','clutch')">❄️ Clutch</button>
+      </div>
+    </div>`;
+  });
+  html += `</div>`;
   el.innerHTML = html;
+}
+
+function doIndividualTrain(pid, attr) {
+  const mode = G.weekTrainMode || 'NONE';
+  if (mode === 'RESTED') return showToast('Semana definida como Descanso — treinos bloqueados.');
+  const p = getAllUserPlayers().find(x => x.id === pid);
+  if (!p) return;
+  if ((p.stamina - COST_GENERAL_TRAIN) < MIN_TRAIN_STAMINA) {
+    return showToast(`${p.name} (${p.stamina}%) está sem stamina suficiente.`);
+  }
+  const up = grantPlayerXP(p, rand(30, 45), attr, getUserOvr());
+  p.stamina = clamp(p.stamina - COST_GENERAL_TRAIN, 0, 100);
+  G.weekTrainMode = 'TRAINED';
+  saveGame(); renderCurrentTab();
+  showToast(up ? `Treino individual: ${p.name} evoluiu +1 ${up.toUpperCase()}!` : `Treino individual concluído para ${p.name} (+XP em ${attr.toUpperCase()}).`);
 }
 
 function doGeneralTrain(type) {
@@ -3635,9 +3736,15 @@ function trainMap(mapName) {
   G.mapPool[mapName] = clamp((G.mapPool[mapName] || 50) + gain, 0, 100);
   G.mapLastPlayed[mapName] = curAbsWeek();
   starters.forEach(p => p.stamina = clamp(p.stamina - COST_MAP_TRAIN, 0, 100));
+  // Treinar mapas aumenta +1% de química entre todos os titulares
+  for (let i = 0; i < starters.length; i++) {
+    for (let j = i + 1; j < starters.length; j++) {
+      adjustPairChem(starters[i].id, starters[j].id, 1);
+    }
+  }
   G.weekTrainMode = 'TRAINED';
   saveGame(); renderCurrentTab();
-  showToast(`${mapName} treinado (+${gain}%)! Decay resetado.`);
+  showToast(`${mapName} treinado (+${gain}%) • Química +1%!`);
 }
 
 /* =========================================================
@@ -3794,7 +3901,12 @@ function renderMarketTab(el) {
         </div>
         <div class="text-xs text-muted">Salário: ${fmtMoneyFull(p.salary)}/sem ${p.teamTag ? `• Contrato: ${p.contractWeeks} sem` : ''}</div>
         <div class="text-xs mt-6">${p.teamTag ? `Valor de Mercado${p.listed ? ' (-20%)' : ''}: <strong>${fmtMoneyFull(cost)}</strong>` : `Luvas (2x sal.): <strong>${fmtMoneyFull(cost)}</strong>`}</div>
-        <button class="btn-green btn-sm btn-full mt-8" ${locked ? 'disabled' : ''} onclick="buyPlayer('${p.id}', ${p.teamTag ? `'${p.teamTag}'` : 'null'})">${locked ? `🔒 BLOQUEADO (${p.transferLockWeeks}s)` : `CONTRATAR (${fmtMoney(cost)})`}</button>
+        ${(() => {
+          const rej = Array.isArray(G.rejectedThisWeek) && G.rejectedThisWeek.includes(p.id);
+          if (locked) return `<button class="btn-green btn-sm btn-full mt-8" disabled>🔒 BLOQUEADO (${p.transferLockWeeks}s)</button>`;
+          if (rej) return `<button class="btn-red btn-sm btn-full mt-8" disabled>❌ RECUSOU ESTA SEMANA</button>`;
+          return `<button class="btn-green btn-sm btn-full mt-8" onclick="buyPlayer('${p.id}', ${p.teamTag ? `'${p.teamTag}'` : 'null'})">CONTRATAR (${fmtMoney(cost)})</button>`;
+        })()}
       </div>`;
     });
     html += `</div>`;
@@ -3818,7 +3930,13 @@ function buyPlayer(pid, teamTag) {
     player = G.freeAgents[idx]; cost = player.salary * 2;
     const interest = getPlayerInterest(player, false);
     if (interest.level === 'LOW') return showToast(interest.reason);
-    if (interest.level === 'MED' && Math.random() < 0.65) return showToast('Negociação recusada: ' + interest.reason);
+    if (Array.isArray(G.rejectedThisWeek) && G.rejectedThisWeek.includes(pid)) return showToast(`${player.name} já recusou negociar nesta semana. Tente novamente na próxima semana.`);
+    if (interest.level === 'MED' && Math.random() < 0.65) {
+      if (!Array.isArray(G.rejectedThisWeek)) G.rejectedThisWeek = [];
+      G.rejectedThisWeek.push(pid);
+      saveGame(); renderCurrentTab();
+      return showToast('Negociação recusada esta semana: ' + interest.reason);
+    }
     if (G.cash < cost) return showToast('Caixa insuficiente.');
     G.cash -= cost; logFinance('buys', cost); G.freeAgents.splice(idx, 1); player.signedFromFA = true;
   } else {
@@ -3831,7 +3949,13 @@ function buyPlayer(pid, teamTag) {
     if (isTransferLocked(player)) return showToast(`${player.name} foi contratado recentemente (trava de ${player.transferLockWeeks} sem).`);
     const interest = getPlayerInterest(player, fromBench);
     if (interest.level === 'LOW') return showToast(interest.reason);
-    if (interest.level === 'MED' && Math.random() < 0.65) return showToast('Negociação recusada: ' + interest.reason);
+    if (Array.isArray(G.rejectedThisWeek) && G.rejectedThisWeek.includes(pid)) return showToast(`${player.name} já recusou negociar nesta semana. Tente novamente na próxima semana.`);
+    if (interest.level === 'MED' && Math.random() < 0.65) {
+      if (!Array.isArray(G.rejectedThisWeek)) G.rejectedThisWeek = [];
+      G.rejectedThisWeek.push(pid);
+      saveGame(); renderCurrentTab();
+      return showToast('Negociação recusada esta semana: ' + interest.reason);
+    }
     cost = getBuyoutCost(player);
     if (G.cash < cost) return showToast(`Caixa insuficiente (Valor: ${fmtMoneyFull(cost)}).`);
     G.cash -= cost; logFinance('buys', cost); club.cash += cost; origin = `[${club.tag}] ${club.name}`; player.signedFromFA = false;
@@ -4572,6 +4696,11 @@ function simulateSingleRound() {
       const up = grantPlayerXP(p, rand(12, 18) + ((st.k / rPlayed) > 0.75 ? 6 : 0), null, getUserOvr());
       if (up) ms.lastMapGains.push(`${p.name} +1 ${up.toUpperCase()}`);
     });
+    ms.opp.players.forEach(p => {
+      const st = ms.oppStats[p.id] || { k: 0 };
+      grantPlayerXP(p, rand(12, 18) + ((st.k / rPlayed) > 0.75 ? 6 : 0), null, ms.opp.ovr);
+    });
+    ms.opp.ovr = Math.round(ms.opp.players.reduce((s, p) => s + p.ovr, 0) / 5);
 
     if (winner === 'USER') ms.seriesUser++; else ms.seriesOpp++;
     ms.phase = (ms.seriesUser >= ms.mapsToWin || ms.seriesOpp >= ms.mapsToWin) ? 'SERIES_END' : 'MAP_END';
@@ -4618,7 +4747,7 @@ function finishSeries() {
 
   const finalizeUserTournamentRecord = (userWonTitle, resultLabel, prize, pts) => {
     const usedIds = t.userMatches.map(m => m.teamBId);
-    const fillers = pickTournamentField(t.tier, usedIds);
+    const fillers = pickTournamentField(t.tier, usedIds, 16);
     const isElite = t.tier === 'MAJOR' || t.tier === 'TS';
     const stripM = m => ({
       teamAId: m.teamAId, teamATag: m.teamATag, teamAName: m.teamAName,
@@ -4626,37 +4755,93 @@ function finishSeries() {
       scoreA: m.scoreA, scoreB: m.scoreB, mapScores: m.mapScores
     });
 
-    // Construir chaveamento completo integrando as partidas reais do usuário (incluindo Fase de Grupos!)
     const gsUser = t.userMatches.find(m => m.stage === 0);
     const qfUser = t.userMatches.find(m => m.stage === 1);
     const sfUser = t.userMatches.find(m => m.stage === 2);
     const gfUser = t.userMatches.find(m => m.stage === 3);
 
-    const gs1 = gsUser || stripM(simulateFastAIMatch(fillers[0] || G.aiTeams[0], fillers[4] || G.aiTeams[4], 1, false, t.tourneyStats));
-    const gs2 = stripM(simulateFastAIMatch(fillers[1] || G.aiTeams[1], fillers[5] || G.aiTeams[5], 1, false, t.tourneyStats));
-    const gs3 = stripM(simulateFastAIMatch(fillers[2] || G.aiTeams[2], fillers[6] || G.aiTeams[6], 1, false, t.tourneyStats));
-    const gs4 = stripM(simulateFastAIMatch(fillers[3] || G.aiTeams[3], fillers[7] || G.aiTeams[7], 1, false, t.tourneyStats));
+    // Oitavas de Final (8 partidas MD1 -> 8 vencedores reais)
+    const r16List = [];
+    const r16Winners = [];
+    let fi = 0;
+    const nextFiller = () => fillers[fi++] || G.aiTeams[fi % G.aiTeams.length];
 
-    const qf1 = qfUser || stripM(simulateFastAIMatch(fillers[0], fillers[1], 2, false, t.tourneyStats));
-    const qf2Raw = simulateFastAIMatch(fillers[1] || G.aiTeams[0], fillers[2] || G.aiTeams[1], 2, false, t.tourneyStats);
-    const qf3Raw = simulateFastAIMatch(fillers[3] || G.aiTeams[2], fillers[4] || G.aiTeams[3], 2, false, t.tourneyStats);
-    const qf4Raw = simulateFastAIMatch(fillers[5] || G.aiTeams[4], fillers[6] || G.aiTeams[5], 2, false, t.tourneyStats);
+    // Jogo 0 das Oitavas: o jogo real do usuário
+    if (gsUser) {
+      r16List.push(gsUser);
+      const userWonR16 = gsUser.scoreA > gsUser.scoreB;
+      r16Winners.push(userWonR16 ? 'USER' : (G.aiTeams.find(x => x.id === gsUser.teamBId) || nextFiller()));
+    } else {
+      const m0 = simulateFastAIMatch(nextFiller(), nextFiller(), 1, false, t.tourneyStats);
+      r16List.push(stripM(m0));
+      r16Winners.push(m0.winnerTeam);
+    }
+    // Jogos 1 a 7 das Oitavas (times exclusivos; quem perde sai do torneio!)
+    for (let i = 1; i < 8; i++) {
+      let teamA = nextFiller();
+      let teamB = nextFiller();
+      // Se o usuário enfrentou um adversário real nas Quartas, coloca-o como vencedor do Jogo 1 das Oitavas
+      if (i === 1 && qfUser) {
+        const qfOpp = G.aiTeams.find(x => x.id === qfUser.teamBId);
+        if (qfOpp) teamA = qfOpp;
+      }
+      const m = simulateFastAIMatch(teamA, teamB, 1, false, t.tourneyStats);
+      r16List.push(stripM(m));
+      r16Winners.push(i === 1 && qfUser ? (G.aiTeams.find(x => x.id === qfUser.teamBId) || m.winnerTeam) : m.winnerTeam);
+    }
 
-    const sf1 = sfUser || stripM(simulateFastAIMatch(qf2Raw.winnerTeam, qf3Raw.winnerTeam, 2, isElite, t.tourneyStats));
-    const sf2Raw = simulateFastAIMatch(qf3Raw.winnerTeam, qf4Raw.winnerTeam, 2, isElite, t.tourneyStats);
+    // Quartas de Final (4 partidas MD3 usando estritamente os 8 vencedores das Oitavas)
+    const qfList = [];
+    const qfWinners = [];
+    if (qfUser) {
+      qfList.push(qfUser);
+      qfWinners.push(qfUser.scoreA > qfUser.scoreB ? 'USER' : (G.aiTeams.find(x => x.id === qfUser.teamBId) || r16Winners[1]));
+    } else {
+      const m = simulateFastAIMatch(r16Winners[0] === 'USER' ? nextFiller() : r16Winners[0], r16Winners[1], 2, false, t.tourneyStats);
+      qfList.push(stripM(m));
+      qfWinners.push(m.winnerTeam);
+    }
+    for (let i = 1; i < 4; i++) {
+      const m = simulateFastAIMatch(r16Winners[i * 2], r16Winners[i * 2 + 1], 2, false, t.tourneyStats);
+      qfList.push(stripM(m));
+      qfWinners.push(m.winnerTeam);
+    }
 
+    // Semifinais (2 partidas MD3 usando estritamente os 4 vencedores das Quartas)
+    const sfList = [];
+    const sfWinners = [];
+    const sfLosers = [];
+    if (sfUser) {
+      sfList.push(sfUser);
+      const userWonSF = sfUser.scoreA > sfUser.scoreB;
+      const sfOpp = G.aiTeams.find(x => x.id === sfUser.teamBId) || qfWinners[1];
+      sfWinners.push(userWonSF ? 'USER' : sfOpp);
+      sfLosers.push(userWonSF ? sfOpp : 'USER');
+    } else {
+      const m = simulateFastAIMatch(qfWinners[0] === 'USER' ? nextFiller() : qfWinners[0], qfWinners[1], 2, isElite, t.tourneyStats);
+      sfList.push(stripM(m));
+      sfWinners.push(m.winnerTeam);
+      sfLosers.push(m.loserTeam);
+    }
+    const sf2Raw = simulateFastAIMatch(qfWinners[2], qfWinners[3], 2, isElite, t.tourneyStats);
+    sfList.push(stripM(sf2Raw));
+    sfWinners.push(sf2Raw.winnerTeam);
+    sfLosers.push(sf2Raw.loserTeam);
+
+    // Grande Final
     let gfMatch, champName, champId, champTag, runnerName, semiTags;
+    const tagOf = x => x === 'USER' ? G.org.tag : (x ? x.tag : '');
     if (userWonTitle && gfUser) {
       gfMatch = gfUser;
       champName = `[${G.org.tag}] ${G.org.name}`; champId = 'USER'; champTag = G.org.tag;
       runnerName = `[${ms.opp.tag}] ${ms.opp.name}`;
-      semiTags = [G.org.tag, ms.opp.tag, sf2Raw.loserTeam.tag, qf2Raw.winnerTeam.tag];
+      semiTags = [G.org.tag, ms.opp.tag, tagOf(sfLosers[0]), tagOf(sfLosers[1])];
       awardTeamTitle(getActiveStarters(), t.tier);
     } else if (gfUser && !userWonTitle) {
       gfMatch = gfUser;
       champName = `[${ms.opp.tag}] ${ms.opp.name}`; champId = ms.opp.id; champTag = ms.opp.tag;
       runnerName = `[${G.org.tag}] ${G.org.name}`;
-      semiTags = [ms.opp.tag, G.org.tag, sf2Raw.loserTeam.tag, qf2Raw.winnerTeam.tag];
+      semiTags = [ms.opp.tag, G.org.tag, tagOf(sfLosers[0]), tagOf(sfLosers[1])];
       awardTeamTitle(ms.opp.players, t.tier);
       ms.opp.pointsHistory.push({ absWeek: aw, year: G.year, week: G.week, event: t.name, pts: t.pts });
       if (t.tier === 'MAJOR') ms.opp.titles.major++;
@@ -4664,12 +4849,14 @@ function finishSeries() {
       else if (t.tier === 'T1') ms.opp.titles.t1++;
       else ms.opp.titles.t2++;
     } else {
-      const gfRaw = simulateFastAIMatch(ms.opp, sf2Raw.winnerTeam, 2, isElite, t.tourneyStats);
+      const finA = sfWinners[0] === 'USER' ? ms.opp : sfWinners[0];
+      const finB = sfWinners[1];
+      const gfRaw = simulateFastAIMatch(finA, finB, 2, isElite, t.tourneyStats);
       gfMatch = stripM(gfRaw);
       const champObj = gfRaw.winnerTeam;
       champName = `[${champObj.tag}] ${champObj.name}`; champId = champObj.id; champTag = champObj.tag;
       runnerName = `[${gfRaw.loserTeam.tag}] ${gfRaw.loserTeam.name}`;
-      semiTags = [champObj.tag, gfRaw.loserTeam.tag, sf2Raw.loserTeam.tag, G.org.tag];
+      semiTags = [champObj.tag, gfRaw.loserTeam.tag, tagOf(sfLosers[0]), tagOf(sfLosers[1])];
       awardTeamTitle(champObj.players, t.tier);
       champObj.pointsHistory.push({ absWeek: aw, year: G.year, week: G.week, event: t.name, pts: t.pts });
       if (t.tier === 'MAJOR') champObj.titles.major++;
@@ -4686,9 +4873,9 @@ function finishSeries() {
       userResult: resultLabel, userPrize: prize, userPts: pts,
       mvp,
       bracket: {
-        gs: [gs1, gs2, gs3, gs4],
-        qf: [qf1, stripM(qf2Raw), stripM(qf3Raw), stripM(qf4Raw)],
-        sf: [sf1, stripM(sf2Raw)],
+        gs: r16List,
+        qf: qfList,
+        sf: sfList,
         gf: gfMatch
       }
     });
