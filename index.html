@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>CS2 Pro Manager v21</title>
+<title>CS2 Pro Manager v22</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -512,6 +512,54 @@ details.save-adv summary { cursor: pointer; font-size: 0.78rem; color: var(--mut
   margin-bottom: 10px;
 }
 
+
+/* v22 Individual Training Themed Buttons & Cards */
+.btn-util {
+  background: linear-gradient(135deg, #10b981, #047857);
+  color: #ffffff; padding: 10px 14px; font-size: 0.84rem; font-weight: 800;
+  box-shadow: 0 4px 12px rgba(16, 185, 129, 0.28);
+}
+.btn-clutch {
+  background: linear-gradient(135deg, #06b6d4, #0284c7);
+  color: #ffffff; padding: 10px 14px; font-size: 0.84rem; font-weight: 800;
+  box-shadow: 0 4px 12px rgba(6, 182, 212, 0.28);
+}
+.btn-util.btn-xs, .btn-clutch.btn-xs { padding: 6px 9px; font-size: 0.72rem; border-radius: 7px; }
+.train-compare-box {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 8px;
+  margin-top: 10px;
+}
+.train-compare-item {
+  background: #0d1322;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 9px 11px;
+  font-size: 0.73rem;
+  color: #cbd5e1;
+}
+.ind-train-card {
+  background: #0e1526;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 11px 12px;
+  margin-bottom: 10px;
+}
+.ind-attr-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  margin: 8px 0;
+  text-align: center;
+}
+.ind-btn-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  margin-top: 8px;
+}
+
 /* Tables */
 .table-wrap { overflow-x: auto; }
 .data-table { width: 100%; border-collapse: collapse; font-size: 0.79rem; }
@@ -666,7 +714,7 @@ const SafeStorage = (() => {
     remove(k) { try { window.localStorage.removeItem(k); } catch (e) { delete mem[k]; } }
   };
 })();
-const SAVE_KEY = 'cs2_pro_manager_save_v21';
+const SAVE_KEY = 'cs2_pro_manager_save_v22';
 
 /* =========================================================
    2. CONSTANTS & 2026 PRO DATABASE (CLEAR TIER GAP)
@@ -2936,7 +2984,7 @@ function handleSaveFileUpload(ev) {
    ========================================================= */
 function saveGame() { if (!G) return; try { SafeStorage.set(SAVE_KEY, JSON.stringify(G)); } catch (e) {} }
 function loadGame() {
-  const raw = SafeStorage.get(SAVE_KEY) || SafeStorage.get('cs2_pro_manager_save_v20') || SafeStorage.get('cs2_pro_manager_save_v19') || SafeStorage.get('cs2_pro_manager_save_v18') || SafeStorage.get('cs2_pro_manager_save_v17') || SafeStorage.get('cs2_pro_manager_save_v16') || SafeStorage.get('cs2_pro_manager_save_v15') || SafeStorage.get('cs2_pro_manager_save_v14') || SafeStorage.get('cs2_pro_manager_save_v13') || SafeStorage.get('cs2_pro_manager_save_v12') || SafeStorage.get('cs2_pro_manager_save_v11') || SafeStorage.get('cs2_pro_manager_save_v10') || SafeStorage.get('cs2_pro_manager_save_v9') || SafeStorage.get('cs2_pro_manager_save_v8') || SafeStorage.get('cs2_pro_manager_save_v7') || SafeStorage.get('cs2_pro_manager_save_v6') || SafeStorage.get('cs2_pro_manager_save_v5') || SafeStorage.get('cs2_pro_manager_save_v4');
+  const raw = SafeStorage.get(SAVE_KEY) || SafeStorage.get('cs2_pro_manager_save_v21') || SafeStorage.get('cs2_pro_manager_save_v20') || SafeStorage.get('cs2_pro_manager_save_v19') || SafeStorage.get('cs2_pro_manager_save_v18') || SafeStorage.get('cs2_pro_manager_save_v17') || SafeStorage.get('cs2_pro_manager_save_v16') || SafeStorage.get('cs2_pro_manager_save_v15') || SafeStorage.get('cs2_pro_manager_save_v14') || SafeStorage.get('cs2_pro_manager_save_v13') || SafeStorage.get('cs2_pro_manager_save_v12') || SafeStorage.get('cs2_pro_manager_save_v11') || SafeStorage.get('cs2_pro_manager_save_v10') || SafeStorage.get('cs2_pro_manager_save_v9') || SafeStorage.get('cs2_pro_manager_save_v8') || SafeStorage.get('cs2_pro_manager_save_v7') || SafeStorage.get('cs2_pro_manager_save_v6') || SafeStorage.get('cs2_pro_manager_save_v5') || SafeStorage.get('cs2_pro_manager_save_v4');
   if (!raw) return false;
   try {
     const parsed = JSON.parse(raw);
@@ -3591,6 +3639,7 @@ function renderTrainingTab(el) {
   const mode = G.weekTrainMode || 'NONE';
   const allPlayers = getAllUserPlayers();
   const starters = getActiveStarters();
+  const userOvr = getUserOvr();
 
   const lowestPlayer = allPlayers.slice().sort((a, b) => a.stamina - b.stamina)[0];
   const tiredGeneral = getFirstTiredPlayer(allPlayers, COST_GENERAL_TRAIN);
@@ -3601,14 +3650,14 @@ function renderTrainingTab(el) {
   const canRest = mode === 'NONE';
 
   const modeBadge = mode === 'RESTED'
-    ? '<span class="badge badge-green">Semana de Descanso</span>'
+    ? '<span class="badge badge-green">Descanso Coletivo</span>'
     : mode === 'TRAINED'
     ? '<span class="badge badge-blue">Em Treinamento (Repetível)</span>'
     : '<span class="badge badge-accent">Disponível</span>';
 
   let warnHtml = '';
   if (mode === 'RESTED') {
-    warnHtml = `<div class="train-warn-box" style="background:rgba(34,197,94,0.12);border-color:rgba(34,197,94,0.45);color:#86efac">🛌 Descanso aplicado esta semana. Nenhuma outra sessão de treino pode ser realizada até a próxima semana.</div>`;
+    warnHtml = `<div class="train-warn-box" style="background:rgba(34,197,94,0.12);border-color:rgba(34,197,94,0.45);color:#86efac">🛌 Descanso coletivo aplicado esta semana. Treinos coletivos e de mapas estão bloqueados, mas o <strong>Treino Individual</strong> abaixo continua liberado!</div>`;
   } else if (tiredGeneral || tiredMap) {
     const msgs = [];
     if (tiredGeneral) msgs.push(`<strong>${tiredGeneral.name}</strong> (${tiredGeneral.stamina}%) sem stamina para Mira/Táticas (mín. ${MIN_TRAIN_STAMINA + COST_GENERAL_TRAIN}%).`);
@@ -3618,12 +3667,21 @@ function renderTrainingTab(el) {
 
   let html = `<div class="card">
     <div class="flex-between">
-      <strong>Centro de Treinamento</strong>
+      <strong>Centro de Treinamento Coletivo</strong>
       ${modeBadge}
     </div>
-    <p class="text-xs text-muted mt-6">Repita treinos enquanto todos tiverem stamina suficiente (piso ${MIN_TRAIN_STAMINA}%). Escolher <strong>Descanso</strong> bloqueia treinos na semana; fazer qualquer treino bloqueia o Descanso.</p>
+    <div class="train-compare-box">
+      <div class="train-compare-item" style="border-left:3px solid #f59e0b">
+        <strong style="color:#fbbf24">⚡ Treino Coletivo (55–75 XP base)</strong>
+        <div class="mt-6">Dá <strong>mais XP</strong> para todo o elenco de uma vez, porém consome <strong>-${COST_GENERAL_TRAIN}% stamina de todos</strong> e <strong>bloqueia o Descanso</strong> na semana.</div>
+      </div>
+      <div class="train-compare-item" style="border-left:3px solid #38bdf8">
+        <strong style="color:#7dd3fc">🎯 Treino Individual (30–45 XP base)</strong>
+        <div class="mt-6">Dá menos XP, mas foca no atributo escolhido, gasta <strong>-${COST_GENERAL_TRAIN}% stamina só daquele jogador</strong> e <strong>pode ser usado mesmo com o time em Descanso</strong>.</div>
+      </div>
+    </div>
     ${lowestPlayer ? `<div class="flex-between text-xs mt-8" style="background:#0d121e;padding:7px 10px;border-radius:8px">
-      <span class="text-muted">Menor Stamina do Elenco</span>
+      <span class="text-muted">Menor Stamina do Elenco (piso ${MIN_TRAIN_STAMINA}%)</span>
       <strong>${lowestPlayer.name}: <span class="${lowestPlayer.stamina < 30 ? 'text-red' : lowestPlayer.stamina < 50 ? 'text-amber' : 'text-green'}">${lowestPlayer.stamina}%</span></strong>
     </div>` : ''}
     <div class="flex gap-8 mt-12 flex-wrap">
@@ -3652,28 +3710,59 @@ function renderTrainingTab(el) {
   });
   html += `</div>`;
 
-  // Seção: Treino Individual de Jogadores (menos XP que coletivo, ideal para banco ou sobra de stamina)
+  // Seção: Treino Individual de Jogadores (independente do descanso coletivo)
   html += `<div class="card">
-    <div class="flex-between mb-6">
+    <div class="flex-between mb-6 flex-wrap gap-6">
       <strong>🎯 Treino Individual (Foco por Jogador)</strong>
-      <span class="badge badge-purple">30–45 XP • -8% Stamina</span>
+      <span class="badge badge-purple">30–45 XP Base • -${COST_GENERAL_TRAIN}% Stamina • Liberado no Descanso</span>
     </div>
-    <p class="text-xs text-muted mb-12">Gera menos XP que o treino coletivo, mas permite evoluir reservas no banco ou gastar stamina sobrando de titulares específicos.</p>`;
+    <p class="text-xs text-muted mb-12">Ideal para evoluir reservas no banco, aproveitar sobra de stamina ou continuar treinando atletas individuais mesmo quando o time está em <strong>Descanso coletivo</strong>.</p>`;
+
   allPlayers.forEach(p => {
     const isStarter = starters.some(s => s.id === p.id);
-    const canInd = mode !== 'RESTED' && (p.stamina - COST_GENERAL_TRAIN) >= MIN_TRAIN_STAMINA;
+    const canInd = (p.stamina - COST_GENERAL_TRAIN) >= MIN_TRAIN_STAMINA;
     const stamCls = p.stamina < 30 ? 'text-red' : p.stamina < 55 ? 'text-amber' : 'text-green';
-    html += `<div class="flex-between" style="padding:8px 0;border-bottom:1px solid var(--border);gap:8px;flex-wrap:wrap">
-      <div>
-        <strong class="clickable-team" onclick="openPlayerModal('${p.id}')">${getFlag(p.nat)} ${p.name}</strong>
-        <span class="badge ${isStarter ? 'badge-blue' : 'badge-gray'}" style="margin-left:4px">${isStarter ? 'Titular' : 'Banco'}</span>
-        <div class="text-xs text-muted mt-6">OVR <strong>${p.ovr}</strong> • Stamina: <strong class="${stamCls}">${p.stamina}%</strong></div>
+    const ageSt = getAgeStage(p.age);
+    const thresh = getXpThreshold(p.ovr);
+    const xpCur = Math.round(p.xp || 0);
+    const xpPct = Math.min(100, Math.round((xpCur / thresh) * 100));
+    const mentMult = getTeamEnvXpMult(p, userOvr);
+
+    html += `<div class="ind-train-card">
+      <div class="flex-between flex-wrap gap-6">
+        <div class="flex gap-8" style="align-items:center">
+          <span class="ovr-pill ovr-clickable ${getOvrTier(p.ovr).cls}" style="font-size:0.88rem;padding:4px 8px" onclick="openPlayerModal('${p.id}')">${p.ovr}</span>
+          <div>
+            <div class="flex gap-6 flex-wrap" style="align-items:center">
+              <strong class="clickable-team" onclick="openPlayerModal('${p.id}')">${getFlag(p.nat)} ${p.name}</strong>
+              <span class="text-xs text-muted">(${p.age}a)</span>
+              <span class="badge ${isStarter ? 'badge-blue' : 'badge-gray'}">${isStarter ? 'Titular' : 'Banco'}</span>
+              <span class="badge badge-accent">${p.role}</span>
+              <span class="badge ${ageSt.badge}">${ageSt.label}</span>
+              ${(ageSt.growthMult > 0 && mentMult > 1) ? `<span class="badge badge-purple">🚀 Mentoria ${mentMult}x</span>` : ''}
+            </div>
+          </div>
+        </div>
+        <div class="text-xs">Stamina: <strong class="${stamCls}">${p.stamina}%</strong></div>
       </div>
-      <div class="flex gap-6">
+
+      <div class="ind-attr-grid">
+        <div class="attr-box"><span>MIRA</span><strong>${p.aim}</strong></div>
+        <div class="attr-box"><span>NOÇÃO</span><strong>${p.gs}</strong></div>
+        <div class="attr-box"><span>UTIL</span><strong>${p.util}</strong></div>
+        <div class="attr-box"><span>CLUTCH</span><strong>${p.clutch}</strong></div>
+      </div>
+
+      ${ageSt.growthMult > 0
+        ? `<div class="text-xs flex-between mb-6"><span class="text-muted">Barra de XP (Próx. +1 atributo)</span><strong>${xpCur} / ${thresh} XP (${xpPct}%)</strong></div>
+           <div class="bar-wrap"><div class="bar-fill" style="width:${xpPct}%;background:linear-gradient(90deg, #a855f7, #38bdf8)"></div></div>`
+        : `<div class="text-xs text-muted">Evolução de XP encerrada (${p.age >= 31 ? 'declínio físico' : 'veterano'}).</div>`}
+
+      <div class="ind-btn-grid">
         <button class="btn-orange btn-xs" ${!canInd ? 'disabled' : ''} onclick="doIndividualTrain('${p.id}','aim')">🎯 Mira</button>
         <button class="btn-purple btn-xs" ${!canInd ? 'disabled' : ''} onclick="doIndividualTrain('${p.id}','gs')">🧠 Noção</button>
-        <button class="btn-secondary btn-xs" ${!canInd ? 'disabled' : ''} onclick="doIndividualTrain('${p.id}','util')">💣 Util</button>
-        <button class="btn-secondary btn-xs" ${!canInd ? 'disabled' : ''} onclick="doIndividualTrain('${p.id}','clutch')">❄️ Clutch</button>
+        <button class="btn-util btn-xs" ${!canInd ? 'disabled' : ''} onclick="doIndividualTrain('${p.id}','util')">💣 Util</button>
+        <button class="btn-clutch btn-xs" ${!canInd ? 'disabled' : ''} onclick="doIndividualTrain('${p.id}','clutch')">❄️ Clutch</button>
       </div>
     </div>`;
   });
@@ -3682,18 +3771,16 @@ function renderTrainingTab(el) {
 }
 
 function doIndividualTrain(pid, attr) {
-  const mode = G.weekTrainMode || 'NONE';
-  if (mode === 'RESTED') return showToast('Semana definida como Descanso — treinos bloqueados.');
   const p = getAllUserPlayers().find(x => x.id === pid);
   if (!p) return;
   if ((p.stamina - COST_GENERAL_TRAIN) < MIN_TRAIN_STAMINA) {
     return showToast(`${p.name} (${p.stamina}%) está sem stamina suficiente.`);
   }
+  const attrLabels = { aim: 'MIRA', gs: 'NOÇÃO', util: 'UTIL', clutch: 'CLUTCH' };
   const up = grantPlayerXP(p, rand(30, 45), attr, getUserOvr());
   p.stamina = clamp(p.stamina - COST_GENERAL_TRAIN, 0, 100);
-  G.weekTrainMode = 'TRAINED';
   saveGame(); renderCurrentTab();
-  showToast(up ? `Treino individual: ${p.name} evoluiu +1 ${up.toUpperCase()}!` : `Treino individual concluído para ${p.name} (+XP em ${attr.toUpperCase()}).`);
+  showToast(up ? `Treino individual: ${p.name} evoluiu +1 ${attrLabels[up] || up.toUpperCase()}!` : `Treino individual concluído para ${p.name} (+XP em ${attrLabels[attr] || attr.toUpperCase()}).`);
 }
 
 function doGeneralTrain(type) {
