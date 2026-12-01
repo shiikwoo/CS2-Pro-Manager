@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>CS2 Pro Manager v33</title>
+<title>CS2 Pro Manager v34</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -830,7 +830,7 @@ const SafeStorage = (() => {
     remove(k) { try { window.localStorage.removeItem(k); } catch (e) { delete mem[k]; } }
   };
 })();
-const SAVE_KEY = 'cs2_pro_manager_save_v33';
+const SAVE_KEY = 'cs2_pro_manager_save_v34';
 
 /* =========================================================
    2. CONSTANTS & 2026 PRO DATABASE (CLEAR TIER GAP)
@@ -4532,7 +4532,7 @@ function handleSaveFileUpload(ev) {
    ========================================================= */
 function saveGame() { if (!G) return; try { SafeStorage.set(SAVE_KEY, JSON.stringify(G)); } catch (e) {} }
 function loadGame() {
-  const raw = SafeStorage.get(SAVE_KEY) || SafeStorage.get('cs2_pro_manager_save_v32') || SafeStorage.get('cs2_pro_manager_save_v31') || SafeStorage.get('cs2_pro_manager_save_v30') || SafeStorage.get('cs2_pro_manager_save_v29') || SafeStorage.get('cs2_pro_manager_save_v28') || SafeStorage.get('cs2_pro_manager_save_v27') || SafeStorage.get('cs2_pro_manager_save_v26') || SafeStorage.get('cs2_pro_manager_save_v25') || SafeStorage.get('cs2_pro_manager_save_v24') || SafeStorage.get('cs2_pro_manager_save_v23') || SafeStorage.get('cs2_pro_manager_save_v22') || SafeStorage.get('cs2_pro_manager_save_v21') || SafeStorage.get('cs2_pro_manager_save_v20') || SafeStorage.get('cs2_pro_manager_save_v19') || SafeStorage.get('cs2_pro_manager_save_v18') || SafeStorage.get('cs2_pro_manager_save_v17') || SafeStorage.get('cs2_pro_manager_save_v16') || SafeStorage.get('cs2_pro_manager_save_v15') || SafeStorage.get('cs2_pro_manager_save_v14') || SafeStorage.get('cs2_pro_manager_save_v13') || SafeStorage.get('cs2_pro_manager_save_v12') || SafeStorage.get('cs2_pro_manager_save_v11') || SafeStorage.get('cs2_pro_manager_save_v10') || SafeStorage.get('cs2_pro_manager_save_v9') || SafeStorage.get('cs2_pro_manager_save_v8') || SafeStorage.get('cs2_pro_manager_save_v7') || SafeStorage.get('cs2_pro_manager_save_v6') || SafeStorage.get('cs2_pro_manager_save_v5') || SafeStorage.get('cs2_pro_manager_save_v4');
+  const raw = SafeStorage.get(SAVE_KEY) || SafeStorage.get('cs2_pro_manager_save_v33') || SafeStorage.get('cs2_pro_manager_save_v32') || SafeStorage.get('cs2_pro_manager_save_v31') || SafeStorage.get('cs2_pro_manager_save_v30') || SafeStorage.get('cs2_pro_manager_save_v29') || SafeStorage.get('cs2_pro_manager_save_v28') || SafeStorage.get('cs2_pro_manager_save_v27') || SafeStorage.get('cs2_pro_manager_save_v26') || SafeStorage.get('cs2_pro_manager_save_v25') || SafeStorage.get('cs2_pro_manager_save_v24') || SafeStorage.get('cs2_pro_manager_save_v23') || SafeStorage.get('cs2_pro_manager_save_v22') || SafeStorage.get('cs2_pro_manager_save_v21') || SafeStorage.get('cs2_pro_manager_save_v20') || SafeStorage.get('cs2_pro_manager_save_v19') || SafeStorage.get('cs2_pro_manager_save_v18') || SafeStorage.get('cs2_pro_manager_save_v17') || SafeStorage.get('cs2_pro_manager_save_v16') || SafeStorage.get('cs2_pro_manager_save_v15') || SafeStorage.get('cs2_pro_manager_save_v14') || SafeStorage.get('cs2_pro_manager_save_v13') || SafeStorage.get('cs2_pro_manager_save_v12') || SafeStorage.get('cs2_pro_manager_save_v11') || SafeStorage.get('cs2_pro_manager_save_v10') || SafeStorage.get('cs2_pro_manager_save_v9') || SafeStorage.get('cs2_pro_manager_save_v8') || SafeStorage.get('cs2_pro_manager_save_v7') || SafeStorage.get('cs2_pro_manager_save_v6') || SafeStorage.get('cs2_pro_manager_save_v5') || SafeStorage.get('cs2_pro_manager_save_v4');
   if (!raw) return false;
   try {
     const parsed = JSON.parse(raw);
@@ -4905,14 +4905,13 @@ function advanceWeek() {
   wkFin.benchPayroll += wkBenchPay;
   wkFin.endCash = Math.round(G.cash);
 
-  // Map Pool Decay: durante Player Break acumula toda semana (idle >= 1); na temporada normal tolera 1 semana livre (idle >= 2)
+  // Map Pool Decay: sem tolerância — qualquer mapa sem uso na semana (idle >= 1) sofre decay, inclusive em semanas de preparação
   const aw = curAbsWeek();
   const wasBreak = isPlayerBreak(G.week);
-  const decayIdleMin = wasBreak ? 1 : 2;
   let decayedMaps = [];
   MAPS.forEach(m => {
     const idle = aw - (G.mapLastPlayed[m] || 1);
-    if (idle >= decayIdleMin) {
+    if (idle >= 1) {
       const loss = rand(2, 4);
       G.mapPool[m] = clamp((G.mapPool[m] || 50) - loss, 20, 100);
       decayedMaps.push(`${m} -${loss}%`);
@@ -5675,8 +5674,7 @@ function renderTrainingTab(el) {
   MAPS.forEach(m => {
     const val = G.mapPool[m] || 50;
     const idle = aw - (G.mapLastPlayed[m] || 1);
-    const decayThresh = inBreak ? 1 : 2;
-    const decayWarn = idle >= decayThresh ? `<span class="badge badge-red">Decay (${idle}s sem uso)</span>` : `<span class="badge badge-green">Em dia</span>`;
+    const decayWarn = idle >= 1 ? `<span class="badge badge-red">Decay (${idle}s sem uso)</span>` : `<span class="badge badge-green">Em dia</span>`;
     html += `<div style="margin-bottom:10px">
       <div class="flex-between text-sm mb-6">
         <div class="flex gap-6" style="align-items:center"><strong>${m}</strong> ${decayWarn}</div>
@@ -6485,16 +6483,23 @@ function renderVetoUI(el) {
     <div style="font-size:1.05rem;font-weight:800">${G.org.tag} vs ${ms.opp.tag}</div>
     <div class="text-sm mt-6" style="color:var(--accent);font-weight:800">${label}</div>
     <div class="veto-grid">`;
+  const awNow = curAbsWeek();
   MAPS.forEach(m => {
     const st = ms.mapStates[m], prof = G.mapPool[m] || 50, oppStrong = ms.opp.strongMaps.includes(m);
     const meta = MAP_META[m] || { label: 'Equilibrado' };
+    const idle = Math.max(0, awNow - (G.mapLastPlayed[m] || 1));
+    const decayPill = idle === 0
+      ? `<span style="font-size:0.62rem;color:#4ade80;opacity:0.78;font-weight:700" title="Mapa em dia">✓</span>`
+      : idle === 1
+      ? `<span style="font-size:0.63rem;color:#fbbf24;opacity:0.92;font-weight:700" title="1 semana sem uso (sofrerá decay)">⏳ 1s</span>`
+      : `<span style="font-size:0.63rem;color:#f87171;opacity:0.95;font-weight:800" title="${idle} semanas sem uso (decay acumulado)">⏳ ${idle}s</span>`;
     let cls = '', badge = '';
     if (st === 'banned') { cls = 'state-banned'; badge = '<span class="badge badge-red">Banido</span>'; }
     else if (st === 'pick-user') { cls = 'state-pick-user'; badge = '<span class="badge badge-green">Seu Pick</span>'; }
     else if (st === 'pick-opp') { cls = 'state-pick-opp'; badge = '<span class="badge badge-amber">Pick Adv.</span>'; }
     else if (st === 'decider') { cls = 'state-decider'; badge = '<span class="badge badge-blue">Decider</span>'; }
     html += `<button class="map-veto-card map-bg-${m} ${cls}" ${(!isUser || st) ? 'disabled' : ''} onclick="userVetoSelect('${m}')">
-      <div class="map-name-white">${m}</div>
+      <div class="flex-between" style="align-items:center;margin-bottom:6px"><div class="map-name-white" style="margin-bottom:0">${m}</div>${decayPill}</div>
       <div class="text-xs text-muted">${meta.label} • <strong style="color:#fff">${prof}%</strong></div>
       <div class="mb-6" style="font-size:0.67rem;color:#94a3b8;opacity:0.9;margin-top:2px">${meta.styleLabel || ''}</div>
       <div class="bar-wrap mb-8"><div class="bar-fill" style="width:${prof}%;background:#38bdf8"></div></div>
