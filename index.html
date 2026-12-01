@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>CS2 Pro Manager v29</title>
+<title>CS2 Pro Manager v30</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -830,7 +830,7 @@ const SafeStorage = (() => {
     remove(k) { try { window.localStorage.removeItem(k); } catch (e) { delete mem[k]; } }
   };
 })();
-const SAVE_KEY = 'cs2_pro_manager_save_v29';
+const SAVE_KEY = 'cs2_pro_manager_save_v30';
 
 /* =========================================================
    2. CONSTANTS & 2026 PRO DATABASE (CLEAR TIER GAP)
@@ -2260,7 +2260,7 @@ function generateBoardGoals(tier) {
   if (tier === 'TS') {
     return {
       trust: 68, targetRank: 6, minRank: 12, targetTitleTier: 'TS',
-      seasonTitlesMet: false, weeksInDebt: 0, ultimatum: null,
+      seasonTitlesMet: false, weeksInDebt: 0, ultimatum: null, dodgeLevel: 0, bigEventStreak: 0, lastWeekDodged: false,
       goalsText: [
         'Manter o clube no Top 6 do Ranking HLTV',
         'Conquistar ao menos 1 título Tier S ou Major na temporada',
@@ -2271,7 +2271,7 @@ function generateBoardGoals(tier) {
   if (tier === 'T1') {
     return {
       trust: 68, targetRank: 16, minRank: 24, targetTitleTier: 'T1',
-      seasonTitlesMet: false, weeksInDebt: 0, ultimatum: null,
+      seasonTitlesMet: false, weeksInDebt: 0, ultimatum: null, dodgeLevel: 0, bigEventStreak: 0, lastWeekDodged: false,
       goalsText: [
         'Manter o clube no Top 16 do Ranking HLTV',
         'Vencer 1 título Tier 1 ou classificar para o Major (RMR)',
@@ -2281,7 +2281,7 @@ function generateBoardGoals(tier) {
   }
   return {
     trust: 68, targetRank: 30, minRank: 40, targetTitleTier: 'T2',
-    seasonTitlesMet: false, weeksInDebt: 0, ultimatum: null,
+    seasonTitlesMet: false, weeksInDebt: 0, ultimatum: null, dodgeLevel: 0, bigEventStreak: 0, lastWeekDodged: false,
     goalsText: [
       'Alcançar o Top 30 do Ranking HLTV',
       'Conquistar ao menos 1 título Tier 2 na temporada',
@@ -2295,6 +2295,26 @@ function adjustBoardTrust(delta, logMsg = '') {
   G.board.trust = clamp((G.board.trust || 50) + delta, 0, 100);
   if (logMsg) G.newsLog.push({ year: G.year, week: G.week, text: logMsg });
 }
+
+function ensureBoardDodgeState(b) {
+  if (!b) return;
+  if (b.dodgeLevel === undefined) b.dodgeLevel = 0;
+  if (b.bigEventStreak === undefined) b.bigEventStreak = 0;
+  if (b.lastWeekDodged === undefined) b.lastWeekDodged = false;
+}
+
+function getDodgePenaltyForLevel(level) {
+  if (!level || level <= 0) return 0;
+  return Math.min(100, 4 * Math.pow(2, level - 1));
+}
+
+function getNextDodgePenaltyInfo(board) {
+  ensureBoardDodgeState(board);
+  const lvl = board.dodgeLevel || 0;
+  const nextLvl = (lvl === 0 || board.lastWeekDodged) ? lvl + 1 : lvl;
+  return { nextLvl, penalty: getDodgePenaltyForLevel(nextLvl) };
+}
+
 
 function getTournamentRepCap(tier) {
   if (tier === 'MAJOR' || tier === 'TS') return 100;
@@ -2612,6 +2632,18 @@ function renderBoardTrustCard(compact = false) {
     html += `<div class="flex-between text-xs text-muted">
       <span>Meta Rank: <strong>Top ${b.targetRank}</strong> (mín. #${b.minRank})</span>
       <span class="clickable-team" style="color:var(--accent)" onclick="switchTab('career')">Ver Carreira & Vagas →</span>
+    </div>`;
+  }
+  ensureBoardDodgeState(b);
+  if (b.dodgeLevel > 0) {
+    const curPen = getDodgePenaltyForLevel(b.dodgeLevel);
+    const nextPen = getNextDodgePenaltyInfo(b).penalty;
+    const redPen = getDodgePenaltyForLevel(b.dodgeLevel - 1);
+    const streakNote = b.bigEventStreak >= 1
+      ? `Sequência T1/TS: ${b.bigEventStreak} sem. (próx. T1/TS reduz p/ ${redPen > 0 ? '-' + redPen + '%' : '0%'})`
+      : `Jogue 2 sem. seguidas de T1/TS p/ reduzir (próx. fuga: -${nextPen}%)`;
+    html += `<div class="text-xs mt-8" style="background:rgba(239,68,68,0.12);border:1px solid rgba(239,68,68,0.35);border-radius:8px;padding:6px 8px;color:#fca5a5">
+      <strong>⚠️ Penalidade por Fuga ativa: -${curPen}%</strong> • ${streakNote}
     </div>`;
   }
   html += `</div>`;
@@ -3164,11 +3196,36 @@ function selectWeekEvent(evId) {
   };
 
   let dodgeMsg = '';
-  if (isManagerMode() && !isUnemployed() && ev.tier === 'T2') {
-    const skippedBigger = G.weekEvents.find(e => e.eligible && ['T1', 'TS', 'MAJOR'].includes(e.tier));
-    if (skippedBigger) {
-      adjustBoardTrust(-4, `⚠️ A diretoria de [${G.org.tag}] criticou a escolha por ${ev.name} (T2) tendo vaga em ${skippedBigger.name} (-4% confiança).`);
-      dodgeMsg = ` ⚠️ Diretoria -4% confiança (fugiu de ${skippedBigger.tier}).`;
+  if (isManagerMode() && !isUnemployed() && G.board) {
+    ensureBoardDodgeState(G.board);
+    if (ev.tier === 'T2') {
+      const skippedBigger = G.weekEvents.find(e => e.eligible && ['T1', 'TS', 'MAJOR'].includes(e.tier));
+      if (skippedBigger) {
+        const { nextLvl, penalty } = getNextDodgePenaltyInfo(G.board);
+        G.board.dodgeLevel = nextLvl;
+        G.board.lastWeekDodged = true;
+        G.board.bigEventStreak = 0;
+        adjustBoardTrust(-penalty, `⚠️ FUGA DE TORNEIO: A diretoria de [${G.org.tag}] puniu a escolha por ${ev.name} (T2) tendo vaga em ${skippedBigger.name} (-${penalty}% confiança).`);
+        dodgeMsg = ` ⚠️ Diretoria -${penalty}% confiança (fugiu de ${skippedBigger.tier}).`;
+      }
+    } else if (['T1', 'TS', 'MAJOR'].includes(ev.tier)) {
+      G.board.lastWeekDodged = false;
+      G.board.bigEventStreak = (G.board.bigEventStreak || 0) + 1;
+      if (G.board.dodgeLevel > 0 && G.board.bigEventStreak >= 2) {
+        const oldPen = getDodgePenaltyForLevel(G.board.dodgeLevel);
+        G.board.dodgeLevel = Math.max(0, G.board.dodgeLevel - 1);
+        const newPen = getDodgePenaltyForLevel(G.board.dodgeLevel);
+        if (newPen === 0) {
+          dodgeMsg = ` ✅ Penalidade por fuga zerada (${G.board.bigEventStreak} sem. seguidas em T1/TS)!`;
+          G.newsLog.push({ year: G.year, week: G.week, text: `✅ Diretoria de [${G.org.tag}] zerou a penalidade por fuga após sequência em eventos maiores.` });
+        } else {
+          dodgeMsg = ` ✅ Penalidade por fuga reduzida: -${oldPen}% → -${newPen}%!`;
+          G.newsLog.push({ year: G.year, week: G.week, text: `✅ Penalidade por fuga reduzida em [${G.org.tag}]: -${oldPen}% → -${newPen}%.` });
+        }
+      } else if (G.board.dodgeLevel > 0) {
+        const curPen = getDodgePenaltyForLevel(G.board.dodgeLevel);
+        dodgeMsg = ` 🛡️ Aumento freado (-${curPen}% mantido; jogue mais 1 T1/TS seguido p/ reduzir).`;
+      }
     }
   }
 
@@ -4117,7 +4174,7 @@ function handleSaveFileUpload(ev) {
    ========================================================= */
 function saveGame() { if (!G) return; try { SafeStorage.set(SAVE_KEY, JSON.stringify(G)); } catch (e) {} }
 function loadGame() {
-  const raw = SafeStorage.get(SAVE_KEY) || SafeStorage.get('cs2_pro_manager_save_v28') || SafeStorage.get('cs2_pro_manager_save_v27') || SafeStorage.get('cs2_pro_manager_save_v26') || SafeStorage.get('cs2_pro_manager_save_v25') || SafeStorage.get('cs2_pro_manager_save_v24') || SafeStorage.get('cs2_pro_manager_save_v23') || SafeStorage.get('cs2_pro_manager_save_v22') || SafeStorage.get('cs2_pro_manager_save_v21') || SafeStorage.get('cs2_pro_manager_save_v20') || SafeStorage.get('cs2_pro_manager_save_v19') || SafeStorage.get('cs2_pro_manager_save_v18') || SafeStorage.get('cs2_pro_manager_save_v17') || SafeStorage.get('cs2_pro_manager_save_v16') || SafeStorage.get('cs2_pro_manager_save_v15') || SafeStorage.get('cs2_pro_manager_save_v14') || SafeStorage.get('cs2_pro_manager_save_v13') || SafeStorage.get('cs2_pro_manager_save_v12') || SafeStorage.get('cs2_pro_manager_save_v11') || SafeStorage.get('cs2_pro_manager_save_v10') || SafeStorage.get('cs2_pro_manager_save_v9') || SafeStorage.get('cs2_pro_manager_save_v8') || SafeStorage.get('cs2_pro_manager_save_v7') || SafeStorage.get('cs2_pro_manager_save_v6') || SafeStorage.get('cs2_pro_manager_save_v5') || SafeStorage.get('cs2_pro_manager_save_v4');
+  const raw = SafeStorage.get(SAVE_KEY) || SafeStorage.get('cs2_pro_manager_save_v29') || SafeStorage.get('cs2_pro_manager_save_v28') || SafeStorage.get('cs2_pro_manager_save_v27') || SafeStorage.get('cs2_pro_manager_save_v26') || SafeStorage.get('cs2_pro_manager_save_v25') || SafeStorage.get('cs2_pro_manager_save_v24') || SafeStorage.get('cs2_pro_manager_save_v23') || SafeStorage.get('cs2_pro_manager_save_v22') || SafeStorage.get('cs2_pro_manager_save_v21') || SafeStorage.get('cs2_pro_manager_save_v20') || SafeStorage.get('cs2_pro_manager_save_v19') || SafeStorage.get('cs2_pro_manager_save_v18') || SafeStorage.get('cs2_pro_manager_save_v17') || SafeStorage.get('cs2_pro_manager_save_v16') || SafeStorage.get('cs2_pro_manager_save_v15') || SafeStorage.get('cs2_pro_manager_save_v14') || SafeStorage.get('cs2_pro_manager_save_v13') || SafeStorage.get('cs2_pro_manager_save_v12') || SafeStorage.get('cs2_pro_manager_save_v11') || SafeStorage.get('cs2_pro_manager_save_v10') || SafeStorage.get('cs2_pro_manager_save_v9') || SafeStorage.get('cs2_pro_manager_save_v8') || SafeStorage.get('cs2_pro_manager_save_v7') || SafeStorage.get('cs2_pro_manager_save_v6') || SafeStorage.get('cs2_pro_manager_save_v5') || SafeStorage.get('cs2_pro_manager_save_v4');
   if (!raw) return false;
   try {
     const parsed = JSON.parse(raw);
@@ -4310,6 +4367,16 @@ function renderHomeTab(el) {
           <span class="text-xs text-muted">Prêmio: <strong class="text-green">${fmtMoneyFull(ev.prize)}</strong> • Campeão: <strong class="text-amber">+${ev.pts} pts</strong></span>
         </div>
         <div style="font-size:1.05rem;font-weight:800">${ev.name}</div>
+        ${(() => {
+          if (ev.tier === 'T2' && ev.eligible && isManagerMode() && !isUnemployed() && G.board) {
+            const bigEv = G.weekEvents.find(e => e.eligible && ['T1', 'TS', 'MAJOR'].includes(e.tier));
+            if (bigEv) {
+              const pInfo = getNextDodgePenaltyInfo(G.board);
+              return `<div class="text-xs text-red mt-6">⚠️ Fugir de ${bigEv.tier} aplicará <strong>-${pInfo.penalty}% de confiança</strong> na diretoria.</div>`;
+            }
+          }
+          return '';
+        })()}
         ${!isRosterComplete()
           ? `<div class="text-xs text-red mt-6">🔒 Complete os 5 titulares para se inscrever.</div>`
           : ev.eligible
@@ -4535,6 +4602,10 @@ function advanceWeek() {
 
   // Avaliação semanal da Diretoria no Modo Carreira de Técnico
   if (isManagerMode() && !isUnemployed() && G.board) {
+    ensureBoardDodgeState(G.board);
+    if (!G.activeTournament && G.week !== 20 && G.week !== 45) {
+      G.board.bigEventStreak = 0;
+    }
     const rkNow = getUserRank();
     if (rkNow <= G.board.targetRank) adjustBoardTrust(2);
     else if (rkNow > G.board.minRank) adjustBoardTrust(-4);
@@ -4568,9 +4639,16 @@ function advanceWeek() {
     if (isManagerMode()) {
       G.manager.age++;
       if (!isUnemployed() && G.board) {
+        ensureBoardDodgeState(G.board);
         const prevTrust = G.board.trust;
+        const prevDodgeLvl = G.board.dodgeLevel || 0;
+        const prevBigStreak = G.board.bigEventStreak || 0;
+        const prevLastDodged = Boolean(G.board.lastWeekDodged);
         G.board = generateBoardGoals(G.org.tier || 'T2');
         G.board.trust = clamp(prevTrust + 5, 35, 95);
+        G.board.dodgeLevel = prevDodgeLvl;
+        G.board.bigEventStreak = prevBigStreak;
+        G.board.lastWeekDodged = prevLastDodged;
       }
     }
     processAnnualAgingAndRetirements();
