@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>CS2 Pro Manager v32</title>
+<title>CS2 Pro Manager v33</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -830,7 +830,7 @@ const SafeStorage = (() => {
     remove(k) { try { window.localStorage.removeItem(k); } catch (e) { delete mem[k]; } }
   };
 })();
-const SAVE_KEY = 'cs2_pro_manager_save_v32';
+const SAVE_KEY = 'cs2_pro_manager_save_v33';
 
 /* =========================================================
    2. CONSTANTS & 2026 PRO DATABASE (CLEAR TIER GAP)
@@ -1352,6 +1352,16 @@ function renderWeeklyFinancesCard() {
 
 function isShuffleWindow(week) {
   return (week >= 24 && week <= 26) || (week >= 49 && week <= 52);
+}
+
+function isPlayerBreak(week) {
+  return (week >= 24 && week <= 26) || (week >= 49 && week <= 52);
+}
+
+function getPlayerBreakInfo(week) {
+  if (week >= 24 && week <= 26) return { label: 'Mid-Year Player Break', step: week - 23, total: 3 };
+  if (week >= 49 && week <= 52) return { label: 'Year-End Player Break', step: week - 48, total: 4 };
+  return null;
 }
 
 function getRenewalRaisePct(ovr) {
@@ -2085,44 +2095,60 @@ function shouldRetire(age) {
    5. MULTI-EVENT CALENDAR (T1 NEVER OVERLAPS TS; T2 PARALLEL)
    ========================================================= */
 function getEventsForWeek(week) {
+  // Player Break: Férias + Roster Shuffle (Zero Campeonatos!)
+  if (isPlayerBreak(week)) return [];
+
   const events = [];
   const t2Names = ['CCT Series', 'ESL Challenger', 'Elisa Invitational', 'RES Regional', 'Thunderpick Cup'];
-  const t1Names = [
-    'ESL Pro League', 'BLAST Open', 'IEM Dallas', 'PGL Bucharest', 'YaLLa Compass',
-    'FISSURE Playground', 'PGL Astana', 'IEM Melbourne', 'BLAST Rivals', 'BetBoom Dacha',
-    'Skyesports Masters', 'CS Asia Championships', 'IEM Chengdu', 'PGL Cluj-Napoca'
-  ];
-  const tsNames = ['IEM Katowice', 'BLAST Premier World', 'IEM Cologne', 'Esports World Cup', 'BLAST Fall Final', 'IEM Rio', 'BLAST World Final'];
+  const T1_SCHEDULE = {
+    2:  'ESL Pro League',
+    6:  'BLAST Open',
+    8:  'PGL Bucharest',
+    12: 'IEM Dallas',
+    14: 'YaLLa Compass',
+    18: 'FISSURE Playground',
+    30: 'PGL Astana',
+    32: 'IEM Melbourne',
+    36: 'BetBoom Dacha',
+    40: 'IEM Chengdu'
+  };
+  const TS_SCHEDULE = {
+    4:  'IEM Katowice',
+    10: 'BLAST Premier Spring',
+    16: 'IEM Cologne',
+    28: 'Esports World Cup',
+    34: 'BLAST Fall Final',
+    38: 'IEM Rio',
+    42: 'BLAST World Final'
+  };
 
-  // Majors & RMRs
+  let hasMainEvent = false;
   if (week === 23) {
     events.push({ id: 'MAJOR_1', name: 'Mid-Year CS2 Major', tier: 'MAJOR', prize: 1250000, pts: 500, requiresRMR: true });
+    hasMainEvent = true;
   } else if (week === 48) {
     events.push({ id: 'MAJOR_2', name: 'Year-End CS2 Major', tier: 'MAJOR', prize: 1250000, pts: 500, requiresRMR: true });
+    hasMainEvent = true;
   } else if (week === 20) {
-    events.push({ id: 'RMR_1', name: 'RMR Classificatório (Mid-Year)', tier: 'RMR', prize: 85000, pts: 90, openToAll: true });
+    events.push({ id: 'RMR_1', name: 'RMR Classificatório (Mid-Year)', tier: 'RMR', prize: 95000, pts: 90, openToAll: true });
   } else if (week === 45) {
-    events.push({ id: 'RMR_2', name: 'RMR Classificatório (Year-End)', tier: 'RMR', prize: 85000, pts: 90, openToAll: true });
-  } else {
-    // Tier S weeks: 4, 10, 16, 28, 34, 40, 51 (7 Tier S + 2 Majors = 9 elite events/year)
-    const tsWeeks = [4, 10, 16, 28, 34, 40, 51];
-    if (tsWeeks.includes(week)) {
-      const idx = tsWeeks.indexOf(week);
-      events.push({ id: 'TS_' + week, name: tsNames[idx % tsNames.length], tier: 'TS', prize: 600000, pts: 320, minRank: 16 });
-    } else {
-      // TODA semana sem Tier S / Major / RMR possui um torneio Tier 1 (fim das semanas mortas!)
-      events.push({ id: 'T1_' + week, name: t1Names[week % t1Names.length] + ' S' + week, tier: 'T1', prize: 250000, pts: 180, minRank: 28 });
-    }
+    events.push({ id: 'RMR_2', name: 'RMR Classificatório (Year-End)', tier: 'RMR', prize: 95000, pts: 90, openToAll: true });
+  } else if (TS_SCHEDULE[week]) {
+    events.push({ id: 'TS_' + week, name: TS_SCHEDULE[week], tier: 'TS', prize: 750000, pts: 320, minRank: 16 });
+    hasMainEvent = true;
+  } else if (T1_SCHEDULE[week]) {
+    events.push({ id: 'T1_' + week, name: T1_SCHEDULE[week], tier: 'T1', prize: 310000, pts: 180, minRank: 28 });
+    hasMainEvent = true;
   }
 
-  // Parallel Tier 2 event every week (except RMR weeks where everyone plays RMR)
-  if (week !== 20 && week !== 45) {
+  // Tier 2 paralelo SEMPRE pareado a um evento Tier 1, Tier S ou Major
+  if (hasMainEvent) {
     events.push({
       id: 'T2_' + week,
       name: t2Names[week % t2Names.length] + ' #' + week,
       tier: 'T2',
-      prize: 35000,
-      pts: 35, // Much fewer HLTV points than T1 (180) and TS (320)
+      prize: 45000,
+      pts: 35,
       openToAll: true
     });
   }
@@ -2143,7 +2169,7 @@ function getPointsDefendingNext4Weeks(hist, curAw) {
 }
 function seedPastYearPoints(targetPts) {
   const hist = [];
-  const slots = [4, 8, 12, 16, 20, 23, 28, 32, 36, 40, 45, 48, 51];
+  const slots = [2, 4, 8, 10, 14, 16, 20, 23, 28, 32, 34, 38, 42, 45, 48];
   let rem = targetPts;
   slots.forEach((w, idx) => {
     const isLast = idx === slots.length - 1;
@@ -2152,7 +2178,7 @@ function seedPastYearPoints(targetPts) {
     rem -= pts;
     if (pts > 0) {
       const ev = getEventsForWeek(w)[0];
-      hist.push({ absWeek: w - 52, year: 0, week: w, event: ev.name, pts });
+      if (ev) hist.push({ absWeek: w - 52, year: 0, week: w, event: ev.name, pts });
     }
   });
   return hist;
@@ -2209,8 +2235,8 @@ function buildInitialFreeAgents() {
 
 function seedGlobalHistory(aiTeams) {
   const hist = [];
-  [4, 10, 16, 23, 28, 34, 40, 48].forEach(w => {
-    const ev = getEventsForWeek(w)[0];
+  [4, 10, 16, 23, 28, 34, 38, 42, 48].forEach(w => {
+    const ev = getEventsForWeek(w)[0]; if (!ev) return;
     const top = aiTeams.filter(t => t.tier === 'TS' || t.tier === 'T1');
     const champ = top[rand(0, 7)];
     let runner = top[rand(0, 9)];
@@ -2320,6 +2346,306 @@ function isNoTrustGainTournament(t) {
   if (t.tier !== 'T2') return false;
   return Boolean(t.dodgedBigger || (G.org && ['T1', 'TS'].includes(G.org.tier)));
 }
+
+/* =========================================================
+   V33: SEMESTER OBJECTIVES (6-TIER DYNAMIC LADDER)
+   ========================================================= */
+const SEMESTER_TIERS = [
+  {
+    id: 1, name: 'Base & Reconstrução', targetRank: 28, minRank: 38,
+    evaluate(s, ctx) {
+      return [
+        { text: `Entrar no Top 28 HLTV (atual: #${ctx.rank})`, done: ctx.rank <= 28 },
+        { text: `Vencer 1 título Tier 2 ou 2 Finais T2 (${s.t2Titles} tít. / ${s.t2Finals} fin.)`, done: s.t2Titles >= 1 || s.t2Finals >= 2 },
+        { text: `Manter caixa positivo (${fmtMoney(ctx.cash)})`, done: ctx.cash >= 0 }
+      ];
+    }
+  },
+  {
+    id: 2, name: 'Consolidação Tier 1', targetRank: 16, minRank: 26,
+    evaluate(s, ctx) {
+      return [
+        { text: `Alcançar o Top 16 HLTV (atual: #${ctx.rank})`, done: ctx.rank <= 16 },
+        { text: `2 Semifinais Tier 1 ou 1 título T1 (${s.t1Semis} semis / ${s.t1Titles} tít.)`, done: s.t1Semis >= 2 || s.t1Titles >= 1 },
+        { text: `Classificar para o Major (RMR ou Top 8)`, done: Boolean(ctx.qualifiedMajor || ctx.rank <= 8) }
+      ];
+    }
+  },
+  {
+    id: 3, name: 'Elite Mundial', targetRank: 8, minRank: 16,
+    evaluate(s, ctx) {
+      return [
+        { text: `Entrar no Top 8 HLTV (atual: #${ctx.rank})`, done: ctx.rank <= 8 },
+        { text: `1 título Tier 1 ou 1 Final Tier S (${s.t1Titles} T1 / ${s.tsFinals} Fin. TS)`, done: s.t1Titles >= 1 || s.tsFinals >= 1 },
+        { text: `Chegar às Quartas+ do Major`, done: s.majorStage >= 1 }
+      ];
+    }
+  },
+  {
+    id: 4, name: 'Candidato a Título', targetRank: 3, minRank: 10,
+    evaluate(s, ctx) {
+      return [
+        { text: `Alcançar o Top 3 HLTV (atual: #${ctx.rank})`, done: ctx.rank <= 3 },
+        { text: `Conquistar 1 título Tier S (${s.tsTitles}/1)`, done: s.tsTitles >= 1 },
+        { text: `Chegar à Semifinal+ do Major`, done: s.majorStage >= 2 }
+      ];
+    }
+  },
+  {
+    id: 5, name: 'Topo do Mundo', targetRank: 1, minRank: 5,
+    evaluate(s, ctx) {
+      return [
+        { text: `Assumir o #1 do Ranking HLTV (atual: #${ctx.rank})`, done: ctx.rank <= 1 },
+        { text: `2 títulos Tier S ou 1 Major (${s.tsTitles} TS / ${s.majorTitles} Major)`, done: s.tsTitles >= 2 || s.majorTitles >= 1 },
+        { text: `Ter 1 MVP de Tier S ou Major (${s.eliteMvps}/1)`, done: s.eliteMvps >= 1 }
+      ];
+    }
+  },
+  {
+    id: 6, name: 'Era / Dinastia', targetRank: 1, minRank: 3,
+    evaluate(s, ctx) {
+      const played = s.seriesWins + s.seriesLosses;
+      const wr = played ? Math.round((s.seriesWins / played) * 100) : 0;
+      return [
+        { text: `Sustentar o #1 HLTV (atual: #${ctx.rank})`, done: ctx.rank <= 1 },
+        { text: `Vencer 2+ Tier S + o Major (${s.tsTitles} TS / ${s.majorTitles} Major)`, done: s.tsTitles >= 2 && s.majorTitles >= 1 },
+        { text: `Winrate ≥ 75% no semestre (${wr}% em ${played} séries)`, done: played >= 4 && (s.seriesWins / played) >= 0.75 }
+      ];
+    }
+  }
+];
+
+function getSemesterTierForRank(rank) {
+  if (rank <= 1) return 6;
+  if (rank <= 3) return 5;
+  if (rank <= 8) return 4;
+  if (rank <= 16) return 3;
+  if (rank <= 28) return 2;
+  return 1;
+}
+
+function getSemesterTierObj(tierId) {
+  return SEMESTER_TIERS.find(t => t.id === tierId) || SEMESTER_TIERS[0];
+}
+
+function createSemesterState(week, rank) {
+  const num = week <= 26 ? 1 : 2;
+  const startTier = getSemesterTierForRank(rank || 32);
+  return {
+    num,
+    year: G ? G.year : 1,
+    mandatoryTier: startTier,
+    currentTier: startTier,
+    mandatoryCompleted: false,
+    dynastyCompleted: false,
+    completedTiers: [],
+    stats: {
+      t2Titles: 0, t2Finals: 0, t1Titles: 0, t1Semis: 0,
+      tsTitles: 0, tsFinals: 0, majorTitles: 0, majorStage: -1,
+      eliteMvps: 0, seriesWins: 0, seriesLosses: 0
+    }
+  };
+}
+
+function ensureBoardSemester(board) {
+  if (!board) return;
+  if (!board.semester) {
+    const rk = (G && !isUnemployed()) ? getUserRank() : 32;
+    board.semester = createSemesterState(G ? G.week : 1, rk);
+  }
+  const tierObj = getSemesterTierObj(board.semester.currentTier);
+  board.targetRank = tierObj.targetRank;
+  board.minRank = tierObj.minRank;
+}
+
+function getSemesterGoalsSnapshot(board) {
+  ensureBoardSemester(board);
+  const sem = board.semester;
+  const tierObj = getSemesterTierObj(sem.currentTier);
+  const ctx = {
+    rank: getUserRank(),
+    cash: G.cash,
+    qualifiedMajor: Boolean(G.qualifiedMajor)
+  };
+  const goals = tierObj.evaluate(sem.stats, ctx);
+  return { sem, tierObj, goals, allMet: goals.every(g => g.done) };
+}
+
+function checkSemesterObjectivesProgress(silent = false) {
+  if (!isManagerMode() || isUnemployed() || !G.board) return;
+  ensureBoardSemester(G.board);
+  const sem = G.board.semester;
+  let safety = 0;
+  while (safety < 6) {
+    safety++;
+    if (sem.currentTier === 6 && sem.dynastyCompleted) break;
+    const snap = getSemesterGoalsSnapshot(G.board);
+    if (!snap.allMet) break;
+
+    if (!sem.completedTiers.includes(sem.currentTier)) {
+      sem.completedTiers.push(sem.currentTier);
+    }
+    if (sem.currentTier === sem.mandatoryTier) {
+      sem.mandatoryCompleted = true;
+    }
+
+    if (sem.currentTier < 6) {
+      const doneName = snap.tierObj.name;
+      adjustBoardTrust(8);
+      adjustManagerRep(2, 100);
+      sem.currentTier++;
+      const nextObj = getSemesterTierObj(sem.currentTier);
+      G.board.targetRank = nextObj.targetRank;
+      G.board.minRank = nextObj.minRank;
+      const msg = `🎯 PATAMAR ${snap.tierObj.id} CONCLUÍDO (${doneName})! +8% Confiança, +2 Rep. Novo desafio bônus desbloqueado: Patamar ${nextObj.id} — ${nextObj.name}!`;
+      G.newsLog.push({ year: G.year, week: G.week, text: msg });
+      if (!silent) showToast(msg);
+    } else {
+      sem.dynastyCompleted = true;
+      adjustBoardTrust(10);
+      adjustManagerRep(4, 100);
+      if (G.manager) G.manager.yearCoachScore = (G.manager.yearCoachScore || 0) + 40;
+      const msg = `👑 ERA DOMINANTE CONCLUÍDA! Patamar 6 cumprido no Semestre ${sem.num}! (+10% Confiança, +4 Rep., +40 pts Técnico do Ano)`;
+      G.newsLog.push({ year: G.year, week: G.week, text: msg });
+      if (!silent) showToast(msg);
+      break;
+    }
+  }
+}
+
+function evaluateSemesterEnd(semNum) {
+  if (!isManagerMode() || isUnemployed() || !G.board) return;
+  ensureBoardSemester(G.board);
+  checkSemesterObjectivesProgress(true);
+  const sem = G.board.semester;
+  const mandObj = getSemesterTierObj(sem.mandatoryTier);
+
+  if (sem.mandatoryCompleted) {
+    adjustBoardTrust(6);
+    adjustManagerRep(2, 100);
+    const extraCount = sem.completedTiers.filter(x => x > sem.mandatoryTier).length;
+    const extraTxt = extraCount > 0 ? ` (+${extraCount} patamar bônus concluído!)` : '';
+    G.newsLog.push({ year: G.year, week: G.week, text: `✅ AVALIAÇÃO DO ${semNum}º SEMESTRE: Meta obrigatória (${mandObj.name}) cumprida! +6% Confiança, +2 Rep.${extraTxt}` });
+  } else {
+    adjustBoardTrust(-18);
+    adjustManagerRep(-3, 100);
+    G.newsLog.push({ year: G.year, week: G.week, text: `❌ AVALIAÇÃO DO ${semNum}º SEMESTRE: Meta obrigatória (${mandObj.name}) NÃO cumprida! -18% Confiança, -3 Rep.` });
+    if (G.board.trust <= 5) {
+      adjustManagerRep(-8, 100);
+      leaveCurrentClub(`Demitido após ${semNum}º Semestre`);
+      showToast('🚨 DEMITIDO! Você falhou nas metas semestrais e a diretoria encerrou seu contrato.');
+    } else if (G.board.trust < 25) {
+      G.board.ultimatum = {
+        active: true, targetStage: 1,
+        desc: 'Pressão pós-Major: chegue às Quartas de Final no próximo torneio ou será demitido!'
+      };
+    }
+  }
+}
+
+function startNewSemesterForBoard(week) {
+  if (!isManagerMode() || isUnemployed() || !G.board) return;
+  const rk = getUserRank();
+  G.board.semester = createSemesterState(week, rk);
+  const tierObj = getSemesterTierObj(G.board.semester.currentTier);
+  G.board.targetRank = tierObj.targetRank;
+  G.board.minRank = tierObj.minRank;
+  G.newsLog.push({ year: G.year, week, text: `📋 NOVO SEMESTRE (${G.board.semester.num}º Sem.): Diretoria definiu Patamar ${tierObj.id} — ${tierObj.name} como meta obrigatória.` });
+}
+
+/* =========================================================
+   V33: PREPARATION WEEK SPECIAL ACTIONS
+   ========================================================= */
+function getBootcampCost() {
+  if (!G || !G.org) return 10000;
+  if (G.org.tier === 'TS') return 25000;
+  if (G.org.tier === 'T1') return 15000;
+  return 8000;
+}
+
+function doPrepBootcamp() {
+  if (isPlayerBreak(G.week) || G.weekEvents.length > 0) return;
+  if (G.prepActionDoneThisWeek) return showToast('Você já realizou a Ação Especial desta semana de preparação.');
+  const cost = getBootcampCost();
+  if (G.cash < cost) return showToast(`Caixa insuficiente para Bootcamp (${fmtMoneyFull(cost)}).`);
+  G.cash -= cost;
+  logFinance('buys', cost);
+  G.bootcampActiveThisWeek = true;
+  G.prepActionDoneThisWeek = '🏕️ Bootcamp Intensivo (2x XP nos treinos + 5% Química)';
+  const starters = getActiveStarters();
+  for (let i = 0; i < starters.length; i++) {
+    for (let j = i + 1; j < starters.length; j++) {
+      adjustPairChem(starters[i].id, starters[j].id, 5);
+    }
+  }
+  saveGame(); renderCurrentTab();
+  showToast(`🏕️ Bootcamp iniciado (-${fmtMoneyFull(cost)})! Treinos desta semana dão 2x XP + 5% Química!`);
+}
+
+function doPrepScrim() {
+  if (isPlayerBreak(G.week) || G.weekEvents.length > 0) return;
+  if (G.prepActionDoneThisWeek) return showToast('Você já realizou a Ação Especial desta semana de preparação.');
+  if (!isRosterComplete()) return showToast('Complete os 5 titulares para jogar um Scrim.');
+  const selEl = document.getElementById('prep-scrim-map');
+  const mapName = (selEl && selEl.value) ? selEl.value : MAPS[0];
+  const userOvr = getUserOvr();
+  const opp = G.aiTeams.slice().sort((a, b) => Math.abs(a.ovr - userOvr) - Math.abs(b.ovr - userOvr))[rand(0, Math.min(3, G.aiTeams.length - 1))];
+  const diff = (userOvr - opp.ovr) + ((G.mapPool[mapName] || 50) - 55) * 0.12;
+  const winProb = clamp(1 / (1 + Math.exp(-diff / 10)), 0.25, 0.75);
+  const won = Math.random() < winProb;
+  const uSc = won ? 13 : rand(5, 11);
+  const oSc = won ? rand(5, 11) : 13;
+
+  const mapGain = rand(4, 6);
+  G.mapPool[mapName] = clamp((G.mapPool[mapName] || 50) + mapGain, 0, 100);
+  G.mapLastPlayed[mapName] = curAbsWeek();
+  const starters = getActiveStarters();
+  for (let i = 0; i < starters.length; i++) {
+    for (let j = i + 1; j < starters.length; j++) {
+      adjustPairChem(starters[i].id, starters[j].id, 3);
+    }
+  }
+  starters.forEach(p => {
+    p.stamina = clamp(p.stamina - 5, 15, 100);
+    grantPlayerXP(p, 15 * (G.bootcampActiveThisWeek ? 2 : 1), null, userOvr);
+  });
+
+  const resTxt = `⚔️ Scrim em ${mapName}: ${G.org.tag} ${uSc}-${oSc} ${opp.tag} (${mapName} +${mapGain}%, Química +3%)`;
+  G.prepActionDoneThisWeek = resTxt;
+  saveGame(); renderCurrentTab();
+  showToast(resTxt);
+}
+
+function doPrepMediaDay() {
+  if (isPlayerBreak(G.week) || G.weekEvents.length > 0) return;
+  if (G.prepActionDoneThisWeek) return showToast('Você já realizou a Ação Especial desta semana de preparação.');
+  const bonus = Math.round(getWeeklySponsor() * 0.50);
+  G.cash += bonus;
+  logFinance('sponsor', bonus);
+  getAllUserPlayers().forEach(p => { p.stamina = clamp(p.stamina - 8, 15, 100); });
+  G.prepActionDoneThisWeek = `📸 Dia de Mídia (+${fmtMoneyFull(bonus)} receita extra, -8% stamina)`;
+  saveGame(); renderCurrentTab();
+  showToast(`📸 Dia de Mídia concluído! +${fmtMoneyFull(bonus)} no caixa.`);
+}
+
+function doPrepTeamBuilding() {
+  if (isPlayerBreak(G.week) || G.weekEvents.length > 0) return;
+  if (G.prepActionDoneThisWeek) return showToast('Você já realizou a Ação Especial desta semana de preparação.');
+  getAllUserPlayers().forEach(p => {
+    p.stamina = clamp(p.stamina + 25, 0, 100);
+    p.morale = clamp(p.morale + 8, 0, 100);
+  });
+  const starters = getActiveStarters();
+  for (let i = 0; i < starters.length; i++) {
+    for (let j = i + 1; j < starters.length; j++) {
+      adjustPairChem(starters[i].id, starters[j].id, 2);
+    }
+  }
+  G.prepActionDoneThisWeek = '🤝 Team Building (+25% Stamina, +8% Moral, +2% Química)';
+  saveGame(); renderCurrentTab();
+  showToast('🤝 Team Building concluído! Elenco renovado (+25% Stamina, +8% Moral, +2% Química).');
+}
+
 
 
 
@@ -2494,6 +2820,8 @@ function joinClubAsManager(aiTeamId, skipConfirm = false) {
 
   G.unemployed = false;
   G.board = generateBoardGoals(club.tier);
+  G.board.semester = createSemesterState(G.week, getUserRank());
+  ensureBoardSemester(G.board);
   G.lossStreak = 0;
   G.pendingOffers = [];
   G.poachAlerts = [];
@@ -2630,15 +2958,33 @@ function renderBoardTrustCard(compact = false) {
       <span class="badge ${trustBadge}">Confiança: ${b.trust}% (${trustLabel})</span>
     </div>
     <div class="bar-wrap mb-8"><div class="bar-fill" style="width:${b.trust}%;background:${trustCls}"></div></div>`;
+  const snap = getSemesterGoalsSnapshot(b);
+  const sem = snap.sem;
+  const isBonusTier = sem.currentTier > sem.mandatoryTier;
+  const semEndWeek = sem.num === 1 ? 23 : 48;
+  const tierTagHtml = sem.dynastyCompleted
+    ? '<span class="badge badge-amber">👑 Era Dominante</span>'
+    : isBonusTier
+    ? `<span class="badge badge-green">🌟 Bônus: Patamar ${snap.tierObj.id}</span>`
+    : `<span class="badge badge-blue">Patamar ${snap.tierObj.id}/6 • Sem. ${sem.num}</span>`;
+
   if (!compact) {
-    html += `<div class="text-xs text-muted mb-6" style="font-weight:700">METAS DA DIRETORIA (${G.org.tier})</div>
-      <ul style="padding-left:16px;font-size:0.76rem;color:#cbd5e1;margin-bottom:8px">
-        ${(b.goalsText || []).map(g => `<li style="margin-bottom:3px">${g}</li>`).join('')}
-      </ul>`;
+    html += `<div class="flex-between mb-6 flex-wrap gap-6">
+        <span class="text-xs text-muted" style="font-weight:700">METAS SEMESTRAIS — ${snap.tierObj.name.toUpperCase()} (até Sem ${semEndWeek})</span>
+        ${tierTagHtml}
+      </div>
+      <div style="display:flex;flex-direction:column;gap:4px;margin-bottom:8px">
+        ${snap.goals.map(g => `<div class="text-xs" style="color:${g.done ? '#4ade80' : '#cbd5e1'}">${g.done ? '✅' : '⬜'} ${g.text}</div>`).join('')}
+      </div>
+      ${sem.mandatoryCompleted ? '<div class="text-xs text-green mb-6">✓ Meta obrigatória do semestre já cumprida! Este patamar é desafio bônus (sem punição).</div>' : ''}`;
   } else {
-    html += `<div class="flex-between text-xs text-muted">
-      <span>Meta Rank: <strong>Top ${b.targetRank}</strong> (mín. #${b.minRank})</span>
+    const doneCnt = snap.goals.filter(g => g.done).length;
+    html += `<div class="flex-between text-xs text-muted mb-6 flex-wrap gap-6">
+      <span>${tierTagHtml} <strong>${snap.tierObj.name}</strong> (${doneCnt}/3)</span>
       <span class="clickable-team" style="color:var(--accent)" onclick="switchTab('career')">Ver Carreira & Vagas →</span>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:3px">
+      ${snap.goals.map(g => `<div class="text-xs" style="color:${g.done ? '#4ade80' : '#94a3b8'}">${g.done ? '✅' : '⬜'} ${g.text}</div>`).join('')}
     </div>`;
   }
   ensureBoardDodgeState(b);
@@ -4186,7 +4532,7 @@ function handleSaveFileUpload(ev) {
    ========================================================= */
 function saveGame() { if (!G) return; try { SafeStorage.set(SAVE_KEY, JSON.stringify(G)); } catch (e) {} }
 function loadGame() {
-  const raw = SafeStorage.get(SAVE_KEY) || SafeStorage.get('cs2_pro_manager_save_v31') || SafeStorage.get('cs2_pro_manager_save_v30') || SafeStorage.get('cs2_pro_manager_save_v29') || SafeStorage.get('cs2_pro_manager_save_v28') || SafeStorage.get('cs2_pro_manager_save_v27') || SafeStorage.get('cs2_pro_manager_save_v26') || SafeStorage.get('cs2_pro_manager_save_v25') || SafeStorage.get('cs2_pro_manager_save_v24') || SafeStorage.get('cs2_pro_manager_save_v23') || SafeStorage.get('cs2_pro_manager_save_v22') || SafeStorage.get('cs2_pro_manager_save_v21') || SafeStorage.get('cs2_pro_manager_save_v20') || SafeStorage.get('cs2_pro_manager_save_v19') || SafeStorage.get('cs2_pro_manager_save_v18') || SafeStorage.get('cs2_pro_manager_save_v17') || SafeStorage.get('cs2_pro_manager_save_v16') || SafeStorage.get('cs2_pro_manager_save_v15') || SafeStorage.get('cs2_pro_manager_save_v14') || SafeStorage.get('cs2_pro_manager_save_v13') || SafeStorage.get('cs2_pro_manager_save_v12') || SafeStorage.get('cs2_pro_manager_save_v11') || SafeStorage.get('cs2_pro_manager_save_v10') || SafeStorage.get('cs2_pro_manager_save_v9') || SafeStorage.get('cs2_pro_manager_save_v8') || SafeStorage.get('cs2_pro_manager_save_v7') || SafeStorage.get('cs2_pro_manager_save_v6') || SafeStorage.get('cs2_pro_manager_save_v5') || SafeStorage.get('cs2_pro_manager_save_v4');
+  const raw = SafeStorage.get(SAVE_KEY) || SafeStorage.get('cs2_pro_manager_save_v32') || SafeStorage.get('cs2_pro_manager_save_v31') || SafeStorage.get('cs2_pro_manager_save_v30') || SafeStorage.get('cs2_pro_manager_save_v29') || SafeStorage.get('cs2_pro_manager_save_v28') || SafeStorage.get('cs2_pro_manager_save_v27') || SafeStorage.get('cs2_pro_manager_save_v26') || SafeStorage.get('cs2_pro_manager_save_v25') || SafeStorage.get('cs2_pro_manager_save_v24') || SafeStorage.get('cs2_pro_manager_save_v23') || SafeStorage.get('cs2_pro_manager_save_v22') || SafeStorage.get('cs2_pro_manager_save_v21') || SafeStorage.get('cs2_pro_manager_save_v20') || SafeStorage.get('cs2_pro_manager_save_v19') || SafeStorage.get('cs2_pro_manager_save_v18') || SafeStorage.get('cs2_pro_manager_save_v17') || SafeStorage.get('cs2_pro_manager_save_v16') || SafeStorage.get('cs2_pro_manager_save_v15') || SafeStorage.get('cs2_pro_manager_save_v14') || SafeStorage.get('cs2_pro_manager_save_v13') || SafeStorage.get('cs2_pro_manager_save_v12') || SafeStorage.get('cs2_pro_manager_save_v11') || SafeStorage.get('cs2_pro_manager_save_v10') || SafeStorage.get('cs2_pro_manager_save_v9') || SafeStorage.get('cs2_pro_manager_save_v8') || SafeStorage.get('cs2_pro_manager_save_v7') || SafeStorage.get('cs2_pro_manager_save_v6') || SafeStorage.get('cs2_pro_manager_save_v5') || SafeStorage.get('cs2_pro_manager_save_v4');
   if (!raw) return false;
   try {
     const parsed = JSON.parse(raw);
@@ -4234,7 +4580,7 @@ function launchGameUI() {
 function updateTopBar() {
   document.getElementById('top-shield').innerHTML = renderShieldSVG(G.org.tag, G.org.color.hex, 36);
   document.getElementById('top-org-name').textContent = G.org.name;
-  document.getElementById('top-week-info').textContent = `Ano ${G.year} • Sem ${G.week}/52`;
+  document.getElementById('top-week-info').textContent = `Ano ${G.year} • Sem ${G.week}/52${isPlayerBreak(G.week) ? ' 🏖️ Break' : ''}`;
   const cashEl = document.getElementById('top-cash');
   const rankEl = document.getElementById('top-rank');
   if (isUnemployed()) {
@@ -4344,13 +4690,14 @@ function renderHomeTab(el) {
     });
   }
 
-  if (isShuffleWindow(G.week)) {
-    html += `<div class="card card-accent" style="background:linear-gradient(145deg, rgba(168,85,247,0.18), #111624)">
-      <div class="flex-between">
-        <strong style="color:#d8b4fe">🔥 JANELA DE ROSTER SHUFFLE ABERTA</strong>
-        <span class="badge badge-purple">Pós-Major</span>
+  if (isPlayerBreak(G.week)) {
+    const pb = getPlayerBreakInfo(G.week);
+    html += `<div class="card card-accent" style="background:linear-gradient(145deg, rgba(168,85,247,0.22), #111624);border-color:#a855f7">
+      <div class="flex-between flex-wrap gap-6">
+        <strong style="color:#e9d5ff">🏖️ ${pb.label.toUpperCase()} (Sem ${pb.step}/${pb.total})</strong>
+        <span class="badge badge-purple">Férias & Roster Shuffle</span>
       </div>
-      <p class="text-xs text-muted mt-6">O mercado mundial está aquecido! Clubes de todos os tiers estão reformulando seus elencos.</p>
+      <p class="text-xs text-muted mt-6">Elenco de férias! <strong>Sem campeonatos e sem treinos</strong> durante o Player Break. O <strong>decay dos mapas acumula</strong> semanalmente, a stamina recupera rápido (+25%/sem) e o <strong>mercado de transferências está superaquecido</strong>!</p>
     </div>`;
   }
 
@@ -4368,10 +4715,66 @@ function renderHomeTab(el) {
   </div>`;
 
   if (!G.activeTournament) {
-    html += `<div class="card card-accent">
-      <h3 class="mb-6">Eventos da Semana ${G.week}</h3>
-      <p class="text-xs text-muted mb-12">Escolha <strong>um</strong> torneio para disputar esta semana. Ao se inscrever em um, os demais ficam bloqueados.</p>`;
-    G.weekEvents.forEach(ev => {
+    if (isPlayerBreak(G.week)) {
+      html += `<div class="card" style="background:#101727;border-color:#3b4c73">
+        <div class="flex-between mb-6">
+          <strong>🏖️ Sem Torneios — Janela de Transferências</strong>
+          <span class="badge badge-purple">Player Break</span>
+        </div>
+        <p class="text-xs text-muted mb-8">Aproveite o período de férias para negociar jogadores no <strong>Mercado</strong>, revisar contratos ou analisar convites de carreira antes da próxima metade da temporada.</p>
+        <button class="btn-amber btn-sm btn-full" onclick="switchTab('market')">💼 Explorar Mercado de Transferências</button>
+      </div>`;
+    } else if (!G.weekEvents.length) {
+      const bcCost = getBootcampCost();
+      const mediaBonus = Math.round(getWeeklySponsor() * 0.50);
+      const doneAction = G.prepActionDoneThisWeek;
+      html += `<div class="card card-accent">
+        <div class="flex-between mb-6 flex-wrap gap-6">
+          <h3>🛠️ Semana de Preparação (Sem ${G.week})</h3>
+          <span class="badge ${doneAction ? 'badge-green' : 'badge-blue'}">${doneAction ? 'Ação Concluída' : '1 Ação Especial'}</span>
+        </div>
+        <p class="text-xs text-muted mb-8">Semana sem torneios oficiais. Além dos treinos normais na aba <strong>Treino</strong>, escolha <strong>1 Ação Especial</strong> para preparar sua equipe:</p>`;
+      if (doneAction) {
+        html += `<div class="sub-card text-sm text-green">✅ ${doneAction}</div>`;
+      } else {
+        html += `<div style="display:grid;gap:8px">
+          <div class="sub-card">
+            <div class="flex-between gap-8 flex-wrap">
+              <div><strong>🏕️ Bootcamp Intensivo</strong><div class="text-xs text-muted mt-6">Dobra o XP de todos os treinos esta semana (2x) e dá +5% Química.</div></div>
+              <button class="btn-purple btn-sm" onclick="doPrepBootcamp()">Iniciar (-${fmtMoney(bcCost)})</button>
+            </div>
+          </div>
+          <div class="sub-card">
+            <div class="flex-between gap-8 flex-wrap">
+              <div style="flex:1;min-width:160px"><strong>⚔️ Scrim / Amistoso (MD1)</strong><div class="text-xs text-muted mt-6">+4% a +6% no mapa escolhido, +3% Química e +15 XP sem risco de ranking/moral (-5% stamina).</div></div>
+              <div class="flex gap-6" style="align-items:center">
+                <select id="prep-scrim-map" class="form-select" style="width:auto;padding:6px 8px;font-size:0.75rem">
+                  ${MAPS.map(m => `<option value="${m}">${m} (${G.mapPool[m] || 50}%)</option>`).join('')}
+                </select>
+                <button class="btn-blue btn-sm" onclick="doPrepScrim()">Jogar</button>
+              </div>
+            </div>
+          </div>
+          <div class="sub-card">
+            <div class="flex-between gap-8 flex-wrap">
+              <div><strong>📸 Dia de Mídia / Patrocinador</strong><div class="text-xs text-muted mt-6">Ativações comerciais geram receita extra imediata (-8% stamina).</div></div>
+              <button class="btn-green btn-sm" onclick="doPrepMediaDay()">+${fmtMoney(mediaBonus)}</button>
+            </div>
+          </div>
+          <div class="sub-card">
+            <div class="flex-between gap-8 flex-wrap">
+              <div><strong>🤝 Team Building / Folga Estendida</strong><div class="text-xs text-muted mt-6">+25% Stamina, +8% Moral para todo o elenco e +2% Química.</div></div>
+              <button class="btn-amber btn-sm" onclick="doPrepTeamBuilding()">Aplicar</button>
+            </div>
+          </div>
+        </div>`;
+      }
+      html += `</div>`;
+    } else {
+      html += `<div class="card card-accent">
+        <h3 class="mb-6">Eventos da Semana ${G.week}</h3>
+        <p class="text-xs text-muted mb-12">Escolha <strong>um</strong> torneio para disputar esta semana. Ao se inscrever em um, os demais ficam bloqueados.</p>`;
+      G.weekEvents.forEach(ev => {
       const tb = ev.tier === 'MAJOR' || ev.tier === 'TS' ? 'badge-purple' : ev.tier === 'RMR' ? 'badge-amber' : ev.tier === 'T1' ? 'badge-blue' : 'badge-green';
       html += `<div class="card" style="background:#0f1524;margin-bottom:10px">
         <div class="flex-between mb-6">
@@ -4395,8 +4798,9 @@ function renderHomeTab(el) {
           ? `<button class="btn-primary btn-sm btn-full mt-8" onclick="selectWeekEvent('${ev.id}')">PARTICIPAR DESTE TORNEIO</button>`
           : `<div class="text-xs text-red mt-6">🔒 ${ev.reason}</div>`}
       </div>`;
-    });
-    html += `</div>`;
+      });
+      html += `</div>`;
+    }
   } else {
     const t = G.activeTournament, stageInfo = STAGES[t.stage];
     const opp = G.aiTeams.find(x => x.id === t.oppId) || G.aiTeams[0];
@@ -4444,13 +4848,19 @@ function renderHomeTab(el) {
         <strong class="text-xs text-muted">SEMANA ${wNext}</strong>
         ${defPts > 0 ? `<span class="text-xs text-amber">Defender: -${defPts} pts</span>` : ''}
       </div>`;
-    evs.forEach(ev => {
-      const tb = ev.tier === 'MAJOR' || ev.tier === 'TS' ? 'badge-purple' : ev.tier === 'RMR' ? 'badge-amber' : ev.tier === 'T1' ? 'badge-blue' : 'badge-green';
-      html += `<div class="flex-between text-sm mt-6">
-        <span><span class="badge ${tb}">${ev.tier}</span> ${ev.name}</span>
-        <span class="text-xs text-muted">${fmtMoney(ev.prize)} • +${ev.pts} pts</span>
-      </div>`;
-    });
+    if (isPlayerBreak(wNext)) {
+      html += `<div class="text-xs mt-6" style="color:#d8b4fe">🏖️ Player Break (Férias & Janela de Transferências)</div>`;
+    } else if (!evs.length) {
+      html += `<div class="text-xs text-muted mt-6">🛠️ Semana de Preparação (Bootcamp / Scrim / Mídia)</div>`;
+    } else {
+      evs.forEach(ev => {
+        const tb = ev.tier === 'MAJOR' || ev.tier === 'TS' ? 'badge-purple' : ev.tier === 'RMR' ? 'badge-amber' : ev.tier === 'T1' ? 'badge-blue' : 'badge-green';
+        html += `<div class="flex-between text-sm mt-6">
+          <span><span class="badge ${tb}">${ev.tier}</span> ${ev.name}</span>
+          <span class="text-xs text-muted">${fmtMoney(ev.prize)} • +${ev.pts} pts</span>
+        </div>`;
+      });
+    }
     html += `</div>`;
   }
   html += `</div>`;
@@ -4495,12 +4905,14 @@ function advanceWeek() {
   wkFin.benchPayroll += wkBenchPay;
   wkFin.endCash = Math.round(G.cash);
 
-  // Map Pool Decay for maps not played/trained in 1+ week
+  // Map Pool Decay: durante Player Break acumula toda semana (idle >= 1); na temporada normal tolera 1 semana livre (idle >= 2)
   const aw = curAbsWeek();
+  const wasBreak = isPlayerBreak(G.week);
+  const decayIdleMin = wasBreak ? 1 : 2;
   let decayedMaps = [];
   MAPS.forEach(m => {
     const idle = aw - (G.mapLastPlayed[m] || 1);
-    if (idle >= 1) {
+    if (idle >= decayIdleMin) {
       const loss = rand(2, 4);
       G.mapPool[m] = clamp((G.mapPool[m] || 50) - loss, 20, 100);
       decayedMaps.push(`${m} -${loss}%`);
@@ -4538,7 +4950,7 @@ function advanceWeek() {
   });
 
   getAllUserPlayers().forEach(p => {
-    p.stamina = clamp(p.stamina + 14, 0, 100);
+    p.stamina = clamp(p.stamina + (wasBreak ? 25 : 14), 0, 100);
     if (p.contractWeeks > 0) p.contractWeeks--;
     if ((p.transferLockWeeks || 0) > 0) p.transferLockWeeks--;
     if (p.contractWeeks === 0) { p.contractWeeks = 12; p.morale = clamp(p.morale - 6, 15, 100); }
@@ -4613,15 +5025,21 @@ function advanceWeek() {
     });
   });
 
-  // Avaliação semanal da Diretoria no Modo Carreira de Técnico
+  // Avaliação semanal & semestral da Diretoria no Modo Carreira de Técnico
   if (isManagerMode() && !isUnemployed() && G.board) {
     ensureBoardDodgeState(G.board);
-    if (!G.activeTournament && G.week !== 20 && G.week !== 45) {
+    ensureBoardSemester(G.board);
+    // Só zera sequência T1/TS se havia um evento T1/TS/MAJOR elegível na semana e o técnico não jogou
+    const hadEligibleBig = G.weekEvents.some(e => e.eligible && ['T1', 'TS', 'MAJOR'].includes(e.tier));
+    if (!G.activeTournament && hadEligibleBig) {
       G.board.bigEventStreak = 0;
     }
+    checkSemesterObjectivesProgress(true);
     const rkNow = getUserRank();
-    if (rkNow <= G.board.targetRank) adjustBoardTrust(2);
-    else if (rkNow > G.board.minRank) adjustBoardTrust(-4);
+    if (!wasBreak) {
+      if (rkNow <= G.board.targetRank) adjustBoardTrust(1);
+      else if (rkNow > G.board.minRank) adjustBoardTrust(-3);
+    }
 
     if (isInDebt()) {
       G.board.weeksInDebt = (G.board.weeksInDebt || 0) + 1;
@@ -4630,21 +5048,32 @@ function advanceWeek() {
       G.board.weeksInDebt = 0;
     }
 
-    if (G.board.trust <= 5) {
-      adjustManagerRep(-8);
-      leaveCurrentClub('Demitido pela Diretoria');
-      showToast('🚨 DEMITIDO! A diretoria perdeu totalmente a confiança no seu trabalho.');
-    } else if (G.board.trust < 20 && !(G.board.ultimatum && G.board.ultimatum.active)) {
-      G.board.ultimatum = {
-        active: true, targetStage: 1,
-        desc: 'Chegue às Quartas de Final no próximo torneio ou será demitido!'
-      };
-      G.newsLog.push({ year: G.year, week: G.week, text: `🚨 ULTIMATO! A diretoria de [${G.org.tag}] exige Quartas de Final no próximo evento.` });
+    // Fechamento dos Semestres (após Majors nas Semanas 23 e 48)
+    if (G.week === 23) evaluateSemesterEnd(1);
+    else if (G.week === 48) evaluateSemesterEnd(2);
+
+    if (!isUnemployed() && G.board) {
+      if (G.board.trust <= 5) {
+        adjustManagerRep(-8);
+        leaveCurrentClub('Demitido pela Diretoria');
+        showToast('🚨 DEMITIDO! A diretoria perdeu totalmente a confiança no seu trabalho.');
+      } else if (G.board.trust < 20 && !(G.board.ultimatum && G.board.ultimatum.active)) {
+        G.board.ultimatum = {
+          active: true, targetStage: 1,
+          desc: 'Chegue às Quartas de Final no próximo torneio ou será demitido!'
+        };
+        G.newsLog.push({ year: G.year, week: G.week, text: `🚨 ULTIMATO! A diretoria de [${G.org.tag}] exige Quartas de Final no próximo evento.` });
+      }
     }
   }
 
   G.week++;
+  if (G.week === 24 || G.week === 49) G.qualifiedMajor = false;
   let yrMsg = '';
+  if (G.week === 27 && isManagerMode() && !isUnemployed() && G.board) {
+    startNewSemesterForBoard(27);
+    yrMsg = ' 📋 2º Semestre iniciado! Novas metas definidas.';
+  }
   if (G.week > 52) {
     finalizeAnnualHLTVTop20(G.year);
     finalizeAnnualCoachOfTheYear(G.year);
@@ -4652,22 +5081,15 @@ function advanceWeek() {
     if (isManagerMode()) {
       G.manager.age++;
       if (!isUnemployed() && G.board) {
-        ensureBoardDodgeState(G.board);
-        const prevTrust = G.board.trust;
-        const prevDodgeLvl = G.board.dodgeLevel || 0;
-        const prevBigStreak = G.board.bigEventStreak || 0;
-        const prevLastDodged = Boolean(G.board.lastWeekDodged);
-        G.board = generateBoardGoals(G.org.tier || 'T2');
-        G.board.trust = clamp(prevTrust + 5, 35, 95);
-        G.board.dodgeLevel = prevDodgeLvl;
-        G.board.bigEventStreak = prevBigStreak;
-        G.board.lastWeekDodged = prevLastDodged;
+        startNewSemesterForBoard(1);
       }
     }
     processAnnualAgingAndRetirements();
     yrMsg = ` 🌟 HLTV Top 20 premiado! Ano ${G.year} iniciado!`;
   }
   G.weekTrainMode = 'NONE';
+  G.prepActionDoneThisWeek = false;
+  G.bootcampActiveThisWeek = false;
   G.rejectedThisWeek = [];
   G.coachRejectedThisWeek = [];
   sanitizeAllPlayerIds();
@@ -5187,6 +5609,7 @@ function getFirstTiredPlayer(players, cost) {
 
 function renderTrainingTab(el) {
   const aw = curAbsWeek();
+  const inBreak = isPlayerBreak(G.week);
   const mode = G.weekTrainMode || 'NONE';
   const allPlayers = getAllUserPlayers();
   const starters = getActiveStarters();
@@ -5196,9 +5619,9 @@ function renderTrainingTab(el) {
   const tiredGeneral = getFirstTiredPlayer(allPlayers, COST_GENERAL_TRAIN);
   const tiredMap = getFirstTiredPlayer(starters, COST_MAP_TRAIN);
 
-  const canGeneral = mode !== 'RESTED' && !tiredGeneral && allPlayers.length > 0;
-  const canMap = mode !== 'RESTED' && !tiredMap && starters.length > 0;
-  const canRest = mode === 'NONE';
+  const canGeneral = !inBreak && mode !== 'RESTED' && !tiredGeneral && allPlayers.length > 0;
+  const canMap = !inBreak && mode !== 'RESTED' && !tiredMap && starters.length > 0;
+  const canRest = !inBreak && mode === 'NONE';
 
   const modeBadge = mode === 'RESTED'
     ? '<span class="badge badge-green">Descanso Coletivo</span>'
@@ -5207,7 +5630,12 @@ function renderTrainingTab(el) {
     : '<span class="badge badge-accent">Disponível</span>';
 
   let warnHtml = '';
-  if (mode === 'RESTED') {
+  if (inBreak) {
+    const pb = getPlayerBreakInfo(G.week);
+    warnHtml = `<div class="train-warn-box" style="background:rgba(168,85,247,0.16);border-color:#a855f7;color:#e9d5ff">🏖️ <strong>${pb.label} (Sem ${pb.step}/${pb.total}):</strong> Elenco de férias! Todos os treinos (coletivo, mapas e individual) estão bloqueados até o fim do Player Break.</div>`;
+  } else if (G.bootcampActiveThisWeek) {
+    warnHtml = `<div class="train-warn-box" style="background:rgba(56,189,248,0.14);border-color:#38bdf8;color:#bae6fd">🏕️ <strong>Bootcamp Intensivo Ativo!</strong> Todos os treinos coletivos e individuais desta semana rendem <strong>2x XP</strong>!</div>`;
+  } else if (mode === 'RESTED') {
     warnHtml = `<div class="train-warn-box" style="background:rgba(34,197,94,0.12);border-color:rgba(34,197,94,0.45);color:#86efac">🛌 Descanso coletivo aplicado esta semana. Treinos coletivos e de mapas estão bloqueados, mas o <strong>Treino Individual</strong> abaixo continua liberado!</div>`;
   } else if (tiredGeneral || tiredMap) {
     const msgs = [];
@@ -5247,7 +5675,8 @@ function renderTrainingTab(el) {
   MAPS.forEach(m => {
     const val = G.mapPool[m] || 50;
     const idle = aw - (G.mapLastPlayed[m] || 1);
-    const decayWarn = idle >= 1 ? `<span class="badge badge-red">Decay (${idle}s sem uso)</span>` : `<span class="badge badge-green">Em dia</span>`;
+    const decayThresh = inBreak ? 1 : 2;
+    const decayWarn = idle >= decayThresh ? `<span class="badge badge-red">Decay (${idle}s sem uso)</span>` : `<span class="badge badge-green">Em dia</span>`;
     html += `<div style="margin-bottom:10px">
       <div class="flex-between text-sm mb-6">
         <div class="flex gap-6" style="align-items:center"><strong>${m}</strong> ${decayWarn}</div>
@@ -5272,7 +5701,7 @@ function renderTrainingTab(el) {
     const isStarter = starters.some(s => s.id === p.id);
     const ageSt = getAgeStage(p.age);
     const noXpGrowth = ageSt.growthMult <= 0;
-    const canInd = !noXpGrowth && (p.stamina - COST_GENERAL_TRAIN) >= MIN_TRAIN_STAMINA;
+    const canInd = !inBreak && !noXpGrowth && (p.stamina - COST_GENERAL_TRAIN) >= MIN_TRAIN_STAMINA;
     const stamCls = p.stamina < 30 ? 'text-red' : p.stamina < 55 ? 'text-amber' : 'text-green';
     const thresh = getXpThreshold(p.ovr);
     const xpCur = Math.round(p.xp || 0);
@@ -5322,6 +5751,7 @@ function renderTrainingTab(el) {
 }
 
 function doIndividualTrain(pid, attr) {
+  if (isPlayerBreak(G.week)) return showToast('🏖️ Player Break ativo! Treinos bloqueados durante as férias.');
   const p = getAllUserPlayers().find(x => x.id === pid);
   if (!p) return;
   if (getAgeStage(p.age).growthMult <= 0) {
@@ -5331,13 +5761,15 @@ function doIndividualTrain(pid, attr) {
     return showToast(`${p.name} (${p.stamina}%) está sem stamina suficiente.`);
   }
   const attrLabels = { aim: 'MIRA', gs: 'NOÇÃO', util: 'UTIL', clutch: 'CLUTCH' };
-  const up = grantPlayerXP(p, rand(30, 45), attr, getUserOvr());
+  const bcMult = G.bootcampActiveThisWeek ? 2 : 1;
+  const up = grantPlayerXP(p, rand(30, 45) * bcMult, attr, getUserOvr());
   p.stamina = clamp(p.stamina - COST_GENERAL_TRAIN, 0, 100);
   saveGame(); renderCurrentTab();
   showToast(up ? `Treino individual: ${p.name} evoluiu +1 ${attrLabels[up] || up.toUpperCase()}!` : `Treino individual concluído para ${p.name} (+XP em ${attrLabels[attr] || attr.toUpperCase()}).`);
 }
 
 function doGeneralTrain(type) {
+  if (isPlayerBreak(G.week)) return showToast('🏖️ Player Break ativo! Treinos bloqueados durante as férias.');
   const mode = G.weekTrainMode || 'NONE';
   const all = getAllUserPlayers();
   if (type === 'rest') {
@@ -5357,7 +5789,8 @@ function doGeneralTrain(type) {
   let ups = [];
   const focus = type === 'aim' ? 'aim' : (Math.random() < 0.5 ? 'gs' : 'util');
   all.forEach(p => {
-    const up = grantPlayerXP(p, rand(55, 75), focus, getUserOvr());
+    const bcMult = G.bootcampActiveThisWeek ? 2 : 1;
+    const up = grantPlayerXP(p, rand(55, 75) * bcMult, focus, getUserOvr());
     if (up) ups.push(`${p.name} (+1 ${up.toUpperCase()})`);
     p.stamina = clamp(p.stamina - COST_GENERAL_TRAIN, 0, 100);
   });
@@ -5367,6 +5800,7 @@ function doGeneralTrain(type) {
 }
 
 function trainMap(mapName) {
+  if (isPlayerBreak(G.week)) return showToast('🏖️ Player Break ativo! Treinos bloqueados durante as férias.');
   const mode = G.weekTrainMode || 'NONE';
   if (mode === 'RESTED') return showToast('Semana definida como Descanso — treinos bloqueados.');
   const starters = getActiveStarters();
@@ -6623,13 +7057,16 @@ function finishSeries() {
         else if (G.manager.reputation >= cap && cap < 100) repNote = ` • Teto Rep. ${t.tier} (${cap})`;
         if (noTrustGain) repNote += ' • Confiança +0%';
         if (G.board) {
-          const meetsTitleGoal = !noTrustGain && (
-            G.board.targetTitleTier === 'T2' ||
-            (G.board.targetTitleTier === 'T1' && ['T1', 'TS', 'MAJOR'].includes(t.tier)) ||
-            (G.board.targetTitleTier === 'TS' && ['TS', 'MAJOR'].includes(t.tier))
-          );
-          if (meetsTitleGoal) G.board.seasonTitlesMet = true;
+          ensureBoardSemester(G.board);
+          const ss = G.board.semester.stats;
+          ss.seriesWins++;
+          if (t.tier === 'T2') { ss.t2Titles++; ss.t2Finals++; }
+          else if (t.tier === 'T1') { ss.t1Titles++; ss.t1Semis++; }
+          else if (t.tier === 'TS') { ss.tsTitles++; ss.tsFinals++; }
+          else if (t.tier === 'MAJOR') { ss.majorTitles++; ss.majorStage = Math.max(ss.majorStage, 3); }
+          if (mvp && mvp.teamTag === G.org.tag && ['TS', 'MAJOR'].includes(t.tier)) ss.eliteMvps++;
           if (!noTrustGain && G.board.ultimatum && G.board.ultimatum.active) G.board.ultimatum = null;
+          checkSemesterObjectivesProgress(false);
         }
       }
       const mvpTxt = mvp ? ` • 🏅 MVP: ${mvp.name} (${mvp.rating.toFixed(2)})` : '';
@@ -6642,6 +7079,16 @@ function finishSeries() {
         const cap = getTournamentRepCap(t.tier);
         const ovrBonus = getOvrMatchRepDelta(true, getUserOvr(), ms.opp.ovr);
         G.manager.careerWins++; G.manager.currentClubWins++;
+        if (G.board) {
+          ensureBoardSemester(G.board);
+          const ss = G.board.semester.stats;
+          ss.seriesWins++;
+          if (t.tier === 'MAJOR') ss.majorStage = Math.max(ss.majorStage, t.stage);
+          if (t.tier === 'T1' && t.stage === 2) ss.t1Semis++;
+          if (t.tier === 'T2' && t.stage === 3) ss.t2Finals++;
+          if (t.tier === 'TS' && t.stage === 3) ss.tsFinals++;
+          checkSemesterObjectivesProgress(false);
+        }
         if (!noTrustGain) adjustBoardTrust(3);
         const baseStageRep = t.stage >= 2 ? 1 : 0;
         const repGain = adjustManagerRep(baseStageRep + ovrBonus, cap);
@@ -6675,6 +7122,13 @@ function finishSeries() {
       const cap = getTournamentRepCap(t.tier);
       const ovrPen = getOvrMatchRepDelta(false, getUserOvr(), ms.opp.ovr);
       G.manager.careerLosses++; G.manager.currentClubLosses++;
+      if (G.board) {
+        ensureBoardSemester(G.board);
+        const ss = G.board.semester.stats;
+        ss.seriesLosses++;
+        if (t.tier === 'MAJOR') ss.majorStage = Math.max(ss.majorStage, t.stage);
+        checkSemesterObjectivesProgress(false);
+      }
       const noTrustGain = isNoTrustGainTournament(t);
       const rawTDelta = t.stage === 0 ? -7 : t.stage === 1 ? -2 : t.stage === 2 ? 2 : 5;
       const tDelta = noTrustGain ? Math.min(0, rawTDelta) : rawTDelta;
