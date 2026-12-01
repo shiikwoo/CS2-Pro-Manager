@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>CS2 Pro Manager v31</title>
+<title>CS2 Pro Manager v32</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -830,7 +830,7 @@ const SafeStorage = (() => {
     remove(k) { try { window.localStorage.removeItem(k); } catch (e) { delete mem[k]; } }
   };
 })();
-const SAVE_KEY = 'cs2_pro_manager_save_v31';
+const SAVE_KEY = 'cs2_pro_manager_save_v32';
 
 /* =========================================================
    2. CONSTANTS & 2026 PRO DATABASE (CLEAR TIER GAP)
@@ -2643,14 +2643,18 @@ function renderBoardTrustCard(compact = false) {
   }
   ensureBoardDodgeState(b);
   if (b.dodgeLevel > 0) {
-    const curPen = getDodgePenaltyForLevel(b.dodgeLevel);
-    const nextPen = getNextDodgePenaltyInfo(b).penalty;
+    const hasPickedEvent = Boolean(G.activeTournament);
+    const thisWeekInfo = getNextDodgePenaltyInfo(b);
+    // Antes de se inscrever na semana: reflete exatamente a penalidade em caso de fuga ESTA semana (alinhada com o box do T2)
+    // Após já ter escolhido torneio na semana: reflete o nível atual registrado e a próxima fuga na semana seguinte
+    const displayCurPen = hasPickedEvent ? getDodgePenaltyForLevel(b.dodgeLevel) : thisWeekInfo.penalty;
+    const displayNextPen = hasPickedEvent ? thisWeekInfo.penalty : getDodgePenaltyForLevel(thisWeekInfo.nextLvl + 1);
     const redPen = getDodgePenaltyForLevel(b.dodgeLevel - 1);
     const streakNote = b.bigEventStreak >= 1
-      ? `Sequência T1/TS: ${b.bigEventStreak} sem. (próx. T1/TS reduz p/ ${redPen > 0 ? '-' + redPen + '%' : '0%'})`
-      : `Jogue 2 sem. seguidas de T1/TS p/ reduzir (próx. fuga: -${nextPen}%)`;
+      ? `Sequência T1/TS: ${b.bigEventStreak} sem. (próx. T1/TS reduz p/ ${redPen > 0 ? '-' + redPen + '%' : '0%'} • próx. fuga: -${displayNextPen}%)`
+      : `Jogue 2 sem. seguidas de T1/TS p/ reduzir (próx. fuga: -${displayNextPen}%)`;
     html += `<div class="text-xs mt-8" style="background:rgba(239,68,68,0.12);border:1px solid rgba(239,68,68,0.35);border-radius:8px;padding:6px 8px;color:#fca5a5">
-      <strong>⚠️ Penalidade por Fuga ativa: -${curPen}%</strong> • ${streakNote}
+      <strong>⚠️ Penalidade por Fuga atual: -${displayCurPen}%</strong> • ${streakNote}
     </div>`;
   }
   html += `</div>`;
@@ -4182,7 +4186,7 @@ function handleSaveFileUpload(ev) {
    ========================================================= */
 function saveGame() { if (!G) return; try { SafeStorage.set(SAVE_KEY, JSON.stringify(G)); } catch (e) {} }
 function loadGame() {
-  const raw = SafeStorage.get(SAVE_KEY) || SafeStorage.get('cs2_pro_manager_save_v30') || SafeStorage.get('cs2_pro_manager_save_v29') || SafeStorage.get('cs2_pro_manager_save_v28') || SafeStorage.get('cs2_pro_manager_save_v27') || SafeStorage.get('cs2_pro_manager_save_v26') || SafeStorage.get('cs2_pro_manager_save_v25') || SafeStorage.get('cs2_pro_manager_save_v24') || SafeStorage.get('cs2_pro_manager_save_v23') || SafeStorage.get('cs2_pro_manager_save_v22') || SafeStorage.get('cs2_pro_manager_save_v21') || SafeStorage.get('cs2_pro_manager_save_v20') || SafeStorage.get('cs2_pro_manager_save_v19') || SafeStorage.get('cs2_pro_manager_save_v18') || SafeStorage.get('cs2_pro_manager_save_v17') || SafeStorage.get('cs2_pro_manager_save_v16') || SafeStorage.get('cs2_pro_manager_save_v15') || SafeStorage.get('cs2_pro_manager_save_v14') || SafeStorage.get('cs2_pro_manager_save_v13') || SafeStorage.get('cs2_pro_manager_save_v12') || SafeStorage.get('cs2_pro_manager_save_v11') || SafeStorage.get('cs2_pro_manager_save_v10') || SafeStorage.get('cs2_pro_manager_save_v9') || SafeStorage.get('cs2_pro_manager_save_v8') || SafeStorage.get('cs2_pro_manager_save_v7') || SafeStorage.get('cs2_pro_manager_save_v6') || SafeStorage.get('cs2_pro_manager_save_v5') || SafeStorage.get('cs2_pro_manager_save_v4');
+  const raw = SafeStorage.get(SAVE_KEY) || SafeStorage.get('cs2_pro_manager_save_v31') || SafeStorage.get('cs2_pro_manager_save_v30') || SafeStorage.get('cs2_pro_manager_save_v29') || SafeStorage.get('cs2_pro_manager_save_v28') || SafeStorage.get('cs2_pro_manager_save_v27') || SafeStorage.get('cs2_pro_manager_save_v26') || SafeStorage.get('cs2_pro_manager_save_v25') || SafeStorage.get('cs2_pro_manager_save_v24') || SafeStorage.get('cs2_pro_manager_save_v23') || SafeStorage.get('cs2_pro_manager_save_v22') || SafeStorage.get('cs2_pro_manager_save_v21') || SafeStorage.get('cs2_pro_manager_save_v20') || SafeStorage.get('cs2_pro_manager_save_v19') || SafeStorage.get('cs2_pro_manager_save_v18') || SafeStorage.get('cs2_pro_manager_save_v17') || SafeStorage.get('cs2_pro_manager_save_v16') || SafeStorage.get('cs2_pro_manager_save_v15') || SafeStorage.get('cs2_pro_manager_save_v14') || SafeStorage.get('cs2_pro_manager_save_v13') || SafeStorage.get('cs2_pro_manager_save_v12') || SafeStorage.get('cs2_pro_manager_save_v11') || SafeStorage.get('cs2_pro_manager_save_v10') || SafeStorage.get('cs2_pro_manager_save_v9') || SafeStorage.get('cs2_pro_manager_save_v8') || SafeStorage.get('cs2_pro_manager_save_v7') || SafeStorage.get('cs2_pro_manager_save_v6') || SafeStorage.get('cs2_pro_manager_save_v5') || SafeStorage.get('cs2_pro_manager_save_v4');
   if (!raw) return false;
   try {
     const parsed = JSON.parse(raw);
