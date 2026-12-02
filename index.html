@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>CS2 Pro Manager v35</title>
+<title>CS2 Pro Manager v37</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -830,7 +830,7 @@ const SafeStorage = (() => {
     remove(k) { try { window.localStorage.removeItem(k); } catch (e) { delete mem[k]; } }
   };
 })();
-const SAVE_KEY = 'cs2_pro_manager_save_v35';
+const SAVE_KEY = 'cs2_pro_manager_save_v37';
 
 /* =========================================================
    2. CONSTANTS & 2026 PRO DATABASE (CLEAR TIER GAP)
@@ -2071,12 +2071,22 @@ function grantPlayerXP(p, baseXp, focusAttr = null, teamAvgOvr = null) {
     const thresh = getXpThreshold(p.ovr);
     if (p.xp < thresh) break;
     p.xp -= thresh;
-    const attrs = focusAttr ? [focusAttr] : ['aim', 'gs', 'util', 'clutch'];
-    const attr = attrs[rand(0, attrs.length - 1)];
-    if (p[attr] < 99) {
-      p[attr]++;
-      recalcPlayerMetrics(p);
-      gainedAttr = attr;
+    if (focusAttr) {
+      // Treino focado (coletivo ou individual): se o atributo já estiver em 99, o XP é desperdiçado
+      if (p[focusAttr] < 99) {
+        p[focusAttr]++;
+        recalcPlayerMetrics(p);
+        gainedAttr = focusAttr;
+      }
+    } else {
+      // Ganho aleatório por XP (partidas/scrims): redireciona apenas para atributos abaixo de 99
+      const avail = ['aim', 'gs', 'util', 'clutch'].filter(a => p[a] < 99);
+      if (avail.length > 0) {
+        const attr = avail[rand(0, avail.length - 1)];
+        p[attr]++;
+        recalcPlayerMetrics(p);
+        gainedAttr = attr;
+      }
     }
     safety++;
   }
@@ -3686,14 +3696,16 @@ function selectWeekEvent(evId) {
   showToast(`Inscrito em ${ev.name}!${dodgeMsg}`);
 }
 
-function pickOpponentForStage(evTier, stageIdx) {
-  let pool = G.aiTeams;
+function pickOpponentForStage(evTier, stageIdx, excludeIds = []) {
+  const exSet = new Set(excludeIds || []);
+  let pool = G.aiTeams.filter(t => !exSet.has(t.id));
   if (evTier === 'RMR') {
     const rankedIds = new Set(getAllRankings().filter(r => !r.isUser).slice(8, 24).map(r => r.id));
-    pool = G.aiTeams.filter(t => rankedIds.has(t.id));
-  } else if (evTier === 'T2') pool = G.aiTeams.filter(t => t.tier === 'T2');
-  else if (evTier === 'T1') pool = G.aiTeams.filter(t => t.tier === 'T1' || (stageIdx >= 2 && t.tier === 'TS'));
-  else if (evTier === 'TS' || evTier === 'MAJOR') pool = G.aiTeams.filter(t => t.tier === 'TS' || (stageIdx === 0 && t.tier === 'T1'));
+    pool = pool.filter(t => rankedIds.has(t.id));
+  } else if (evTier === 'T2') pool = pool.filter(t => t.tier === 'T2');
+  else if (evTier === 'T1') pool = pool.filter(t => t.tier === 'T1' || (stageIdx >= 2 && t.tier === 'TS'));
+  else if (evTier === 'TS' || evTier === 'MAJOR') pool = pool.filter(t => t.tier === 'TS' || (stageIdx === 0 && t.tier === 'T1'));
+  if (!pool.length) pool = G.aiTeams.filter(t => !exSet.has(t.id));
   if (!pool.length) pool = G.aiTeams;
   return pool[rand(0, pool.length - 1)].id;
 }
@@ -4633,7 +4645,7 @@ function handleSaveFileUpload(ev) {
    ========================================================= */
 function saveGame() { if (!G) return; try { SafeStorage.set(SAVE_KEY, JSON.stringify(G)); } catch (e) {} }
 function loadGame() {
-  const raw = SafeStorage.get(SAVE_KEY) || SafeStorage.get('cs2_pro_manager_save_v34') || SafeStorage.get('cs2_pro_manager_save_v33') || SafeStorage.get('cs2_pro_manager_save_v32') || SafeStorage.get('cs2_pro_manager_save_v31') || SafeStorage.get('cs2_pro_manager_save_v30') || SafeStorage.get('cs2_pro_manager_save_v29') || SafeStorage.get('cs2_pro_manager_save_v28') || SafeStorage.get('cs2_pro_manager_save_v27') || SafeStorage.get('cs2_pro_manager_save_v26') || SafeStorage.get('cs2_pro_manager_save_v25') || SafeStorage.get('cs2_pro_manager_save_v24') || SafeStorage.get('cs2_pro_manager_save_v23') || SafeStorage.get('cs2_pro_manager_save_v22') || SafeStorage.get('cs2_pro_manager_save_v21') || SafeStorage.get('cs2_pro_manager_save_v20') || SafeStorage.get('cs2_pro_manager_save_v19') || SafeStorage.get('cs2_pro_manager_save_v18') || SafeStorage.get('cs2_pro_manager_save_v17') || SafeStorage.get('cs2_pro_manager_save_v16') || SafeStorage.get('cs2_pro_manager_save_v15') || SafeStorage.get('cs2_pro_manager_save_v14') || SafeStorage.get('cs2_pro_manager_save_v13') || SafeStorage.get('cs2_pro_manager_save_v12') || SafeStorage.get('cs2_pro_manager_save_v11') || SafeStorage.get('cs2_pro_manager_save_v10') || SafeStorage.get('cs2_pro_manager_save_v9') || SafeStorage.get('cs2_pro_manager_save_v8') || SafeStorage.get('cs2_pro_manager_save_v7') || SafeStorage.get('cs2_pro_manager_save_v6') || SafeStorage.get('cs2_pro_manager_save_v5') || SafeStorage.get('cs2_pro_manager_save_v4');
+  const raw = SafeStorage.get(SAVE_KEY) || SafeStorage.get('cs2_pro_manager_save_v36') || SafeStorage.get('cs2_pro_manager_save_v35') || SafeStorage.get('cs2_pro_manager_save_v34') || SafeStorage.get('cs2_pro_manager_save_v33') || SafeStorage.get('cs2_pro_manager_save_v32') || SafeStorage.get('cs2_pro_manager_save_v31') || SafeStorage.get('cs2_pro_manager_save_v30') || SafeStorage.get('cs2_pro_manager_save_v29') || SafeStorage.get('cs2_pro_manager_save_v28') || SafeStorage.get('cs2_pro_manager_save_v27') || SafeStorage.get('cs2_pro_manager_save_v26') || SafeStorage.get('cs2_pro_manager_save_v25') || SafeStorage.get('cs2_pro_manager_save_v24') || SafeStorage.get('cs2_pro_manager_save_v23') || SafeStorage.get('cs2_pro_manager_save_v22') || SafeStorage.get('cs2_pro_manager_save_v21') || SafeStorage.get('cs2_pro_manager_save_v20') || SafeStorage.get('cs2_pro_manager_save_v19') || SafeStorage.get('cs2_pro_manager_save_v18') || SafeStorage.get('cs2_pro_manager_save_v17') || SafeStorage.get('cs2_pro_manager_save_v16') || SafeStorage.get('cs2_pro_manager_save_v15') || SafeStorage.get('cs2_pro_manager_save_v14') || SafeStorage.get('cs2_pro_manager_save_v13') || SafeStorage.get('cs2_pro_manager_save_v12') || SafeStorage.get('cs2_pro_manager_save_v11') || SafeStorage.get('cs2_pro_manager_save_v10') || SafeStorage.get('cs2_pro_manager_save_v9') || SafeStorage.get('cs2_pro_manager_save_v8') || SafeStorage.get('cs2_pro_manager_save_v7') || SafeStorage.get('cs2_pro_manager_save_v6') || SafeStorage.get('cs2_pro_manager_save_v5') || SafeStorage.get('cs2_pro_manager_save_v4');
   if (!raw) return false;
   try {
     const parsed = JSON.parse(raw);
@@ -5873,10 +5885,10 @@ function renderTrainingTab(el) {
         : `<div class="text-xs text-muted">Evolução de XP encerrada (${p.age >= 31 ? 'declínio físico' : 'veterano'}).</div>`}
 
       <div class="ind-btn-grid">
-        <button class="${noXpGrowth ? 'btn-secondary' : 'btn-orange'} btn-xs" ${!canInd ? 'disabled' : ''} onclick="doIndividualTrain('${p.id}','aim')">🎯 Mira</button>
-        <button class="${noXpGrowth ? 'btn-secondary' : 'btn-purple'} btn-xs" ${!canInd ? 'disabled' : ''} onclick="doIndividualTrain('${p.id}','gs')">🧠 Noção</button>
-        <button class="${noXpGrowth ? 'btn-secondary' : 'btn-util'} btn-xs" ${!canInd ? 'disabled' : ''} onclick="doIndividualTrain('${p.id}','util')">💣 Util</button>
-        <button class="${noXpGrowth ? 'btn-secondary' : 'btn-clutch'} btn-xs" ${!canInd ? 'disabled' : ''} onclick="doIndividualTrain('${p.id}','clutch')">❄️ Clutch</button>
+        <button class="${(noXpGrowth || p.aim >= 99) ? 'btn-secondary' : 'btn-orange'} btn-xs" ${(!canInd || p.aim >= 99) ? 'disabled' : ''} title="${p.aim >= 99 ? 'Mira já está no máximo (99)' : ''}" onclick="doIndividualTrain('${p.id}','aim')">🎯 Mira${p.aim >= 99 ? ' (99)' : ''}</button>
+        <button class="${(noXpGrowth || p.gs >= 99) ? 'btn-secondary' : 'btn-purple'} btn-xs" ${(!canInd || p.gs >= 99) ? 'disabled' : ''} title="${p.gs >= 99 ? 'Noção já está no máximo (99)' : ''}" onclick="doIndividualTrain('${p.id}','gs')">🧠 Noção${p.gs >= 99 ? ' (99)' : ''}</button>
+        <button class="${(noXpGrowth || p.util >= 99) ? 'btn-secondary' : 'btn-util'} btn-xs" ${(!canInd || p.util >= 99) ? 'disabled' : ''} title="${p.util >= 99 ? 'Util já está no máximo (99)' : ''}" onclick="doIndividualTrain('${p.id}','util')">💣 Util${p.util >= 99 ? ' (99)' : ''}</button>
+        <button class="${(noXpGrowth || p.clutch >= 99) ? 'btn-secondary' : 'btn-clutch'} btn-xs" ${(!canInd || p.clutch >= 99) ? 'disabled' : ''} title="${p.clutch >= 99 ? 'Clutch já está no máximo (99)' : ''}" onclick="doIndividualTrain('${p.id}','clutch')">❄️ Clutch${p.clutch >= 99 ? ' (99)' : ''}</button>
       </div>
     </div>`;
   });
@@ -5895,6 +5907,9 @@ function doIndividualTrain(pid, attr) {
     return showToast(`${p.name} (${p.stamina}%) está sem stamina suficiente.`);
   }
   const attrLabels = { aim: 'MIRA', gs: 'NOÇÃO', util: 'UTIL', clutch: 'CLUTCH' };
+  if ((p[attr] || 0) >= 99) {
+    return showToast(`${p.name} já está com ${attrLabels[attr] || attr.toUpperCase()} no máximo (99).`);
+  }
   const bcMult = G.bootcampActiveThisWeek ? 2 : 1;
   const up = grantPlayerXP(p, rand(30, 45) * bcMult, attr, getUserOvr());
   p.stamina = clamp(p.stamina - COST_GENERAL_TRAIN, 0, 100);
@@ -7186,18 +7201,35 @@ function finishSeries() {
       r16List.push(stripM(m0));
       r16Winners.push(m0.winnerTeam);
     }
-    // Jogos 1 a 7 das Oitavas (times exclusivos; quem perde sai do torneio!)
+    // Helper para garantir consistência 100% do chaveamento com os adversários reais do usuário
+    const simEnsuringWinner = (forcedWinTeam, otherTeam, mapsToWin, isPl) => {
+      const m = simulateFastAIMatch(forcedWinTeam, otherTeam, mapsToWin, isPl, t.tourneyStats);
+      if (m.winnerTeam.id !== forcedWinTeam.id) {
+        const tmp = m.scoreA; m.scoreA = m.scoreB; m.scoreB = tmp;
+        m.mapScores = (m.mapScores || []).map(msStr => msStr.replace(/(\d+)-(\d+)$/, '$2-$1'));
+        m.winnerTeam = forcedWinTeam;
+        m.loserTeam = otherTeam;
+      }
+      return m;
+    };
+
+    const qfOppTeam = qfUser ? G.aiTeams.find(x => x.id === qfUser.teamBId) : null;
+    const sfOppTeam = sfUser ? G.aiTeams.find(x => x.id === sfUser.teamBId) : null;
+    const gfOppTeam = gfUser ? G.aiTeams.find(x => x.id === gfUser.teamBId) : null;
+
+    // Jogos 1 a 7 das Oitavas (times exclusivos; adversários reais do usuário avançam pela chave real!)
     for (let i = 1; i < 8; i++) {
       let teamA = nextFiller();
       let teamB = nextFiller();
-      // Se o usuário enfrentou um adversário real nas Quartas, coloca-o como vencedor do Jogo 1 das Oitavas
-      if (i === 1 && qfUser) {
-        const qfOpp = G.aiTeams.find(x => x.id === qfUser.teamBId);
-        if (qfOpp) teamA = qfOpp;
-      }
-      const m = simulateFastAIMatch(teamA, teamB, 1, false, t.tourneyStats);
+      let forced = null;
+      if (i === 1 && qfOppTeam) { teamA = qfOppTeam; forced = qfOppTeam; }
+      else if (i === 2 && sfOppTeam) { teamA = sfOppTeam; forced = sfOppTeam; }
+      else if (i === 4 && gfOppTeam) { teamA = gfOppTeam; forced = gfOppTeam; }
+      const m = forced
+        ? simEnsuringWinner(forced, teamB, 1, false)
+        : simulateFastAIMatch(teamA, teamB, 1, false, t.tourneyStats);
       r16List.push(stripM(m));
-      r16Winners.push(i === 1 && qfUser ? (G.aiTeams.find(x => x.id === qfUser.teamBId) || m.winnerTeam) : m.winnerTeam);
+      r16Winners.push(m.winnerTeam);
     }
 
     // Quartas de Final (4 partidas MD3 usando estritamente os 8 vencedores das Oitavas)
@@ -7205,14 +7237,18 @@ function finishSeries() {
     const qfWinners = [];
     if (qfUser) {
       qfList.push(qfUser);
-      qfWinners.push(qfUser.scoreA > qfUser.scoreB ? 'USER' : (G.aiTeams.find(x => x.id === qfUser.teamBId) || r16Winners[1]));
+      qfWinners.push(qfUser.scoreA > qfUser.scoreB ? 'USER' : (qfOppTeam || r16Winners[1]));
     } else {
       const m = simulateFastAIMatch(r16Winners[0] === 'USER' ? nextFiller() : r16Winners[0], r16Winners[1], 2, false, t.tourneyStats);
       qfList.push(stripM(m));
       qfWinners.push(m.winnerTeam);
     }
     for (let i = 1; i < 4; i++) {
-      const m = simulateFastAIMatch(r16Winners[i * 2], r16Winners[i * 2 + 1], 2, false, t.tourneyStats);
+      const tA = r16Winners[i * 2], tB = r16Winners[i * 2 + 1];
+      let m;
+      if (i === 1 && sfOppTeam && tA.id === sfOppTeam.id) m = simEnsuringWinner(sfOppTeam, tB, 2, false);
+      else if (i === 2 && gfOppTeam && tA.id === gfOppTeam.id) m = simEnsuringWinner(gfOppTeam, tB, 2, false);
+      else m = simulateFastAIMatch(tA, tB, 2, false, t.tourneyStats);
       qfList.push(stripM(m));
       qfWinners.push(m.winnerTeam);
     }
@@ -7224,7 +7260,7 @@ function finishSeries() {
     if (sfUser) {
       sfList.push(sfUser);
       const userWonSF = sfUser.scoreA > sfUser.scoreB;
-      const sfOpp = G.aiTeams.find(x => x.id === sfUser.teamBId) || qfWinners[1];
+      const sfOpp = sfOppTeam || qfWinners[1];
       sfWinners.push(userWonSF ? 'USER' : sfOpp);
       sfLosers.push(userWonSF ? sfOpp : 'USER');
     } else {
@@ -7233,7 +7269,9 @@ function finishSeries() {
       sfWinners.push(m.winnerTeam);
       sfLosers.push(m.loserTeam);
     }
-    const sf2Raw = simulateFastAIMatch(qfWinners[2], qfWinners[3], 2, isElite, t.tourneyStats);
+    const sf2Raw = (gfOppTeam && qfWinners[2].id === gfOppTeam.id)
+      ? simEnsuringWinner(gfOppTeam, qfWinners[3], 2, isElite)
+      : simulateFastAIMatch(qfWinners[2], qfWinners[3], 2, isElite, t.tourneyStats);
     sfList.push(stripM(sf2Raw));
     sfWinners.push(sf2Raw.winnerTeam);
     sfLosers.push(sf2Raw.loserTeam);
@@ -7346,7 +7384,7 @@ function finishSeries() {
       const mvpTxt = mvp ? ` • 🏅 MVP: ${mvp.name} (${mvp.rating.toFixed(2)})` : '';
       showToast(`🏆 CAMPEÃO! +${fmtMoneyFull(orgShare)} e +${t.pts} pts HLTV!${repNote}${mvpTxt}`);
     } else {
-      t.stage++; t.oppId = pickOpponentForStage(t.tier, t.stage);
+      t.stage++; t.oppId = pickOpponentForStage(t.tier, t.stage, t.userMatches.map(m => m.teamBId));
       let rmrQualToast = '';
       if (t.tier === 'RMR' && t.stage >= 2 && !G.qualifiedMajor) {
         G.qualifiedMajor = true;
