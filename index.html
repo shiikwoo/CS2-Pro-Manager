@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>CS2 Pro Manager v38</title>
+<title>CS2 Pro Manager v40</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -830,7 +830,7 @@ const SafeStorage = (() => {
     remove(k) { try { window.localStorage.removeItem(k); } catch (e) { delete mem[k]; } }
   };
 })();
-const SAVE_KEY = 'cs2_pro_manager_save_v38';
+const SAVE_KEY = 'cs2_pro_manager_save_v40';
 
 /* =========================================================
    2. CONSTANTS & 2026 PRO DATABASE (CLEAR TIER GAP)
@@ -1470,7 +1470,10 @@ function getRenewalInfo(p) {
 
 function recalcPlayerMetrics(p) {
   p.ovr = clamp(Math.round((p.aim + p.gs + p.util + p.clutch) / 4), 45, 99);
-  const baseSal = Math.round(Math.pow(Math.max(1, p.ovr - 42), 2.15) * 3.1 + 320);
+  const rawBase = Math.pow(Math.max(1, p.ovr - 42), 2.15) * 3.1 + 320;
+  // Curva salarial agressiva a partir do OVR 80+ (estrelas 85-99 pesam de verdade na folha)
+  const eliteMult = p.ovr > 80 ? Math.pow(1.062, p.ovr - 80) : 1.0;
+  const baseSal = Math.round(rawBase * eliteMult);
   const mult = p.salaryMult || 1.0;
   p.salary = Math.max(p.negotiatedSalary || 0, Math.round(baseSal * mult));
   p.value = getMarketValue(p);
@@ -1862,6 +1865,8 @@ function simulateFastAIMap(teamA, teamB, curMap, isPlayoffStage, tourneyStats) {
       });
       teamA.ovr = Math.round(teamA.players.reduce((s, p) => s + p.ovr, 0) / 5);
       teamB.ovr = Math.round(teamB.players.reduce((s, p) => s + p.ovr, 0) / 5);
+      ensureAISymmetryState(teamA); teamA.chem = clamp((teamA.chem || 75) + 2, 25, 100);
+      ensureAISymmetryState(teamB); teamB.chem = clamp((teamB.chem || 75) + 2, 25, 100);
       return { map: curMap, scoreA, scoreB, winner: w === 'USER' ? 'A' : 'B' };
     }
   }
@@ -1944,9 +1949,19 @@ function pickTournamentField(evTier, excludeIds = [], count = 16) {
       const extra = pool.filter(t => !qualIds.has(t.id) && (t.tier === 'TS' || t.tier === 'T1'));
       primary = [...primary, ...extra];
     }
-  } else if (evTier === 'TS') primary = pool.filter(t => t.tier === 'TS' || t.tier === 'T1');
-  else if (evTier === 'T1') primary = pool.filter(t => t.tier === 'T1' || t.tier === 'TS');
-  else if (evTier === 'T2') primary = pool.filter(t => t.tier === 'T2');
+  } else if (evTier === 'TS') {
+    // Tier S: convida os melhores do Top 16 do Ranking HLTV
+    const top16Ids = new Set(getAllRankings().filter(r => !r.isUser).slice(0, 16).map(r => r.id));
+    primary = pool.filter(t => top16Ids.has(t.id));
+  } else if (evTier === 'T1') {
+    // Tier 1: seleciona entre as equipes do Top 28 do Ranking HLTV (inclui times T2 em ascensão)
+    const top28Ids = new Set(getAllRankings().filter(r => !r.isUser).slice(0, 28).map(r => r.id));
+    primary = pool.filter(t => top28Ids.has(t.id));
+  } else if (evTier === 'T2') {
+    // Tier 2: equipes fora do Top 16 do Ranking HLTV
+    const lowerIds = new Set(getAllRankings().filter(r => !r.isUser).slice(16).map(r => r.id));
+    primary = pool.filter(t => lowerIds.has(t.id));
+  }
 
   const shuffledPrimary = primary.slice().sort(() => Math.random() - 0.5);
   const picked = shuffledPrimary.slice(0, count);
@@ -2498,9 +2513,14 @@ function getNextDodgePenaltyInfo(board) {
   return { nextLvl, penalty: getDodgePenaltyForLevel(nextLvl) };
 }
 
+function shouldApplyDodgePenalty() {
+  return !isUnemployed() && getUserOvr() > 68;
+}
+
 function isNoTrustGainTournament(t) {
   if (!isManagerMode() || isUnemployed() || !t) return false;
   if (t.tier !== 'T2') return false;
+  if (!shouldApplyDodgePenalty()) return false;
   return Boolean(t.dodgedBigger || (G.org && ['T1', 'TS'].includes(G.org.tier)));
 }
 
@@ -2776,13 +2796,14 @@ function doPrepScrim() {
 function doPrepMediaDay() {
   if (isPlayerBreak(G.week) || G.weekEvents.length > 0) return;
   if (G.prepActionDoneThisWeek) return showToast('Você já realizou a Ação Especial desta semana de preparação.');
-  const bonus = Math.round(getWeeklySponsor() * 0.50);
+  const bonus = Math.max(15000, Math.round(getBaseWeeklySponsor() * 1.50));
   G.cash += bonus;
   logFinance('sponsor', bonus);
-  getAllUserPlayers().forEach(p => { p.stamina = clamp(p.stamina - 8, 15, 100); });
-  G.prepActionDoneThisWeek = `📸 Dia de Mídia (+${fmtMoneyFull(bonus)} receita extra, -8% stamina)`;
+  G.mediaBoostWeeks = 4;
+  getAllUserPlayers().forEach(p => { p.stamina = clamp(p.stamina - 5, 15, 100); });
+  G.prepActionDoneThisWeek = `📸 Campanha de Mídia (+${fmtMoneyFull(bonus)} à vista + 20% patrocínio por 4 sem., -5% stamina)`;
   saveGame(); renderCurrentTab();
-  showToast(`📸 Dia de Mídia concluído! +${fmtMoneyFull(bonus)} no caixa.`);
+  showToast(`📸 Campanha de Mídia fechada! +${fmtMoneyFull(bonus)} no caixa e +20% patrocínio por 4 semanas.`);
 }
 
 function doPrepTeamBuilding() {
@@ -2986,6 +3007,7 @@ function joinClubAsManager(aiTeamId, skipConfirm = false) {
   G.poachAlerts = [];
   G.declineAlerts = [];
   G.egoAlerts = [];
+  G.mediaBoostWeeks = 0;
   G.financeLog = [];
   G.rankHistory = [];
   G.cashHistory = [];
@@ -3585,11 +3607,17 @@ function getWeeklySponsorCap() {
   return 26000;
 }
 
-function getWeeklySponsor() {
+function getBaseWeeklySponsor() {
   const rank = getUserRank();
   const mult = rank <= 5 ? 0.85 : rank <= 15 ? 0.80 : 0.76;
   const raw = Math.round(getWeeklyPayroll() * mult);
   return Math.min(raw, getWeeklySponsorCap());
+}
+
+function getWeeklySponsor() {
+  const base = getBaseWeeklySponsor();
+  const mediaMult = (G && (G.mediaBoostWeeks || 0) > 0) ? 1.20 : 1.0;
+  return Math.round(base * mediaMult);
 }
 
 function getAllRankings() {
@@ -3630,8 +3658,11 @@ function getClubInterestForPlayer(p, buyerRank, buyerOvr, isBenchAI = false) {
   else if (p.age <= 30) maxOvrGap = 10; // Veterano
   else maxOvrGap = 12;                  // Declínio (31+): ainda exige clube próximo do seu nível
 
-  if (isFA) maxOvrGap += 2;
-  else if (isBenchAI || p.listed) maxOvrGap += 2;
+  const faRelaxSteps = isFA ? Math.floor((p.faWeeks || 0) / 2) : 0;
+  if (isFA) {
+    const extraOvrGap = Math.min(p.ovr >= 85 ? 3 : 6, faRelaxSteps);
+    maxOvrGap += 2 + extraOvrGap;
+  } else if (isBenchAI || p.listed) maxOvrGap += 2;
 
   const ovrGap = p.ovr - buyerOvr;
   if (ovrGap > maxOvrGap + 3) {
@@ -3656,7 +3687,7 @@ function getClubInterestForPlayer(p, buyerRank, buyerOvr, isBenchAI = false) {
   else if (p.age <= 30) maxRank += 7;
   else maxRank += 12; // Declínio: tolerância moderada, não aceita qualquer time
 
-  if (isFA) maxRank += 8;
+  if (isFA) maxRank += 8 + Math.min(16, faRelaxSteps * 2);
   else if (isBenchAI || p.listed) maxRank += 6;
 
   // Resistência extra se for titular em clube muito acima no ranking
@@ -3804,7 +3835,7 @@ function selectWeekEvent(evId) {
   if (isManagerMode() && !isUnemployed() && G.board) {
     ensureBoardDodgeState(G.board);
     if (ev.tier === 'T2') {
-      const skippedBigger = G.weekEvents.find(e => e.eligible && ['T1', 'TS', 'MAJOR'].includes(e.tier));
+      const skippedBigger = shouldApplyDodgePenalty() && G.weekEvents.find(e => e.eligible && ['T1', 'TS', 'MAJOR'].includes(e.tier));
       if (skippedBigger) {
         const { nextLvl, penalty } = getNextDodgePenaltyInfo(G.board);
         G.activeTournament.dodgedBigger = true;
@@ -3842,13 +3873,31 @@ function selectWeekEvent(evId) {
 
 function pickOpponentForStage(evTier, stageIdx, excludeIds = []) {
   const exSet = new Set(excludeIds || []);
+  const rankedAI = getAllRankings().filter(r => !r.isUser);
   let pool = G.aiTeams.filter(t => !exSet.has(t.id));
   if (evTier === 'RMR') {
-    const rankedIds = new Set(getAllRankings().filter(r => !r.isUser).slice(8, 24).map(r => r.id));
-    pool = pool.filter(t => rankedIds.has(t.id));
-  } else if (evTier === 'T2') pool = pool.filter(t => t.tier === 'T2');
-  else if (evTier === 'T1') pool = pool.filter(t => t.tier === 'T1' || (stageIdx >= 2 && t.tier === 'TS'));
-  else if (evTier === 'TS' || evTier === 'MAJOR') pool = pool.filter(t => t.tier === 'TS' || (stageIdx === 0 && t.tier === 'T1'));
+    const rmrIds = new Set(rankedAI.slice(8, 24).map(r => r.id));
+    pool = pool.filter(t => rmrIds.has(t.id));
+  } else if (evTier === 'T2') {
+    const t2Ids = new Set(rankedAI.slice(16).map(r => r.id));
+    pool = pool.filter(t => t2Ids.has(t.id));
+  } else if (evTier === 'T1') {
+    const cutoff = stageIdx >= 2 ? 16 : 28;
+    const t1Ids = new Set(rankedAI.slice(0, cutoff).map(r => r.id));
+    pool = pool.filter(t => t1Ids.has(t.id));
+    if (!pool.length) {
+      const fbIds = new Set(rankedAI.slice(0, 28).map(r => r.id));
+      pool = G.aiTeams.filter(t => !exSet.has(t.id) && fbIds.has(t.id));
+    }
+  } else if (evTier === 'TS' || evTier === 'MAJOR') {
+    const cutoff = stageIdx >= 1 ? 10 : 16;
+    const tsIds = new Set(rankedAI.slice(0, cutoff).map(r => r.id));
+    pool = pool.filter(t => tsIds.has(t.id));
+    if (!pool.length) {
+      const fbIds = new Set(rankedAI.slice(0, 16).map(r => r.id));
+      pool = G.aiTeams.filter(t => !exSet.has(t.id) && fbIds.has(t.id));
+    }
+  }
   if (!pool.length) pool = G.aiTeams.filter(t => !exSet.has(t.id));
   if (!pool.length) pool = G.aiTeams;
   return pool[rand(0, pool.length - 1)].id;
@@ -4169,7 +4218,7 @@ function simulateAIEcosystemForWeek() {
       const signed = G.freeAgents.splice(pick.idx, 1)[0];
       const fee = signed.salary * 2;
       ai.cash = Math.max(10000, ai.cash - fee);
-      signed.teamTag = ai.tag; signed.contractWeeks = rand(36, 52); signed.listed = false; recordClubHistory(signed, ai.tag);
+      signed.teamTag = ai.tag; signed.faWeeks = 0; signed.contractWeeks = rand(36, 52); signed.listed = false; recordClubHistory(signed, ai.tag);
       signed.transferLockWeeks = 5;
       recalcPlayerMetrics(signed);
       if (need.weak.ovr >= Math.max(68, aiEffOvr - 12) && ai.bench.length < 3) {
@@ -4190,7 +4239,7 @@ function simulateAIEcosystemForWeek() {
     return false;
   };
 
-  // 3B.1 Urgent Replacements (clubes com urgência, improviso ou outlier negativo no Z-score / déficit >= 8 OVR!)
+  // 3B.1 Urgent Replacements (prioriza Free Agents antes de comprar de rivais)
   let urgentDone = 0;
   const maxUrgent = shuffleActive ? 8 : 5;
   G.aiTeams.forEach(ai => {
@@ -4198,7 +4247,7 @@ function simulateAIEcosystemForWeek() {
     const topNeed = analysis.primary;
     const hasBigHole = topNeed.improvised || topNeed.zScore <= -1.1 || (topNeed.targetOvr - topNeed.effOvr) >= 8;
     if (((ai.transferUrgency || 0) > 0 || hasBigHole) && urgentDone < maxUrgent) {
-      const boughtOk = executeAIToAITransfer(ai, true) || executeAIFreeAgentSigning(ai);
+      const boughtOk = executeAIFreeAgentSigning(ai) || executeAIToAITransfer(ai, true);
       if (boughtOk) {
         ai.transferUrgency = Math.max(0, (ai.transferUrgency || 0) - 2);
         urgentDone++;
@@ -4208,37 +4257,33 @@ function simulateAIEcosystemForWeek() {
     }
   });
 
-  // 3B.2 Atividade dedicada para Tier S
+  // 3B.2 Atividade dedicada para Tier S (checa Free Agents de elite primeiro, depois rivais)
   const tsTries = shuffleActive ? 3 : 1;
   const tsTeams = G.aiTeams.filter(t => t.tier === 'TS');
   for (let i = 0; i < tsTries; i++) {
     if (Math.random() < (shuffleActive ? 0.85 : 0.55) && tsTeams.length) {
       const buyer = tsTeams[rand(0, tsTeams.length - 1)];
-      if (!executeAIToAITransfer(buyer, false)) executeAIFreeAgentSigning(buyer);
+      if (!executeAIFreeAgentSigning(buyer)) executeAIToAITransfer(buyer, false);
     }
   }
 
-  // 3B.3 Busca Agressiva de Evolução para Clubes Tier 1 (respeitando interesse e caixa)
+  // 3B.3 Busca de Evolução para Clubes Tier 1 (prioriza Free Agents antes de rivais)
   const t1Tries = shuffleActive ? 6 : 4;
   const t1Teams = G.aiTeams.filter(t => t.tier === 'T1');
   for (let i = 0; i < t1Tries; i++) {
     if (Math.random() < (shuffleActive ? 0.92 : 0.82) && t1Teams.length) {
       const buyer = t1Teams[rand(0, t1Teams.length - 1)];
-      if (!executeAIToAITransfer(buyer, true)) executeAIFreeAgentSigning(buyer);
+      if (!executeAIFreeAgentSigning(buyer)) executeAIToAITransfer(buyer, true);
     }
   }
 
-  // 3B.4 Busca Agressiva de Evolução para Clubes Tier 2 (respeitando interesse e caixa)
+  // 3B.4 Busca de Evolução para Clubes Tier 2 (prioriza Free Agents p/ escalada gradual de OVR)
   const t2Tries = shuffleActive ? 8 : 5;
   const t2Teams = G.aiTeams.filter(t => t.tier === 'T2');
   for (let i = 0; i < t2Tries; i++) {
     if (Math.random() < (shuffleActive ? 0.95 : 0.88) && t2Teams.length) {
       const buyer = t2Teams[rand(0, t2Teams.length - 1)];
-      if (Math.random() < 0.60) {
-        if (!executeAIToAITransfer(buyer, true)) executeAIFreeAgentSigning(buyer);
-      } else {
-        if (!executeAIFreeAgentSigning(buyer)) executeAIToAITransfer(buyer, true);
-      }
+      if (!executeAIFreeAgentSigning(buyer)) executeAIToAITransfer(buyer, true);
     }
   }
 
@@ -4818,7 +4863,7 @@ function handleSaveFileUpload(ev) {
    ========================================================= */
 function saveGame() { if (!G) return; try { SafeStorage.set(SAVE_KEY, JSON.stringify(G)); } catch (e) {} }
 function loadGame() {
-  const raw = SafeStorage.get(SAVE_KEY) || SafeStorage.get('cs2_pro_manager_save_v37') || SafeStorage.get('cs2_pro_manager_save_v36') || SafeStorage.get('cs2_pro_manager_save_v35') || SafeStorage.get('cs2_pro_manager_save_v34') || SafeStorage.get('cs2_pro_manager_save_v33') || SafeStorage.get('cs2_pro_manager_save_v32') || SafeStorage.get('cs2_pro_manager_save_v31') || SafeStorage.get('cs2_pro_manager_save_v30') || SafeStorage.get('cs2_pro_manager_save_v29') || SafeStorage.get('cs2_pro_manager_save_v28') || SafeStorage.get('cs2_pro_manager_save_v27') || SafeStorage.get('cs2_pro_manager_save_v26') || SafeStorage.get('cs2_pro_manager_save_v25') || SafeStorage.get('cs2_pro_manager_save_v24') || SafeStorage.get('cs2_pro_manager_save_v23') || SafeStorage.get('cs2_pro_manager_save_v22') || SafeStorage.get('cs2_pro_manager_save_v21') || SafeStorage.get('cs2_pro_manager_save_v20') || SafeStorage.get('cs2_pro_manager_save_v19') || SafeStorage.get('cs2_pro_manager_save_v18') || SafeStorage.get('cs2_pro_manager_save_v17') || SafeStorage.get('cs2_pro_manager_save_v16') || SafeStorage.get('cs2_pro_manager_save_v15') || SafeStorage.get('cs2_pro_manager_save_v14') || SafeStorage.get('cs2_pro_manager_save_v13') || SafeStorage.get('cs2_pro_manager_save_v12') || SafeStorage.get('cs2_pro_manager_save_v11') || SafeStorage.get('cs2_pro_manager_save_v10') || SafeStorage.get('cs2_pro_manager_save_v9') || SafeStorage.get('cs2_pro_manager_save_v8') || SafeStorage.get('cs2_pro_manager_save_v7') || SafeStorage.get('cs2_pro_manager_save_v6') || SafeStorage.get('cs2_pro_manager_save_v5') || SafeStorage.get('cs2_pro_manager_save_v4');
+  const raw = SafeStorage.get(SAVE_KEY) || SafeStorage.get('cs2_pro_manager_save_v39') || SafeStorage.get('cs2_pro_manager_save_v38') || SafeStorage.get('cs2_pro_manager_save_v37') || SafeStorage.get('cs2_pro_manager_save_v36') || SafeStorage.get('cs2_pro_manager_save_v35') || SafeStorage.get('cs2_pro_manager_save_v34') || SafeStorage.get('cs2_pro_manager_save_v33') || SafeStorage.get('cs2_pro_manager_save_v32') || SafeStorage.get('cs2_pro_manager_save_v31') || SafeStorage.get('cs2_pro_manager_save_v30') || SafeStorage.get('cs2_pro_manager_save_v29') || SafeStorage.get('cs2_pro_manager_save_v28') || SafeStorage.get('cs2_pro_manager_save_v27') || SafeStorage.get('cs2_pro_manager_save_v26') || SafeStorage.get('cs2_pro_manager_save_v25') || SafeStorage.get('cs2_pro_manager_save_v24') || SafeStorage.get('cs2_pro_manager_save_v23') || SafeStorage.get('cs2_pro_manager_save_v22') || SafeStorage.get('cs2_pro_manager_save_v21') || SafeStorage.get('cs2_pro_manager_save_v20') || SafeStorage.get('cs2_pro_manager_save_v19') || SafeStorage.get('cs2_pro_manager_save_v18') || SafeStorage.get('cs2_pro_manager_save_v17') || SafeStorage.get('cs2_pro_manager_save_v16') || SafeStorage.get('cs2_pro_manager_save_v15') || SafeStorage.get('cs2_pro_manager_save_v14') || SafeStorage.get('cs2_pro_manager_save_v13') || SafeStorage.get('cs2_pro_manager_save_v12') || SafeStorage.get('cs2_pro_manager_save_v11') || SafeStorage.get('cs2_pro_manager_save_v10') || SafeStorage.get('cs2_pro_manager_save_v9') || SafeStorage.get('cs2_pro_manager_save_v8') || SafeStorage.get('cs2_pro_manager_save_v7') || SafeStorage.get('cs2_pro_manager_save_v6') || SafeStorage.get('cs2_pro_manager_save_v5') || SafeStorage.get('cs2_pro_manager_save_v4');
   if (!raw) return false;
   try {
     const parsed = JSON.parse(raw);
@@ -5020,7 +5065,7 @@ function renderHomeTab(el) {
       </div>`;
     } else if (!G.weekEvents.length) {
       const bcCost = getBootcampCost();
-      const mediaBonus = Math.round(getWeeklySponsor() * 0.50);
+      const mediaBonus = Math.max(15000, Math.round(getBaseWeeklySponsor() * 1.50));
       const doneAction = G.prepActionDoneThisWeek;
       html += `<div class="card card-accent">
         <div class="flex-between mb-6 flex-wrap gap-6">
@@ -5051,7 +5096,7 @@ function renderHomeTab(el) {
           </div>
           <div class="sub-card">
             <div class="flex-between gap-8 flex-wrap">
-              <div><strong>📸 Dia de Mídia / Patrocinador</strong><div class="text-xs text-muted mt-6">Ativações comerciais geram receita extra imediata (-8% stamina).</div></div>
+              <div><strong>📸 Dia de Mídia / Campanha</strong><div class="text-xs text-muted mt-6">Cachê imediato (1.5x patrocínio, mín. $15k) + <strong>+20% patrocínio fixo por 4 sem.</strong> (-5% stamina).</div></div>
               <button class="btn-green btn-sm" onclick="doPrepMediaDay()">+${fmtMoney(mediaBonus)}</button>
             </div>
           </div>
@@ -5077,7 +5122,7 @@ function renderHomeTab(el) {
         </div>
         <div style="font-size:1.05rem;font-weight:800">${ev.name}</div>
         ${(() => {
-          if (ev.tier === 'T2' && ev.eligible && isManagerMode() && !isUnemployed() && G.board) {
+          if (ev.tier === 'T2' && ev.eligible && isManagerMode() && !isUnemployed() && G.board && shouldApplyDodgePenalty()) {
             const bigEv = G.weekEvents.find(e => e.eligible && ['T1', 'TS', 'MAJOR'].includes(e.tier));
             if (bigEv) {
               const pInfo = getNextDodgePenaltyInfo(G.board);
@@ -5124,7 +5169,7 @@ function renderHomeTab(el) {
   const net = sponsor - payroll;
   html += `<div class="card">
     <div class="flex-between mb-6"><strong>Finanças Semanais</strong><span class="badge ${net >= 0 ? 'badge-green' : 'badge-amber'}">${net >= 0 ? '+' : ''}${fmtMoney(net)}/sem</span></div>
-    <div class="flex-between text-sm"><span class="text-muted">Patrocínios Fixos ${sponsor >= getWeeklySponsorCap() ? `<span class="badge badge-amber" style="font-size:0.58rem;padding:1px 4px">Teto ${fmtMoney(getWeeklySponsorCap())}</span>` : ''}</span><span class="text-green">+${fmtMoneyFull(sponsor)}</span></div>
+    <div class="flex-between text-sm"><span class="text-muted">Patrocínios Fixos ${getBaseWeeklySponsor() >= getWeeklySponsorCap() ? `<span class="badge badge-amber" style="font-size:0.58rem;padding:1px 4px">Teto ${fmtMoney(getWeeklySponsorCap())}</span>` : ''} ${(G.mediaBoostWeeks || 0) > 0 ? `<span class="badge badge-green" style="font-size:0.58rem;padding:1px 4px">📸 +20% (${G.mediaBoostWeeks}s)</span>` : ''}</span><span class="text-green">+${fmtMoneyFull(sponsor)}</span></div>
     <div class="flex-between text-sm mt-6"><span class="text-muted">Folha Salarial</span><span class="text-red">-${fmtMoneyFull(payroll)}</span></div>
     <button class="btn-purple btn-full mt-12" onclick="advanceWeek()">⏭ AVANÇAR PARA SEMANA ${G.week < 52 ? G.week + 1 : 1}</button>
   </div>`;
@@ -5381,6 +5426,8 @@ function advanceWeek() {
     processAnnualAgingAndRetirements();
     yrMsg = ` 🌟 HLTV Top 20 premiado! Ano ${G.year} iniciado!`;
   }
+  if ((G.mediaBoostWeeks || 0) > 0) G.mediaBoostWeeks--;
+  (G.freeAgents || []).forEach(fa => { if (fa) fa.faWeeks = (fa.faWeeks || 0) + 1; });
   G.weekTrainMode = 'NONE';
   G.prepActionDoneThisWeek = false;
   G.bootcampActiveThisWeek = false;
@@ -6296,6 +6343,7 @@ function renderMarketTab(el) {
               <span class="badge badge-blue">${p.role}</span>
               <span class="badge ${ageSt.badge}">${ageSt.label}</span>
               <span class="badge ${intr.badge}">${intr.label}</span>
+              ${!p.teamTag && (p.faWeeks || 0) >= 2 ? `<span class="badge badge-gray" title="Flexibilizando exigências após ${p.faWeeks} semanas sem clube">⏳ ${p.faWeeks}s livre</span>` : ''}
               ${p.teamTag && p.listed ? '<span class="badge badge-green">🏷️ Listado (-20%)</span>' : ''}
               ${locked ? `<span class="badge badge-red">🔒 Recém-contratado (${p.transferLockWeeks}s)</span>` : ''}
             </div>
@@ -6394,7 +6442,7 @@ function buyPlayer(pid, teamTag) {
       }
     }
   }
-  player.teamTag = 'USER'; player.contractWeeks = 36; player.listed = false; player.chem = 20; player.transferLockWeeks = 5; recordClubHistory(player, G.org.tag); recalcPlayerMetrics(player);
+  player.teamTag = 'USER'; player.faWeeks = 0; player.contractWeeks = 36; player.listed = false; player.chem = 20; player.transferLockWeeks = 5; recordClubHistory(player, G.org.tag); recalcPlayerMetrics(player);
   ensureFiveStarterSlots();
   // Se houver slot titular vazio, preenche automaticamente (preferindo mesma função)
   let emptyIdx = G.starters.findIndex((s, i) => !s && ROLES[i] === player.role);
@@ -7351,6 +7399,7 @@ function simulateSingleRound() {
       grantPlayerXP(p, rand(12, 18) + ((st.k / rPlayed) > 0.75 ? 6 : 0), null, ms.opp.ovr);
     });
     ms.opp.ovr = Math.round(ms.opp.players.reduce((s, p) => s + p.ovr, 0) / 5);
+    ensureAISymmetryState(ms.opp); ms.opp.chem = clamp((ms.opp.chem || 75) + 2, 25, 100);
 
     if (winner === 'USER') ms.seriesUser++; else ms.seriesOpp++;
     ms.phase = (ms.seriesUser >= ms.mapsToWin || ms.seriesOpp >= ms.mapsToWin) ? 'SERIES_END' : 'MAP_END';
