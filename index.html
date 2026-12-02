@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>CS2 Pro Manager v40</title>
+<title>CS2 Pro Manager v41</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -615,6 +615,18 @@ details.save-adv summary { cursor: pointer; font-size: 0.78rem; color: var(--mut
   margin-bottom: 8px;
 }
 
+
+/* v41 Team Logos & Player Portraits (Real Photos + Newgen Facepack + Procedural SVG Fallback) */
+.team-logo-wrap { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; vertical-align: middle; }
+.team-logo-img { object-fit: contain; display: block; filter: drop-shadow(0 2px 4px rgba(0,0,0,0.45)); }
+.player-avatar-wrap {
+  display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+  border-radius: 11px; overflow: hidden; background: linear-gradient(145deg, #162033, #0b101b);
+  border: 1.5px solid var(--border); position: relative;
+}
+.player-avatar-wrap.ovr-clickable:hover { border-color: var(--accent); }
+.player-avatar-img { width: 100%; height: 100%; object-fit: cover; object-position: top center; display: block; }
+
 /* Tables */
 .table-wrap { overflow-x: auto; }
 .data-table { width: 100%; border-collapse: collapse; font-size: 0.79rem; }
@@ -830,7 +842,7 @@ const SafeStorage = (() => {
     remove(k) { try { window.localStorage.removeItem(k); } catch (e) { delete mem[k]; } }
   };
 })();
-const SAVE_KEY = 'cs2_pro_manager_save_v40';
+const SAVE_KEY = 'cs2_pro_manager_save_v41';
 
 /* =========================================================
    2. CONSTANTS & 2026 PRO DATABASE (CLEAR TIER GAP)
@@ -1262,6 +1274,108 @@ function renderShieldSVG(tag, colorHex, size = 44) {
     <path d="M32 10 L50 18 V32 C50 43 42 50 32 54 C22 50 14 43 14 32 V18 Z" fill="${colorHex}" fill-opacity="0.18"/>
     <text x="32" y="38" text-anchor="middle" fill="#ffffff" font-family="sans-serif" font-weight="900" font-size="${safeTag.length > 3 ? 13 : 15}">${safeTag}</text>
   </svg>`;
+}
+
+const NEWGEN_FACEPACK_SIZE = 50;
+
+function hashStrSeed(str) {
+  let h = 2166136261;
+  const s = String(str || 'cs2');
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return Math.abs(h >>> 0);
+}
+
+function getPlayerAssetSlug(name) {
+  return String(name || 'player')
+    .toLowerCase()
+    .replace(/[^a-z0-9_-]/g, '');
+}
+
+function renderTeamLogo(tag, colorHex, size = 36) {
+  const safeTag = (tag || 'CS2').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4);
+  const col = colorHex || getClubColorFromTag(safeTag).hex;
+  const fallbackSvg = renderShieldSVG(safeTag, col, size);
+  if (!safeTag || safeTag === 'FREE') {
+    return `<span class="team-logo-wrap" style="width:${size}px;height:${size}px">${fallbackSvg}</span>`;
+  }
+  const src = `assets/logos/${safeTag}.png`;
+  return `<span class="team-logo-wrap" style="width:${size}px;height:${size}px">` +
+    `<img class="team-logo-img" src="${src}" alt="${safeTag}" width="${size}" height="${size}" style="width:${size}px;height:${size}px" ` +
+    `onerror="this.style.display='none';if(this.nextElementSibling)this.nextElementSibling.style.display='inline-block';">` +
+    `<span style="display:none;line-height:0">${fallbackSvg}</span></span>`;
+}
+
+function renderProceduralAvatarSVG(p, size = 44) {
+  const seed = hashStrSeed((p && p.id ? p.id : '') + '|' + (p && p.name ? p.name : 'ng'));
+  const skins = ['#f8d9c0', '#ecc3a1', '#d9a47e', '#b9815c', '#8d593c', '#f2cfb6'];
+  const hairs = ['#1c1917', '#3b2414', '#6b4423', '#b88644', '#2c221e', '#523420', '#8f5934'];
+  const bgA = ['#1e293b', '#172554', '#1e1b4b', '#14532d', '#3b0764', '#1f2937'][seed % 6];
+
+  const skin = skins[seed % skins.length];
+  const hair = hairs[(seed >> 3) % hairs.length];
+  const hairStyle = (seed >> 6) % 4; // 0: curto, 1: topete, 2: médio, 3: raspado
+  const hasBeard = ((seed >> 9) % 3) === 0 && (p && p.age >= 20);
+  const hasGlasses = ((seed >> 11) % 5) === 0;
+
+  let jersey = '#475569';
+  if (p && p.teamTag === 'USER' && G && G.org && G.org.color) jersey = G.org.color.hex;
+  else if (p && p.teamTag) jersey = getClubColorFromTag(p.teamTag).hex;
+
+  let hairPath = '';
+  if (hairStyle === 0) hairPath = `<path d="M18 28 C18 15, 46 15, 46 28 C43 21, 21 21, 18 28 Z" fill="${hair}"/>`;
+  else if (hairStyle === 1) hairPath = `<path d="M17 29 C17 13, 30 10, 47 20 C47 24, 46 28, 45 29 C40 22, 24 22, 17 29 Z" fill="${hair}"/>`;
+  else if (hairStyle === 2) hairPath = `<path d="M16 33 C16 14, 48 14, 48 33 L45 33 C44 22, 20 22, 19 33 Z" fill="${hair}"/>`;
+  else hairPath = `<path d="M19 26 C20 17, 44 17, 45 26 C41 22, 23 22, 19 26 Z" fill="${hair}" opacity="0.65"/>`;
+
+  const beardSvg = hasBeard ? `<path d="M22 39 C24 46, 40 46, 42 39 C39 42, 25 42, 22 39 Z" fill="${hair}" opacity="0.85"/>` : '';
+  const glassesSvg = hasGlasses
+    ? `<rect x="22" y="29" width="8" height="5" rx="1.5" fill="none" stroke="#e2e8f0" stroke-width="1.4"/>` +
+      `<rect x="34" y="29" width="8" height="5" rx="1.5" fill="none" stroke="#e2e8f0" stroke-width="1.4"/>` +
+      `<line x1="30" y1="31.5" x2="34" y2="31.5" stroke="#e2e8f0" stroke-width="1.3"/>`
+    : '';
+
+  return `<svg width="${size}" height="${size}" viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">` +
+    `<rect width="64" height="64" fill="${bgA}"/>` +
+    `<circle cx="32" cy="30" r="26" fill="${jersey}" opacity="0.14"/>` +
+    // Camisa do clube
+    `<path d="M10 64 C12 49, 22 45, 32 45 C42 45, 52 49, 54 64 Z" fill="${jersey}"/>` +
+    `<path d="M26 45 L32 52 L38 45 Z" fill="#0f172a" opacity="0.55"/>` +
+    // Pescoço e rosto
+    `<rect x="27" y="40" width="10" height="8" rx="3" fill="${skin}"/>` +
+    `<ellipse cx="32" cy="31" rx="13" ry="15" fill="${skin}"/>` +
+    // Headset gamer (arco + conchas + mic)
+    `<path d="M16 30 C16 12, 48 12, 48 30" fill="none" stroke="#0f172a" stroke-width="3.6"/>` +
+    `<rect x="13" y="25" width="5" height="12" rx="2.5" fill="#1e293b" stroke="${jersey}" stroke-width="1.2"/>` +
+    `<rect x="46" y="25" width="5" height="12" rx="2.5" fill="#1e293b" stroke="${jersey}" stroke-width="1.2"/>` +
+    // Cabelo, olhos, barba, óculos e microfone
+    hairPath +
+    `<circle cx="26" cy="31.5" r="1.7" fill="#0f172a"/><circle cx="38" cy="31.5" r="1.7" fill="#0f172a"/>` +
+    `<path d="M28 38 Q32 40.5 36 38" fill="none" stroke="#7c2d12" stroke-width="1.4" stroke-linecap="round"/>` +
+    beardSvg + glassesSvg +
+    `<path d="M16 34 Q21 40 28 39.5" fill="none" stroke="#0f172a" stroke-width="1.6" stroke-linecap="round"/>` +
+    `<circle cx="28.5" cy="39.5" r="1.6" fill="#38bdf8"/>` +
+    `</svg>`;
+}
+
+function renderPlayerAvatar(p, size = 44, clickable = true) {
+  if (!p) return '';
+  const fallbackSvg = renderProceduralAvatarSVG(p, size);
+  let src = '';
+  if (p.isNewgen) {
+    const idx = (hashStrSeed(p.id || p.name) % NEWGEN_FACEPACK_SIZE) + 1;
+    src = `assets/newgens/ng_${idx}.png`;
+  } else {
+    src = `assets/players/${getPlayerAssetSlug(p.name)}.png`;
+  }
+  const clickAttr = clickable ? `class="player-avatar-wrap ovr-clickable" onclick="openPlayerModal('${p.id}')" title="Ver perfil de ${p.name}"` : `class="player-avatar-wrap"`;
+  return `<div ${clickAttr} style="width:${size}px;height:${size}px">` +
+    `<img class="player-avatar-img" src="${src}" alt="${p.name}" ` +
+    `onerror="this.style.display='none';if(this.nextElementSibling)this.nextElementSibling.style.display='block';">` +
+    `<span style="display:none;width:100%;height:100%;line-height:0">${fallbackSvg}</span>` +
+    `</div>`;
 }
 
 /* =========================================================
@@ -4458,12 +4572,14 @@ function openTeamModal(teamId) {
 
   document.getElementById('team-modal-body').innerHTML = `
     <div class="flex-between mb-12">
-      <div>
+      <div class="flex gap-8" style="align-items:center">
+        ${renderTeamLogo(ai.tag, getClubColorFromTag(ai.tag).hex, 48)}
+        <div>
         <h3 style="font-size:1.15rem">[${ai.tag}] ${ai.name}</h3>
         <div class="text-xs text-muted mt-6">Rank HLTV: <strong style="color:#fff">#${rank}</strong> (${getTeamPoints(ai)} pts) • OVR: <strong class="text-amber">${ai.ovr}</strong> • Caixa: <strong class="text-green">${fmtMoney(ai.cash)}</strong></div>
         <div class="text-xs text-muted mt-6">Mapas Fortes: <span class="badge badge-blue">${ai.strongMaps[0]}</span> <span class="badge badge-blue">${ai.strongMaps[1]}</span> • Química: <strong class="text-blue">${ai.chem || 75}%</strong> • Moral: <strong class="text-green">${ai.morale || 72}%</strong></div>
         <div class="text-xs text-muted mt-6">Técnico: ${ai.coach ? `${getFlag(ai.coach.nat)} <strong style="color:#fff">${ai.coach.name}</strong> <span class="badge badge-purple">${getCoachStyleObj(ai.coach.style).name}</span> <span class="badge ${getCoachStatusInfo(ai).badge}">${getCoachStatusInfo(ai).label}</span>` : '<span class="badge badge-green">🟢 Vaga Aberta (Sem Técnico)</span>'}</div>
-      </div>
+      </div></div>
       <button class="btn-secondary btn-sm" onclick="closeTeamModal()">✕</button>
     </div>
     <strong class="text-xs text-muted">LINE-UP TITULAR (5)</strong>
@@ -4589,6 +4705,7 @@ function openPlayerModal(pid) {
   document.getElementById('player-modal-body').innerHTML = `
     <div class="flex-between mb-8">
       <div class="flex gap-8" style="align-items:center">
+        ${renderPlayerAvatar(p, 58, false)}
         <div class="ovr-circle ${ovrT.cls}">${p.ovr}</div>
         <div>
           <h3 style="font-size:1.15rem">${getFlag(p.nat)} ${p.name}</h3>
@@ -4863,7 +4980,7 @@ function handleSaveFileUpload(ev) {
    ========================================================= */
 function saveGame() { if (!G) return; try { SafeStorage.set(SAVE_KEY, JSON.stringify(G)); } catch (e) {} }
 function loadGame() {
-  const raw = SafeStorage.get(SAVE_KEY) || SafeStorage.get('cs2_pro_manager_save_v39') || SafeStorage.get('cs2_pro_manager_save_v38') || SafeStorage.get('cs2_pro_manager_save_v37') || SafeStorage.get('cs2_pro_manager_save_v36') || SafeStorage.get('cs2_pro_manager_save_v35') || SafeStorage.get('cs2_pro_manager_save_v34') || SafeStorage.get('cs2_pro_manager_save_v33') || SafeStorage.get('cs2_pro_manager_save_v32') || SafeStorage.get('cs2_pro_manager_save_v31') || SafeStorage.get('cs2_pro_manager_save_v30') || SafeStorage.get('cs2_pro_manager_save_v29') || SafeStorage.get('cs2_pro_manager_save_v28') || SafeStorage.get('cs2_pro_manager_save_v27') || SafeStorage.get('cs2_pro_manager_save_v26') || SafeStorage.get('cs2_pro_manager_save_v25') || SafeStorage.get('cs2_pro_manager_save_v24') || SafeStorage.get('cs2_pro_manager_save_v23') || SafeStorage.get('cs2_pro_manager_save_v22') || SafeStorage.get('cs2_pro_manager_save_v21') || SafeStorage.get('cs2_pro_manager_save_v20') || SafeStorage.get('cs2_pro_manager_save_v19') || SafeStorage.get('cs2_pro_manager_save_v18') || SafeStorage.get('cs2_pro_manager_save_v17') || SafeStorage.get('cs2_pro_manager_save_v16') || SafeStorage.get('cs2_pro_manager_save_v15') || SafeStorage.get('cs2_pro_manager_save_v14') || SafeStorage.get('cs2_pro_manager_save_v13') || SafeStorage.get('cs2_pro_manager_save_v12') || SafeStorage.get('cs2_pro_manager_save_v11') || SafeStorage.get('cs2_pro_manager_save_v10') || SafeStorage.get('cs2_pro_manager_save_v9') || SafeStorage.get('cs2_pro_manager_save_v8') || SafeStorage.get('cs2_pro_manager_save_v7') || SafeStorage.get('cs2_pro_manager_save_v6') || SafeStorage.get('cs2_pro_manager_save_v5') || SafeStorage.get('cs2_pro_manager_save_v4');
+  const raw = SafeStorage.get(SAVE_KEY) || SafeStorage.get('cs2_pro_manager_save_v40') || SafeStorage.get('cs2_pro_manager_save_v39') || SafeStorage.get('cs2_pro_manager_save_v38') || SafeStorage.get('cs2_pro_manager_save_v37') || SafeStorage.get('cs2_pro_manager_save_v36') || SafeStorage.get('cs2_pro_manager_save_v35') || SafeStorage.get('cs2_pro_manager_save_v34') || SafeStorage.get('cs2_pro_manager_save_v33') || SafeStorage.get('cs2_pro_manager_save_v32') || SafeStorage.get('cs2_pro_manager_save_v31') || SafeStorage.get('cs2_pro_manager_save_v30') || SafeStorage.get('cs2_pro_manager_save_v29') || SafeStorage.get('cs2_pro_manager_save_v28') || SafeStorage.get('cs2_pro_manager_save_v27') || SafeStorage.get('cs2_pro_manager_save_v26') || SafeStorage.get('cs2_pro_manager_save_v25') || SafeStorage.get('cs2_pro_manager_save_v24') || SafeStorage.get('cs2_pro_manager_save_v23') || SafeStorage.get('cs2_pro_manager_save_v22') || SafeStorage.get('cs2_pro_manager_save_v21') || SafeStorage.get('cs2_pro_manager_save_v20') || SafeStorage.get('cs2_pro_manager_save_v19') || SafeStorage.get('cs2_pro_manager_save_v18') || SafeStorage.get('cs2_pro_manager_save_v17') || SafeStorage.get('cs2_pro_manager_save_v16') || SafeStorage.get('cs2_pro_manager_save_v15') || SafeStorage.get('cs2_pro_manager_save_v14') || SafeStorage.get('cs2_pro_manager_save_v13') || SafeStorage.get('cs2_pro_manager_save_v12') || SafeStorage.get('cs2_pro_manager_save_v11') || SafeStorage.get('cs2_pro_manager_save_v10') || SafeStorage.get('cs2_pro_manager_save_v9') || SafeStorage.get('cs2_pro_manager_save_v8') || SafeStorage.get('cs2_pro_manager_save_v7') || SafeStorage.get('cs2_pro_manager_save_v6') || SafeStorage.get('cs2_pro_manager_save_v5') || SafeStorage.get('cs2_pro_manager_save_v4');
   if (!raw) return false;
   try {
     const parsed = JSON.parse(raw);
@@ -4909,7 +5026,7 @@ function launchGameUI() {
   updateTopBar(); renderCurrentTab();
 }
 function updateTopBar() {
-  document.getElementById('top-shield').innerHTML = renderShieldSVG(G.org.tag, G.org.color.hex, 36);
+  document.getElementById('top-shield').innerHTML = renderTeamLogo(G.org.tag, G.org.color.hex, 36);
   document.getElementById('top-org-name').textContent = G.org.name;
   document.getElementById('top-week-info').textContent = `Ano ${G.year} • Sem ${G.week}/52${isPlayerBreak(G.week) ? ' 🏖️ Break' : ''}`;
   const cashEl = document.getElementById('top-cash');
@@ -5869,6 +5986,7 @@ function renderPlayerCard(p, isStarter, slotIdx = -1) {
     ${slotBanner}
     <div class="flex-between">
       <div class="flex gap-8" style="align-items:center">
+        ${renderPlayerAvatar(p, 46, true)}
         <div class="ovr-circle ovr-clickable ${getOvrTier(displayOvr).cls}" title="Ver Gráfico Radar (${getOvrTier(displayOvr).label})" onclick="openPlayerModal('${p.id}')">${displayOvr}</div>
         <div>
           <div style="font-weight:800">${getFlag(p.nat)} <span class="clickable-team" onclick="openPlayerModal('${p.id}')">${p.name}</span> <span class="text-xs text-muted">(${p.age}a)</span></div>
@@ -6088,6 +6206,7 @@ function renderTrainingTab(el) {
     html += `<div class="ind-train-card">
       <div class="flex-between flex-wrap gap-6">
         <div class="flex gap-8" style="align-items:center">
+          ${renderPlayerAvatar(p, 38, true)}
           <span class="ovr-pill ovr-clickable ${getOvrTier(p.ovr).cls}" style="font-size:0.88rem;padding:4px 8px" onclick="openPlayerModal('${p.id}')">${p.ovr}</span>
           <div>
             <div class="flex gap-6 flex-wrap" style="align-items:center">
@@ -6335,6 +6454,7 @@ function renderMarketTab(el) {
       const intr = getPlayerInterest(p, p.isBenchAI);
       html += `<div class="player-card">
         <div class="flex gap-8" style="align-items:center">
+          ${renderPlayerAvatar(p, 46, true)}
           <div class="ovr-circle ovr-clickable ${getOvrTier(p.ovr).cls}" title="Ver Gráfico Radar (${getOvrTier(p.ovr).label})" onclick="openPlayerModal('${p.id}')">${p.ovr}</div>
           <div>
             <div style="font-weight:800">${getFlag(p.nat)} <span class="clickable-team" onclick="openPlayerModal('${p.id}')">${p.name}</span> <span class="text-xs text-muted">(${p.age}a)</span></div>
@@ -6501,7 +6621,7 @@ function renderRankingTab(el) {
 
       html += `<tr class="${r.isUser ? 'user-row' : ''}">
         <td>#${pos}</td>
-        <td><span class="clickable-team" onclick="openTeamModal('${r.id}')">[${r.tag}] ${r.name}</span>${qBadge}</td>
+        <td><span class="flex gap-6" style="align-items:center">${renderTeamLogo(r.tag, r.isUser ? G.org.color.hex : getClubColorFromTag(r.tag).hex, 20)}<span class="clickable-team" onclick="openTeamModal('${r.id}')">[${r.tag}] ${r.name}</span>${qBadge}</span></td>
         <td>${r.ovr}</td>
         <td><strong>${r.pts}</strong></td>
         <td class="${r.defending4w > 0 ? 'text-amber' : 'text-muted'}">${r.defending4w > 0 ? '-' + r.defending4w : '0'}</td>
@@ -7118,9 +7238,9 @@ function renderLiveArenaUI(el) {
       <button class="btn-red btn-xs" onclick="emergencyExitMatch()">Sair</button>
     </div>
     <div class="scoreboard-banner mb-12">
-      <div><div class="team-tag-highlight">${G.org.tag}</div><div class="text-xs text-muted">${fmtMoneyFull(ms.userMoney)} (${buyLabel(ms.userMoney)})</div></div>
+      <div class="flex-center" style="flex-direction:column;gap:4px">${renderTeamLogo(G.org.tag, G.org.color.hex, 34)}<div class="team-tag-highlight">${G.org.tag}</div><div class="text-xs text-muted">${fmtMoneyFull(ms.userMoney)} (${buyLabel(ms.userMoney)})</div></div>
       <div><div class="score-big">${ms.userScore} : ${ms.oppScore}</div><div class="text-xs text-muted">Round ${ms.round} • Série ${ms.seriesUser}-${ms.seriesOpp}</div></div>
-      <div><div style="font-weight:800">${ms.opp.tag}</div><div class="text-xs text-muted">${fmtMoneyFull(ms.oppMoney)} (${buyLabel(ms.oppMoney)})</div></div>
+      <div class="flex-center" style="flex-direction:column;gap:4px">${renderTeamLogo(ms.opp.tag, getClubColorFromTag(ms.opp.tag).hex, 34)}<div style="font-weight:800">${ms.opp.tag}</div><div class="text-xs text-muted">${fmtMoneyFull(ms.oppMoney)} (${buyLabel(ms.oppMoney)})</div></div>
     </div>`;
 
   // Fita Visual de Rounds
@@ -7806,10 +7926,10 @@ function updateSetupShield() {
     const tag = (document.getElementById('inp-start-club') && document.getElementById('inp-start-club').value) || 'COACH';
     const col = getClubColorFromTag(tag);
     applyAccentColor(col);
-    document.getElementById('setup-shield-preview').innerHTML = renderShieldSVG(tag, col.hex, 64);
+    document.getElementById('setup-shield-preview').innerHTML = renderTeamLogo(tag, col.hex, 64);
   } else {
     applyAccentColor(setupConfig.color);
-    document.getElementById('setup-shield-preview').innerHTML = renderShieldSVG(document.getElementById('inp-org-tag').value || 'NOVA', setupConfig.color.hex, 64);
+    document.getElementById('setup-shield-preview').innerHTML = renderTeamLogo(document.getElementById('inp-org-tag').value || 'NOVA', setupConfig.color.hex, 64);
   }
 }
 
