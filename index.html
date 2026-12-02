@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>CS2 Pro Manager v37</title>
+<title>CS2 Pro Manager v38</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -830,7 +830,7 @@ const SafeStorage = (() => {
     remove(k) { try { window.localStorage.removeItem(k); } catch (e) { delete mem[k]; } }
   };
 })();
-const SAVE_KEY = 'cs2_pro_manager_save_v37';
+const SAVE_KEY = 'cs2_pro_manager_save_v38';
 
 /* =========================================================
    2. CONSTANTS & 2026 PRO DATABASE (CLEAR TIER GAP)
@@ -1106,8 +1106,81 @@ function computeCoachOfTheYearList() {
   return list.slice(0, 10).map((item, idx) => ({ ...item, rank: idx + 1 }));
 }
 
+function getWorldCoachesSnapshot() {
+  ensureAICoaches();
+  const rankings = getAllRankings();
+  const rankMap = {};
+  rankings.forEach((r, idx) => { rankMap[r.id] = idx + 1; });
+
+  const allCoaches = [];
+  if (isManagerMode() && G.manager) {
+    const m = G.manager;
+    const uRank = isUnemployed() ? 45 : (rankMap['USER'] || 45);
+    const rankPts = uRank <= 3 ? 45 : uRank <= 8 ? 30 : uRank <= 16 ? 18 : uRank <= 25 ? 10 : 0;
+    const t = m.titles || { major: 0, ts: 0, t1: 0, t2: 0 };
+    allCoaches.push({
+      name: m.name, nat: m.nat, style: m.style,
+      clubTag: isUnemployed() ? 'LIVRE' : G.org.tag,
+      clubId: isUnemployed() ? null : 'USER',
+      isUser: true, employed: !isUnemployed(),
+      reputation: m.reputation,
+      titles: { major: t.major || 0, ts: t.ts || 0, t1: t.t1 || 0, t2: t.t2 || 0 },
+      hallScore: (t.major || 0) * 100 + (t.ts || 0) * 30 + (t.t1 || 0) * 15 + (t.t2 || 0) * 3,
+      cotyScore: Math.round((m.yearCoachScore || 0) + rankPts),
+      statusLabel: isUnemployed() ? 'Livre' : (G.board && G.board.trust < 35 ? '🔥 Pressão' : '✅ Seguro'),
+      statusBadge: isUnemployed() ? 'badge-amber' : (G.board && G.board.trust < 35 ? 'badge-red' : 'badge-green')
+    });
+  }
+
+  G.aiTeams.forEach(ai => {
+    if (!ai.coach) return;
+    const c = ai.coach;
+    const rk = rankMap[ai.id] || 40;
+    const rankPts = rk <= 3 ? 45 : rk <= 8 ? 30 : rk <= 16 ? 18 : rk <= 25 ? 10 : 0;
+    const t = c.titles || { major: 0, ts: 0, t1: 0, t2: 0 };
+    const st = getCoachStatusInfo(ai);
+    allCoaches.push({
+      name: c.name, nat: c.nat, style: c.style,
+      clubTag: ai.tag, clubId: ai.id, isUser: false, employed: true,
+      reputation: c.reputation,
+      titles: { major: t.major || 0, ts: t.ts || 0, t1: t.t1 || 0, t2: t.t2 || 0 },
+      hallScore: (t.major || 0) * 100 + (t.ts || 0) * 30 + (t.t1 || 0) * 15 + (t.t2 || 0) * 3,
+      cotyScore: Math.round((c.yearScore || 0) + rankPts),
+      statusLabel: st.state === 'PRESSURE' ? '🔥 Pressão' : '✅ Seguro',
+      statusBadge: st.badge
+    });
+  });
+
+  (G.freeCoaches || []).forEach(c => {
+    const t = c.titles || { major: 0, ts: 0, t1: 0, t2: 0 };
+    allCoaches.push({
+      name: c.name, nat: c.nat, style: c.style,
+      clubTag: 'LIVRE', clubId: null, isUser: false, employed: false,
+      reputation: c.reputation,
+      titles: { major: t.major || 0, ts: t.ts || 0, t1: t.t1 || 0, t2: t.t2 || 0 },
+      hallScore: (t.major || 0) * 100 + (t.ts || 0) * 30 + (t.t1 || 0) * 15 + (t.t2 || 0) * 3,
+      cotyScore: Math.round(c.yearScore || 0),
+      statusLabel: 'Livre', statusBadge: 'badge-gray'
+    });
+  });
+
+  return allCoaches;
+}
+
 function finalizeAnnualCoachOfTheYear(completedYear) {
   if (!Array.isArray(G.coachAwardsHistory)) G.coachAwardsHistory = [];
+  if (!Array.isArray(G.coachRankHistory)) G.coachRankHistory = [];
+  const snapList = getWorldCoachesSnapshot()
+    .sort((a, b) => (b.reputation - a.reputation) || (b.hallScore - a.hallScore))
+    .slice(0, 15)
+    .map((x, idx) => ({
+      rank: idx + 1, name: x.name, nat: x.nat, style: x.style,
+      clubTag: x.clubTag, isUser: x.isUser, reputation: x.reputation,
+      titles: { ...x.titles }, hallScore: x.hallScore, cotyScore: x.cotyScore
+    }));
+  if (snapList.length) {
+    G.coachRankHistory.push({ year: completedYear, list: snapList });
+  }
   const top = computeCoachOfTheYearList();
   if (top.length) {
     const winner = top[0];
@@ -1139,7 +1212,8 @@ let rankingSubTab = 'teams';
 let historySubTab = 'tournaments';
 let chartsSubTab = 'overview';
 let statsState = { search: '', role: 'ALL', status: 'ACTIVE', minMaps: 0, sort: 'RATING', page: 1 };
-let coachRankState = { filter: 'ALL', sort: 'REP' };
+let coachRankState = { filter: 'ALL', sort: 'REP', year: 'CURRENT' };
+let top20YearFilter = 'CURRENT';
 let swapSelectedId = null;
 let marketState = { filter: 'FA', role: 'ALL', age: 'ALL', price: 'ALL', contract: 'ALL', sort: 'OVR', search: '', page: 1 };
 let matchState = null;
@@ -2002,10 +2076,69 @@ function sanitizeAllPlayerIds() {
     });
   });
   G.nextPid = maxNum + 10;
-  G.aiTeams.forEach(ai => optimizeAILineup(ai));
+  G.aiTeams.forEach(ai => { optimizeAILineup(ai); ensureAISymmetryState(ai); });
   ensurePairChem();
   ensureFinanceLedger();
   ensureAICoaches();
+  if (!Array.isArray(G.coachRankHistory)) G.coachRankHistory = [];
+  if (!Array.isArray(G.egoAlerts)) G.egoAlerts = [];
+}
+
+function ensureAISymmetryState(ai) {
+  if (!ai) return;
+  if (ai.chem === undefined) ai.chem = rand(72, 86);
+  if (ai.morale === undefined) ai.morale = rand(68, 84);
+  if (!ai.mapPool || typeof ai.mapPool !== 'object') {
+    ai.mapPool = {};
+    const base = ai.tier === 'TS' ? 68 : ai.tier === 'T1' ? 60 : 50;
+    MAPS.forEach(m => {
+      const isStrong = ai.strongMaps && ai.strongMaps.includes(m);
+      ai.mapPool[m] = clamp(base + (isStrong ? rand(12, 18) : rand(-6, 6)), 35, 92);
+    });
+  }
+}
+
+function getAntiStratInfo(oppId, curMap) {
+  if (!G || isUnemployed()) return { active: false, penalty: 0, lead: 0 };
+  const rankings = getAllRankings();
+  if (rankings.length < 2 || !rankings[0].isUser) return { active: false, penalty: 0, lead: 0 };
+  const lead = rankings[0].pts - rankings[1].pts;
+  if (lead < 600) return { active: false, penalty: 0, lead };
+  const oppRankIdx = rankings.findIndex(r => r.id === oppId);
+  if (oppRankIdx === -1 || oppRankIdx >= 12) return { active: false, penalty: 0, lead };
+
+  let pen = lead >= 1800 ? 3.5 : lead >= 1200 ? 2.5 : 1.5;
+  if (curMap && (G.mapPool[curMap] || 50) >= 78) pen = Math.min(4.0, pen + 0.8);
+  return { active: true, penalty: Number(pen.toFixed(1)), lead };
+}
+
+function checkSuperteamEgoConflict(tourneyStats, eventName) {
+  if (!G || isUnemployed()) return;
+  const superStars = getActiveStarters().filter(p => p.ovr >= 93);
+  if (superStars.length < 3) return;
+  if (!Array.isArray(G.egoAlerts)) G.egoAlerts = [];
+
+  const entries = getActiveStarters().map(p => {
+    const ts = tourneyStats && tourneyStats[p.id];
+    const rating = (ts && ts.rounds >= 8) ? calcRating20(ts.k, ts.d, ts.dmg, ts.rounds) : 1.05;
+    return { p, rating };
+  });
+  const avgTeamRating = entries.reduce((s, e) => s + e.rating, 0) / Math.max(1, entries.length);
+  const starEntries = entries.filter(e => e.p.ovr >= 93).sort((a, b) => a.rating - b.rating);
+  const lowestStar = starEntries[0];
+
+  if (lowestStar && (lowestStar.rating < avgTeamRating - 0.03 || lowestStar.rating < 1.10)) {
+    const drop = rand(6, 10);
+    lowestStar.p.morale = clamp(lowestStar.p.morale - drop, 15, 100);
+    let extra = '';
+    if (lowestStar.p.morale < 40 && !lowestStar.p.listed) {
+      lowestStar.p.listed = true;
+      extra = ' Insatisfeito, pediu para ser colocado na lista de transferências!';
+    }
+    const msg = `😤 CONFLITO DE PROTAGONISMO (${eventName}): ${lowestStar.p.name} (OVR ${lowestStar.p.ovr}, Rating ${lowestStar.rating.toFixed(2)}) sente falta de espaço em um superelenco com ${superStars.length} estrelas 93+ (-${drop}% moral).${extra}`;
+    G.egoAlerts.push(msg);
+    G.newsLog.push({ year: G.year, week: G.week, text: msg });
+  }
 }
 
 function makePlayer(name, role, baseOvr, teamTag = null, age = null, nat = 'BR') {
@@ -2774,6 +2907,7 @@ function leaveCurrentClub(endReason = 'Pedido de Demissão') {
   G.pendingOffers = [];
   G.poachAlerts = [];
   G.declineAlerts = [];
+  G.egoAlerts = [];
   G.board = null;
   G.unemployed = true;
   G.org = { name: G.manager.name + ' (Livre)', tag: 'FREE', color: COLORS[4], tier: 'FREE', clubId: null };
@@ -2851,6 +2985,7 @@ function joinClubAsManager(aiTeamId, skipConfirm = false) {
   G.pendingOffers = [];
   G.poachAlerts = [];
   G.declineAlerts = [];
+  G.egoAlerts = [];
   G.financeLog = [];
   G.rankHistory = [];
   G.cashHistory = [];
@@ -3442,10 +3577,19 @@ function analyzeAIRosterNeeds(ai) {
 function getWeeklyPayroll() {
   return getActiveStarters().reduce((s, p) => s + p.salary, 0) + G.bench.reduce((s, p) => s + Math.round(p.salary * 0.5), 0);
 }
+function getWeeklySponsorCap() {
+  const rank = getUserRank();
+  if (rank <= 5) return 80000;
+  if (rank <= 15) return 58000;
+  if (rank <= 25) return 40000;
+  return 26000;
+}
+
 function getWeeklySponsor() {
   const rank = getUserRank();
   const mult = rank <= 5 ? 0.85 : rank <= 15 ? 0.80 : 0.76;
-  return Math.round(getWeeklyPayroll() * mult);
+  const raw = Math.round(getWeeklyPayroll() * mult);
+  return Math.min(raw, getWeeklySponsorCap());
 }
 
 function getAllRankings() {
@@ -3726,6 +3870,8 @@ function simulateAIEcosystemForWeek() {
 
     champ.pointsHistory.push({ absWeek: aw, year: G.year, week: G.week, event: ev.name, pts: ev.pts });
     champ.cash += Math.round(ev.prize * 0.5);
+    ensureAISymmetryState(champ); champ.morale = clamp(champ.morale + 10, 20, 100);
+    ensureAISymmetryState(runner); runner.morale = clamp(runner.morale + 3, 20, 100);
     if (ev.tier === 'MAJOR') champ.titles.major++;
     else if (ev.tier === 'TS') champ.titles.ts++;
     else if (ev.tier === 'T1') champ.titles.t1++;
@@ -3767,21 +3913,32 @@ function simulateAIEcosystemForWeek() {
     });
   });
 
-  // 2. AI Economy, Weekly Training, XP, Lock Countdown, Surplus Listing & Proactive Renewals
+  // 2. AI Economy, Tier-Scaled Continuous Training + Bootcamps, Symmetry (Chem/Morale/MapPool) & Contracts (Max 52s)
+  const isPrepWeek = !G.weekEvents.length && !isPlayerBreak(G.week);
   G.aiTeams.forEach(ai => {
+    ensureAISymmetryState(ai);
     const payroll = ai.players.reduce((s, p) => s + p.salary, 0) + ai.bench.reduce((s, p) => s + Math.round(p.salary * 0.5), 0);
     ai.cash = clamp(ai.cash + Math.round(payroll * 0.86) - payroll, 15000, 3500000);
+
+    // Evolução contínua escalonada por estrutura de Tier (+ Bootcamp nas semanas de preparação)
+    const starterXp = ai.tier === 'TS'
+      ? Math.round(rand(85, 115) * (isPrepWeek ? 1.60 : 1.0))
+      : ai.tier === 'T1'
+      ? Math.round(rand(65, 90) * (isPrepWeek ? 1.35 : 1.0))
+      : Math.round(rand(50, 70) * (isPrepWeek ? 1.15 : 1.0));
+    const benchXp = ai.tier === 'TS' ? rand(55, 75) : ai.tier === 'T1' ? rand(42, 62) : rand(35, 50);
+
     ai.players.forEach(p => {
-      grantPlayerXP(p, rand(55, 75), null, ai.ovr);
+      grantPlayerXP(p, starterXp, null, ai.ovr);
       if (p.contractWeeks > 0) p.contractWeeks--;
       if ((p.transferLockWeeks || 0) > 0) p.transferLockWeeks--;
-      if (p.contractWeeks < 32 && Math.random() < 0.72) p.contractWeeks = rand(46, 56);
-      else if (p.contractWeeks <= 0) p.contractWeeks = rand(42, 54);
+      if (p.contractWeeks <= 26 && Math.random() < 0.72) p.contractWeeks = rand(40, 52);
+      else if (p.contractWeeks <= 0) p.contractWeeks = rand(38, 52);
       p.listed = false;
       recalcPlayerMetrics(p);
     });
     ai.bench.forEach((p, bIdx) => {
-      grantPlayerXP(p, rand(35, 55), null, ai.ovr);
+      grantPlayerXP(p, benchXp, null, ai.ovr);
       if (p.contractWeeks > 0) p.contractWeeks--;
       if ((p.transferLockWeeks || 0) > 0) p.transferLockWeeks--;
       if (p.contractWeeks <= 0) p.contractWeeks = rand(26, 44);
@@ -3790,6 +3947,19 @@ function simulateAIEcosystemForWeek() {
         p.listed = true;
       }
       recalcPlayerMetrics(p);
+    });
+
+    // Simetria semanal de Química, Moral e Map Pool para todos os 42 clubes da IA
+    ai.chem = clamp((ai.chem || 75) + (isPrepWeek ? 5 : 3), 25, 96);
+    const targetMorale = ai.tier === 'TS' ? 76 : ai.tier === 'T1' ? 72 : 68;
+    if ((ai.morale || 72) > targetMorale) ai.morale = clamp(ai.morale - 2, 25, 100);
+    else if ((ai.morale || 72) < targetMorale) ai.morale = clamp(ai.morale + 2, 25, 100);
+    MAPS.forEach(m => {
+      const isStrong = ai.strongMaps && ai.strongMaps.includes(m);
+      const targetProf = (ai.tier === 'TS' ? 70 : ai.tier === 'T1' ? 62 : 54) + (isStrong ? 16 : 0);
+      const cur = ai.mapPool[m] || targetProf;
+      if (cur < targetProf) ai.mapPool[m] = clamp(cur + (isPrepWeek ? 3 : 1), 30, 96);
+      else if (cur > targetProf + 4) ai.mapPool[m] = clamp(cur - 1, 30, 96);
     });
     optimizeAILineup(ai);
   });
@@ -3844,10 +4014,11 @@ function simulateAIEcosystemForWeek() {
           const replaced = buyer.players[need.weakIdx];
           replaced.teamTag = buyer.tag;
           buyer.bench.push(replaced);
-          p.teamTag = buyer.tag; p.contractWeeks = rand(44, 54); p.listed = false; recordClubHistory(p, buyer.tag);
+          p.teamTag = buyer.tag; p.contractWeeks = rand(40, 52); p.listed = false; recordClubHistory(p, buyer.tag);
           p.transferLockWeeks = 5;
           recalcPlayerMetrics(p);
           buyer.players[need.weakIdx] = p;
+          ensureAISymmetryState(buyer); buyer.chem = clamp(buyer.chem - rand(10, 14), 30, 95);
           if (!buyer.slotTargetOvr) buyer.slotTargetOvr = {};
           buyer.slotTargetOvr[need.weakIdx] = Math.max(buyer.slotTargetOvr[need.weakIdx] || 0, p.ovr);
           optimizeAILineup(buyer);
@@ -3949,10 +4120,11 @@ function simulateAIEcosystemForWeek() {
         G.freeAgents.push(need.weak);
       }
 
-      bought.teamTag = buyer.tag; bought.contractWeeks = rand(44, 54); bought.listed = false; recordClubHistory(bought, buyer.tag);
+      bought.teamTag = buyer.tag; bought.contractWeeks = rand(40, 52); bought.listed = false; recordClubHistory(bought, buyer.tag);
       bought.transferLockWeeks = 5;
       recalcPlayerMetrics(bought);
       buyer.players[need.weakIdx] = bought;
+      ensureAISymmetryState(buyer); buyer.chem = clamp(buyer.chem - rand(10, 14), 30, 95);
       if (!buyer.slotTargetOvr) buyer.slotTargetOvr = {};
       buyer.slotTargetOvr[need.weakIdx] = Math.max(buyer.slotTargetOvr[need.weakIdx] || 0, bought.ovr);
       optimizeAILineup(buyer);
@@ -4008,6 +4180,7 @@ function simulateAIEcosystemForWeek() {
         G.freeAgents.push(need.weak);
       }
       ai.players[need.weakIdx] = signed;
+      ensureAISymmetryState(ai); ai.chem = clamp(ai.chem - rand(10, 14), 30, 95);
       optimizeAILineup(ai);
       const msg = `🔄 [${ai.tag}] ${ai.name} contratou ${getFlagEmoji(signed.nat)} ${signed.name} (OVR ${signed.ovr}, ${signed.role}) como Free Agent (luvas ${fmtMoney(fee)}) e liberou ${need.weak.name}.`;
       G.transferLog.push({ year: G.year, week: G.week, text: msg, buyerId: ai.id });
@@ -4243,7 +4416,7 @@ function openTeamModal(teamId) {
       <div>
         <h3 style="font-size:1.15rem">[${ai.tag}] ${ai.name}</h3>
         <div class="text-xs text-muted mt-6">Rank HLTV: <strong style="color:#fff">#${rank}</strong> (${getTeamPoints(ai)} pts) • OVR: <strong class="text-amber">${ai.ovr}</strong> • Caixa: <strong class="text-green">${fmtMoney(ai.cash)}</strong></div>
-        <div class="text-xs text-muted mt-6">Mapas Fortes: <span class="badge badge-blue">${ai.strongMaps[0]}</span> <span class="badge badge-blue">${ai.strongMaps[1]}</span></div>
+        <div class="text-xs text-muted mt-6">Mapas Fortes: <span class="badge badge-blue">${ai.strongMaps[0]}</span> <span class="badge badge-blue">${ai.strongMaps[1]}</span> • Química: <strong class="text-blue">${ai.chem || 75}%</strong> • Moral: <strong class="text-green">${ai.morale || 72}%</strong></div>
         <div class="text-xs text-muted mt-6">Técnico: ${ai.coach ? `${getFlag(ai.coach.nat)} <strong style="color:#fff">${ai.coach.name}</strong> <span class="badge badge-purple">${getCoachStyleObj(ai.coach.style).name}</span> <span class="badge ${getCoachStatusInfo(ai).badge}">${getCoachStatusInfo(ai).label}</span>` : '<span class="badge badge-green">🟢 Vaga Aberta (Sem Técnico)</span>'}</div>
       </div>
       <button class="btn-secondary btn-sm" onclick="closeTeamModal()">✕</button>
@@ -4645,7 +4818,7 @@ function handleSaveFileUpload(ev) {
    ========================================================= */
 function saveGame() { if (!G) return; try { SafeStorage.set(SAVE_KEY, JSON.stringify(G)); } catch (e) {} }
 function loadGame() {
-  const raw = SafeStorage.get(SAVE_KEY) || SafeStorage.get('cs2_pro_manager_save_v36') || SafeStorage.get('cs2_pro_manager_save_v35') || SafeStorage.get('cs2_pro_manager_save_v34') || SafeStorage.get('cs2_pro_manager_save_v33') || SafeStorage.get('cs2_pro_manager_save_v32') || SafeStorage.get('cs2_pro_manager_save_v31') || SafeStorage.get('cs2_pro_manager_save_v30') || SafeStorage.get('cs2_pro_manager_save_v29') || SafeStorage.get('cs2_pro_manager_save_v28') || SafeStorage.get('cs2_pro_manager_save_v27') || SafeStorage.get('cs2_pro_manager_save_v26') || SafeStorage.get('cs2_pro_manager_save_v25') || SafeStorage.get('cs2_pro_manager_save_v24') || SafeStorage.get('cs2_pro_manager_save_v23') || SafeStorage.get('cs2_pro_manager_save_v22') || SafeStorage.get('cs2_pro_manager_save_v21') || SafeStorage.get('cs2_pro_manager_save_v20') || SafeStorage.get('cs2_pro_manager_save_v19') || SafeStorage.get('cs2_pro_manager_save_v18') || SafeStorage.get('cs2_pro_manager_save_v17') || SafeStorage.get('cs2_pro_manager_save_v16') || SafeStorage.get('cs2_pro_manager_save_v15') || SafeStorage.get('cs2_pro_manager_save_v14') || SafeStorage.get('cs2_pro_manager_save_v13') || SafeStorage.get('cs2_pro_manager_save_v12') || SafeStorage.get('cs2_pro_manager_save_v11') || SafeStorage.get('cs2_pro_manager_save_v10') || SafeStorage.get('cs2_pro_manager_save_v9') || SafeStorage.get('cs2_pro_manager_save_v8') || SafeStorage.get('cs2_pro_manager_save_v7') || SafeStorage.get('cs2_pro_manager_save_v6') || SafeStorage.get('cs2_pro_manager_save_v5') || SafeStorage.get('cs2_pro_manager_save_v4');
+  const raw = SafeStorage.get(SAVE_KEY) || SafeStorage.get('cs2_pro_manager_save_v37') || SafeStorage.get('cs2_pro_manager_save_v36') || SafeStorage.get('cs2_pro_manager_save_v35') || SafeStorage.get('cs2_pro_manager_save_v34') || SafeStorage.get('cs2_pro_manager_save_v33') || SafeStorage.get('cs2_pro_manager_save_v32') || SafeStorage.get('cs2_pro_manager_save_v31') || SafeStorage.get('cs2_pro_manager_save_v30') || SafeStorage.get('cs2_pro_manager_save_v29') || SafeStorage.get('cs2_pro_manager_save_v28') || SafeStorage.get('cs2_pro_manager_save_v27') || SafeStorage.get('cs2_pro_manager_save_v26') || SafeStorage.get('cs2_pro_manager_save_v25') || SafeStorage.get('cs2_pro_manager_save_v24') || SafeStorage.get('cs2_pro_manager_save_v23') || SafeStorage.get('cs2_pro_manager_save_v22') || SafeStorage.get('cs2_pro_manager_save_v21') || SafeStorage.get('cs2_pro_manager_save_v20') || SafeStorage.get('cs2_pro_manager_save_v19') || SafeStorage.get('cs2_pro_manager_save_v18') || SafeStorage.get('cs2_pro_manager_save_v17') || SafeStorage.get('cs2_pro_manager_save_v16') || SafeStorage.get('cs2_pro_manager_save_v15') || SafeStorage.get('cs2_pro_manager_save_v14') || SafeStorage.get('cs2_pro_manager_save_v13') || SafeStorage.get('cs2_pro_manager_save_v12') || SafeStorage.get('cs2_pro_manager_save_v11') || SafeStorage.get('cs2_pro_manager_save_v10') || SafeStorage.get('cs2_pro_manager_save_v9') || SafeStorage.get('cs2_pro_manager_save_v8') || SafeStorage.get('cs2_pro_manager_save_v7') || SafeStorage.get('cs2_pro_manager_save_v6') || SafeStorage.get('cs2_pro_manager_save_v5') || SafeStorage.get('cs2_pro_manager_save_v4');
   if (!raw) return false;
   try {
     const parsed = JSON.parse(raw);
@@ -4775,6 +4948,13 @@ function renderHomeTab(el) {
     html += `<div class="card" style="background:#241a10;border-color:#f59e0b">
       <strong class="text-amber">📉 QUEDA DE ATRIBUTOS (MORAL BAIXA / MÁ FASE)</strong>
       ${G.declineAlerts.map(m => `<p class="text-xs mt-6">${m}</p>`).join('')}
+    </div>`;
+  }
+
+  if (G.egoAlerts && G.egoAlerts.length) {
+    html += `<div class="card" style="background:#25142b;border-color:#a855f7">
+      <strong style="color:#e9d5ff">😤 CONFLITO DE PROTAGONISMO (SUPERELENCO 93+)</strong>
+      ${G.egoAlerts.map(m => `<p class="text-xs mt-6">${m}</p>`).join('')}
     </div>`;
   }
 
@@ -4944,7 +5124,7 @@ function renderHomeTab(el) {
   const net = sponsor - payroll;
   html += `<div class="card">
     <div class="flex-between mb-6"><strong>Finanças Semanais</strong><span class="badge ${net >= 0 ? 'badge-green' : 'badge-amber'}">${net >= 0 ? '+' : ''}${fmtMoney(net)}/sem</span></div>
-    <div class="flex-between text-sm"><span class="text-muted">Patrocínios Fixos</span><span class="text-green">+${fmtMoneyFull(sponsor)}</span></div>
+    <div class="flex-between text-sm"><span class="text-muted">Patrocínios Fixos ${sponsor >= getWeeklySponsorCap() ? `<span class="badge badge-amber" style="font-size:0.58rem;padding:1px 4px">Teto ${fmtMoney(getWeeklySponsorCap())}</span>` : ''}</span><span class="text-green">+${fmtMoneyFull(sponsor)}</span></div>
     <div class="flex-between text-sm mt-6"><span class="text-muted">Folha Salarial</span><span class="text-red">-${fmtMoneyFull(payroll)}</span></div>
     <button class="btn-purple btn-full mt-12" onclick="advanceWeek()">⏭ AVANÇAR PARA SEMANA ${G.week < 52 ? G.week + 1 : 1}</button>
   </div>`;
@@ -5048,6 +5228,7 @@ function advanceWeek() {
 
   // Stamina, química semanal, contratos e queda de atributos por moral baixa / má fase
   G.declineAlerts = [];
+  G.egoAlerts = [];
   const attrsList = ['aim', 'gs', 'util', 'clutch'];
   const activeStarterIds = new Set(getActiveStarters().map(p => p.id));
 
@@ -5674,7 +5855,7 @@ function renderPlayerCard(p, isStarter, slotIdx = -1) {
       <button class="${isSel ? 'btn-primary' : 'btn-secondary'} btn-xs" style="flex:1" onclick="handleSwapClick('${p.id}')">${isSel ? 'Sel. ✓' : '⇄ Trocar'}</button>
       ${isStarter && G.bench.length ? `<button class="btn-secondary btn-xs" onclick="moveToBench('${p.id}')">↓ Banco</button>` : ''}
       ${isInDebt() ? `<button class="btn-red btn-xs" disabled title="Regularize o caixa para remover da lista">🔒 À Venda (Dívida)</button>` : `<button class="${p.listed ? 'btn-amber-soft' : 'btn-secondary'} btn-xs" onclick="toggleListPlayer('${p.id}')">${p.listed ? '🏷️ Deslistar' : 'Listar'}</button>`}
-      <button class="btn-secondary btn-xs" onclick="renewContract('${p.id}')">Renovar (+${getRenewalRaisePct(p.ovr)}% | ${getRenewalBonusWeeks(p.ovr)}s)</button>
+      <button class="btn-secondary btn-xs" ${p.contractWeeks > 26 ? 'disabled title="Renovação liberada apenas com ≤ 26 semanas restantes (teto: 52s)"' : ''} onclick="renewContract('${p.id}')">${p.contractWeeks > 26 ? '🔒 Renovar (≤26s)' : `Renovar (+${getRenewalRaisePct(p.ovr)}% | ${getRenewalBonusWeeks(p.ovr)}s)`}</button>
       <button class="btn-red btn-xs" onclick="releasePlayer('${p.id}')">Desligar (-${fmtMoney(relCost)})</button>
     </div>
   </div>`;
@@ -5707,6 +5888,9 @@ function toggleListPlayer(id) {
 function renewContract(id) {
   const p = getAllUserPlayers().find(x => x.id === id);
   if (!p) return;
+  if ((p.contractWeeks || 0) > 26) {
+    return showToast(`Renovação bloqueada: ${p.name} ainda tem ${p.contractWeeks} sem de contrato (disponível quando restarem ≤ 26 sem).`);
+  }
   const info = getRenewalInfo(p);
   if (G.cash < info.signBonus) {
     return showToast(`Caixa insuficiente! ${p.name} pede ${info.bonusWeeks} sem de luvas (${fmtMoneyFull(info.signBonus)}).`);
@@ -5716,11 +5900,11 @@ function renewContract(id) {
   p.negotiatedSalary = info.newSal;
   p.salaryMult = (p.salaryMult || 1.0) * (1 + info.raisePct / 100);
   p.salary = info.newSal;
-  p.contractWeeks += 26;
+  p.contractWeeks = Math.min(52, (p.contractWeeks || 0) + 26);
   p.morale = clamp(p.morale + 10, 0, 100);
   recalcPlayerMetrics(p);
   saveGame(); renderCurrentTab();
-  showToast(`${p.name} renovou (+26s)! Salário +${info.raisePct}% (${fmtMoneyFull(info.newSal)}/s) e luvas de ${info.bonusWeeks}s (${fmtMoneyFull(info.signBonus)}).`);
+  showToast(`${p.name} renovou (contrato: ${p.contractWeeks}/52s)! Salário +${info.raisePct}% (${fmtMoneyFull(info.newSal)}/s) e luvas de ${info.bonusWeeks}s (${fmtMoneyFull(info.signBonus)}).`);
 }
 function releasePlayer(id) {
   const inS = G.starters.findIndex(p => p && p.id === id);
@@ -6296,108 +6480,92 @@ function renderRankingTab(el) {
 
   if (rankingSubTab === 'coaches') {
     ensureAICoaches();
-    const rankings = getAllRankings();
-    const rankMap = {};
-    rankings.forEach((r, idx) => { rankMap[r.id] = idx + 1; });
-
-    const allCoaches = [];
-    if (isManagerMode() && G.manager) {
-      const m = G.manager;
-      const uRank = isUnemployed() ? 45 : (rankMap['USER'] || 45);
-      const rankPts = uRank <= 3 ? 45 : uRank <= 8 ? 30 : uRank <= 16 ? 18 : uRank <= 25 ? 10 : 0;
-      const t = m.titles || { major: 0, ts: 0, t1: 0, t2: 0 };
-      allCoaches.push({
-        name: m.name, nat: m.nat, style: m.style,
-        clubTag: isUnemployed() ? 'LIVRE' : G.org.tag,
-        clubId: isUnemployed() ? null : 'USER',
-        isUser: true, employed: !isUnemployed(),
-        reputation: m.reputation,
-        titles: t,
-        hallScore: t.major * 100 + t.ts * 30 + t.t1 * 15 + t.t2 * 3,
-        cotyScore: Math.round((m.yearCoachScore || 0) + rankPts),
-        statusLabel: isUnemployed() ? 'Livre' : (G.board && G.board.trust < 35 ? '🔥 Pressão' : '✅ Seguro'),
-        statusBadge: isUnemployed() ? 'badge-amber' : (G.board && G.board.trust < 35 ? 'badge-red' : 'badge-green')
-      });
-    }
-
-    G.aiTeams.forEach(ai => {
-      if (!ai.coach) return;
-      const c = ai.coach;
-      const rk = rankMap[ai.id] || 40;
-      const rankPts = rk <= 3 ? 45 : rk <= 8 ? 30 : rk <= 16 ? 18 : rk <= 25 ? 10 : 0;
-      const t = c.titles || { major: 0, ts: 0, t1: 0, t2: 0 };
-      const st = getCoachStatusInfo(ai);
-      allCoaches.push({
-        name: c.name, nat: c.nat, style: c.style,
-        clubTag: ai.tag, clubId: ai.id, isUser: false, employed: true,
-        reputation: c.reputation,
-        titles: t,
-        hallScore: t.major * 100 + t.ts * 30 + t.t1 * 15 + t.t2 * 3,
-        cotyScore: Math.round((c.yearScore || 0) + rankPts),
-        statusLabel: st.state === 'PRESSURE' ? '🔥 Pressão' : '✅ Seguro',
-        statusBadge: st.badge
-      });
-    });
-
-    (G.freeCoaches || []).forEach(c => {
-      const t = c.titles || { major: 0, ts: 0, t1: 0, t2: 0 };
-      allCoaches.push({
-        name: c.name, nat: c.nat, style: c.style,
-        clubTag: 'LIVRE', clubId: null, isUser: false, employed: false,
-        reputation: c.reputation,
-        titles: t,
-        hallScore: t.major * 100 + t.ts * 30 + t.t1 * 15 + t.t2 * 3,
-        cotyScore: Math.round(c.yearScore || 0),
-        statusLabel: 'Livre', statusBadge: 'badge-gray'
-      });
-    });
-
-    let list = allCoaches;
-    if (coachRankState.filter === 'EMPLOYED') list = list.filter(x => x.employed);
-    else if (coachRankState.filter === 'FREE') list = list.filter(x => !x.employed);
-
-    if (coachRankState.sort === 'REP') list.sort((a, b) => (b.reputation - a.reputation) || (b.hallScore - a.hallScore));
-    else if (coachRankState.sort === 'TITLES') list.sort((a, b) => (b.hallScore - a.hallScore) || (b.reputation - a.reputation));
-    else if (coachRankState.sort === 'COTY') list.sort((a, b) => (b.cotyScore - a.cotyScore) || (b.reputation - a.reputation));
+    const cHist = G.coachRankHistory || [];
+    const selYear = coachRankState.year || 'CURRENT';
+    const isHistorical = selYear !== 'CURRENT';
 
     html += `<div class="card">
       <div class="flex-between mb-6 flex-wrap gap-6">
-        <h3>👔 Ranking Mundial de Técnicos (${list.length})</h3>
-        <span class="badge badge-purple">Ano ${G.year} • Sem ${G.week}</span>
+        <h3>👔 Ranking Mundial de Técnicos ${isHistorical ? `— Ano ${selYear} (Top 15)` : ''}</h3>
+        <span class="badge badge-purple">${isHistorical ? `Arquivo Ano ${selYear}` : `Ano ${G.year} • Sem ${G.week}`}</span>
       </div>
       <div class="flex gap-6 flex-wrap mb-12">
-        <select class="form-select" style="flex:1;min-width:120px;padding:8px" onchange="setCoachRankOpt('filter',this.value)">
+        <select class="form-select" style="flex:1;min-width:135px;padding:8px" onchange="setCoachRankOpt('year',this.value)">
+          <option value="CURRENT" ${selYear==='CURRENT'?'selected':''}>Temporada Atual (Ano ${G.year})</option>
+          ${cHist.slice().reverse().map(h => `<option value="${h.year}" ${String(selYear)===String(h.year)?'selected':''}>📜 Histórico: Ano ${h.year}</option>`).join('')}
+        </select>`;
+
+    if (!isHistorical) {
+      html += `
+        <select class="form-select" style="flex:1;min-width:115px;padding:8px" onchange="setCoachRankOpt('filter',this.value)">
           <option value="ALL" ${coachRankState.filter==='ALL'?'selected':''}>Todos Técnicos</option>
           <option value="EMPLOYED" ${coachRankState.filter==='EMPLOYED'?'selected':''}>Empregados</option>
           <option value="FREE" ${coachRankState.filter==='FREE'?'selected':''}>Livres no Mercado</option>
         </select>
-        <select class="form-select" style="flex:1;min-width:140px;padding:8px" onchange="setCoachRankOpt('sort',this.value)">
+        <select class="form-select" style="flex:1;min-width:135px;padding:8px" onchange="setCoachRankOpt('sort',this.value)">
           <option value="REP" ${coachRankState.sort==='REP'?'selected':''}>Reputação Mundial</option>
           <option value="TITLES" ${coachRankState.sort==='TITLES'?'selected':''}>Mais Títulos (Hall)</option>
           <option value="COTY" ${coachRankState.sort==='COTY'?'selected':''}>Corrida Técnico do Ano</option>
-        </select>
-      </div>
-      <div class="table-wrap"><table class="data-table">
+        </select>`;
+    }
+    html += `</div>`;
+
+    if (isHistorical) {
+      const snap = cHist.find(h => String(h.year) === String(selYear));
+      if (!snap || !snap.list.length) {
+        html += `<p class="text-sm text-muted">Nenhum registro salvo para este ano.</p>`;
+      } else {
+        html += `<div class="table-wrap"><table class="data-table">
+          <thead><tr><th>#</th><th>Técnico</th><th>Clube (Época)</th><th>Estilo</th><th>Rep.</th><th>Maj</th><th>TS</th><th>T1</th><th>T2</th><th>Pts Ano</th></tr></thead>
+          <tbody>`;
+        snap.list.forEach(x => {
+          html += `<tr class="${x.isUser ? 'user-row' : ''}">
+            <td><strong>#${x.rank}</strong></td>
+            <td>${getFlag(x.nat)} <strong>${x.name}</strong></td>
+            <td class="text-xs">${x.clubTag}</td>
+            <td><span class="badge badge-purple">${getCoachStyleObj(x.style).name}</span></td>
+            <td><strong class="text-blue">${x.reputation}</strong></td>
+            <td class="text-amber"><strong>${x.titles.major || 0}</strong></td>
+            <td>${x.titles.ts || 0}</td>
+            <td>${x.titles.t1 || 0}</td>
+            <td>${x.titles.t2 || 0}</td>
+            <td><strong class="text-amber">${x.cotyScore || 0}</strong></td>
+          </tr>`;
+        });
+        html += `</tbody></table></div>`;
+      }
+    } else {
+      let list = getWorldCoachesSnapshot();
+      if (coachRankState.filter === 'EMPLOYED') list = list.filter(x => x.employed);
+      else if (coachRankState.filter === 'FREE') list = list.filter(x => !x.employed);
+
+      if (coachRankState.sort === 'REP') list.sort((a, b) => (b.reputation - a.reputation) || (b.hallScore - a.hallScore));
+      else if (coachRankState.sort === 'TITLES') list.sort((a, b) => (b.hallScore - a.hallScore) || (b.reputation - a.reputation));
+      else if (coachRankState.sort === 'COTY') list.sort((a, b) => (b.cotyScore - a.cotyScore) || (b.reputation - a.reputation));
+
+      html += `<div class="table-wrap"><table class="data-table">
         <thead><tr><th>#</th><th>Técnico</th><th>Clube</th><th>Estilo</th><th>Rep.</th><th>Maj</th><th>TS</th><th>T1</th><th>T2</th><th>Status</th></tr></thead>
         <tbody>`;
-    list.forEach((x, idx) => {
-      const clubCell = x.clubId
-        ? `<span class="clickable-team" onclick="openTeamModal('${x.clubId}')">${x.clubTag}</span>`
-        : `<span class="text-muted">LIVRE</span>`;
-      html += `<tr class="${x.isUser ? 'user-row' : ''}">
-        <td><strong>#${idx + 1}</strong></td>
-        <td>${getFlag(x.nat)} <strong>${x.name}</strong></td>
-        <td class="text-xs">${clubCell}</td>
-        <td><span class="badge badge-purple">${getCoachStyleObj(x.style).name}</span></td>
-        <td><strong class="text-blue">${x.reputation}</strong></td>
-        <td class="text-amber"><strong>${x.titles.major || 0}</strong></td>
-        <td>${x.titles.ts || 0}</td>
-        <td>${x.titles.t1 || 0}</td>
-        <td>${x.titles.t2 || 0}</td>
-        <td><span class="badge ${x.statusBadge}">${x.statusLabel}</span></td>
-      </tr>`;
-    });
-    html += `</tbody></table></div></div>`;
+      list.forEach((x, idx) => {
+        const clubCell = x.clubId
+          ? `<span class="clickable-team" onclick="openTeamModal('${x.clubId}')">${x.clubTag}</span>`
+          : `<span class="text-muted">LIVRE</span>`;
+        html += `<tr class="${x.isUser ? 'user-row' : ''}">
+          <td><strong>#${idx + 1}</strong></td>
+          <td>${getFlag(x.nat)} <strong>${x.name}</strong></td>
+          <td class="text-xs">${clubCell}</td>
+          <td><span class="badge badge-purple">${getCoachStyleObj(x.style).name}</span></td>
+          <td><strong class="text-blue">${x.reputation}</strong></td>
+          <td class="text-amber"><strong>${x.titles.major || 0}</strong></td>
+          <td>${x.titles.ts || 0}</td>
+          <td>${x.titles.t1 || 0}</td>
+          <td>${x.titles.t2 || 0}</td>
+          <td><span class="badge ${x.statusBadge}">${x.statusLabel}</span></td>
+        </tr>`;
+      });
+      html += `</tbody></table></div>`;
+    }
+    html += `</div>`;
     el.innerHTML = html;
     return;
   }
@@ -6592,35 +6760,53 @@ function renderHistoryTab(el) {
     html += `</tbody></table></div></div>`;
   } else if (historySubTab === 'top20') {
     const hist20 = G.hltvTop20History || [];
-    const proj = computeHLTVTop20List();
-    html += `<div class="card">
-      <div class="flex-between mb-6"><h3>🌟 HLTV Top 20 — Corrida do Ano ${G.year} (Projeção)</h3><span class="badge badge-purple">Sem ${G.week}/52</span></div>
-      <p class="text-xs text-muted mb-8">Premia o melhor combinado de <strong>Rating 2.0, ADR, MVPs (peso por Tier) e Títulos</strong>. O ranking oficial é congelado e premiado ao final da Semana 52.</p>`;
-    if (!proj.length) {
-      html += `<p class="text-sm text-muted">Ainda não há mapas suficientes disputados no Ano ${G.year} para gerar a projeção.</p>`;
-    } else {
-      html += `<div class="table-wrap"><table class="data-table">
-        <thead><tr><th>#</th><th>Jogador</th><th>Pos.</th><th>Time</th><th>Rating</th><th>ADR</th><th>MVPs</th><th>Score</th></tr></thead>
-        <tbody>`;
-      proj.forEach(x => {
-        const isU = x.teamTag === G.org.tag;
-        html += `<tr class="${isU ? 'user-row' : ''}">
-          <td><strong>#${x.rank}</strong></td>
-          <td>${getFlag(x.nat)} <strong class="clickable-team" onclick="openPlayerModal('${x.id}')">${x.name}</strong></td>
-          <td><span class="badge badge-blue">${x.role === 'Entry Fragger' ? 'Entry' : x.role}</span></td>
-          <td class="text-xs text-muted">${x.teamTag}</td>
-          <td><strong class="text-green">${x.rating.toFixed(2)}</strong></td>
-          <td>${x.adr.toFixed(1)}</td>
-          <td class="${x.mvps > 0 ? 'text-amber' : 'text-muted'}">${x.mvps > 0 ? '🏅' + x.mvps : '—'}</td>
-          <td><strong>${x.score}</strong></td>
-        </tr>`;
-      });
-      html += `</tbody></table></div>`;
-    }
-    html += `</div>`;
+    const cHist = G.coachRankHistory || [];
+    const availableYears = Array.from(new Set([...hist20.map(x => x.year), ...cHist.map(x => x.year)])).sort((a, b) => b - a);
+    const selY = top20YearFilter || 'CURRENT';
 
-    if (hist20.length) {
-      hist20.slice().reverse().forEach(yrObj => {
+    html += `<div class="card">
+      <div class="flex-between mb-6 flex-wrap gap-6">
+        <h3>🌟 Arquivo de Temporadas — HLTV Top 20 & Técnicos</h3>
+        <span class="badge badge-purple">${selY === 'CURRENT' ? `Ano ${G.year} • Sem ${G.week}/52` : `Temporada Ano ${selY}`}</span>
+      </div>
+      <div class="flex gap-6 flex-wrap mb-8">
+        <select class="form-select" style="flex:1;padding:8px" onchange="setTop20YearFilter(this.value)">
+          <option value="CURRENT" ${selY==='CURRENT'?'selected':''}>🔥 Temporada Atual — Corrida Ano ${G.year} (Projeção)</option>
+          ${availableYears.map(y => `<option value="${y}" ${String(selY)===String(y)?'selected':''}>🏆 Temporada Oficial — Ano ${y}</option>`).join('')}
+        </select>
+      </div>
+      <p class="text-xs text-muted">Selecione qualquer ano encerrado para consultar a tabela completa do <strong>Top 20 HLTV</strong> e do <strong>Top 15 Ranking Mundial de Técnicos</strong> daquela temporada.</p>
+    </div>`;
+
+    if (selY === 'CURRENT') {
+      const proj = computeHLTVTop20List();
+      html += `<div class="card">
+        <div class="flex-between mb-6"><h3>🌟 HLTV Top 20 — Corrida do Ano ${G.year} (Projeção)</h3><span class="badge badge-purple">Sem ${G.week}/52</span></div>`;
+      if (!proj.length) {
+        html += `<p class="text-sm text-muted">Ainda não há mapas suficientes disputados no Ano ${G.year} para gerar a projeção.</p>`;
+      } else {
+        html += `<div class="table-wrap"><table class="data-table">
+          <thead><tr><th>#</th><th>Jogador</th><th>Pos.</th><th>Time</th><th>Rating</th><th>ADR</th><th>MVPs</th><th>Score</th></tr></thead>
+          <tbody>`;
+        proj.forEach(x => {
+          const isU = x.teamTag === G.org.tag;
+          html += `<tr class="${isU ? 'user-row' : ''}">
+            <td><strong>#${x.rank}</strong></td>
+            <td>${getFlag(x.nat)} <strong class="clickable-team" onclick="openPlayerModal('${x.id}')">${x.name}</strong></td>
+            <td><span class="badge badge-blue">${x.role === 'Entry Fragger' ? 'Entry' : x.role}</span></td>
+            <td class="text-xs text-muted">${x.teamTag}</td>
+            <td><strong class="text-green">${x.rating.toFixed(2)}</strong></td>
+            <td>${x.adr.toFixed(1)}</td>
+            <td class="${x.mvps > 0 ? 'text-amber' : 'text-muted'}">${x.mvps > 0 ? '🏅' + x.mvps : '—'}</td>
+            <td><strong>${x.score}</strong></td>
+          </tr>`;
+        });
+        html += `</tbody></table></div>`;
+      }
+      html += `</div>`;
+    } else {
+      const yrObj = hist20.find(h => String(h.year) === String(selY));
+      if (yrObj) {
         html += `<div class="card card-accent">
           <div class="flex-between mb-8"><h3>🏆 HLTV Top 20 Oficial — Ano ${yrObj.year}</h3><span class="badge badge-amber">Premiado</span></div>
           <div class="table-wrap"><table class="data-table">
@@ -6639,11 +6825,36 @@ function renderHistoryTab(el) {
           </tr>`;
         });
         html += `</tbody></table></div></div>`;
-      });
+      }
+
+      const cSnap = cHist.find(h => String(h.year) === String(selY));
+      if (cSnap && cSnap.list.length) {
+        html += `<div class="card card-accent">
+          <div class="flex-between mb-8"><h3>👔 Ranking Mundial de Técnicos (Top 15) — Ano ${cSnap.year}</h3><span class="badge badge-purple">Snapshot Oficial</span></div>
+          <div class="table-wrap"><table class="data-table">
+            <thead><tr><th>#</th><th>Técnico</th><th>Clube</th><th>Estilo</th><th>Rep.</th><th>Maj</th><th>TS</th><th>T1</th><th>T2</th><th>Pts Ano</th></tr></thead>
+            <tbody>`;
+        cSnap.list.forEach(x => {
+          html += `<tr class="${x.isUser ? 'user-row' : ''}">
+            <td><strong>#${x.rank}</strong></td>
+            <td>${getFlag(x.nat)} <strong>${x.name}</strong></td>
+            <td class="text-xs">${x.clubTag}</td>
+            <td><span class="badge badge-purple">${getCoachStyleObj(x.style).name}</span></td>
+            <td><strong class="text-blue">${x.reputation}</strong></td>
+            <td class="text-amber"><strong>${x.titles.major || 0}</strong></td>
+            <td>${x.titles.ts || 0}</td>
+            <td>${x.titles.t1 || 0}</td>
+            <td>${x.titles.t2 || 0}</td>
+            <td><strong class="text-amber">${x.cotyScore || 0}</strong></td>
+          </tr>`;
+        });
+        html += `</tbody></table></div></div>`;
+      }
     }
+
     if (G.coachAwardsHistory && G.coachAwardsHistory.length) {
-      html += `<div class="card card-accent">
-        <div class="flex-between mb-8"><h3>👔 Prêmio Oficial: Técnico do Ano</h3><span class="badge badge-purple">Hall dos Técnicos</span></div>
+      html += `<div class="card">
+        <div class="flex-between mb-8"><h3>👔 Hall dos Vencedores: Técnico do Ano</h3><span class="badge badge-purple">${G.coachAwardsHistory.length} edição(ões)</span></div>
         <div class="table-wrap"><table class="data-table">
           <thead><tr><th>Ano</th><th>Técnico Vencedor</th><th>Clube</th><th>Estilo</th><th>Score</th></tr></thead>
           <tbody>`;
@@ -6722,6 +6933,7 @@ function renderHistoryTab(el) {
 }
 function setChartsSubTab(s) { chartsSubTab = s; renderCurrentTab(); }
 function setHistorySubTab(s) { historySubTab = s; renderCurrentTab(); }
+function setTop20YearFilter(y) { top20YearFilter = y; renderCurrentTab(); }
 
 /* =========================================================
    17. MATCH SIMULATOR (MR12 + VETO + MAP RESET + XP)
@@ -6851,6 +7063,7 @@ function renderLiveArenaUI(el) {
         <span class="badge ${isCT ? 'badge-blue' : 'badge-amber'}">LADO: ${ms.userSide}</span>
         <span class="badge badge-purple">${curMap} (${meta.label})</span>
         ${ms.isPlayoffStage ? '<span class="badge badge-amber">🏟️ PALCO PLAYOFFS</span>' : ''}
+        ${(() => { const as = getAntiStratInfo(ms.opp.id, curMap); return as.active ? `<span class="badge badge-red" title="Rivais do Top 12 estudam suas demos por liderar com +${as.lead} pts">🎯 ANTI-STRAT (-${as.penalty})</span>` : ''; })()}
         ${isOT ? '<span class="badge badge-red">OVERTIME MR3</span>' : ''}
         ${isMP ? '<span class="badge badge-amber">MATCH POINT</span>' : ''}
       </div>
@@ -6977,21 +7190,26 @@ function simulateSingleRound() {
   const userMapPower = effPowers.reduce((s, v) => s + v, 0) / 5;
   const oppMapPower = ms.opp.players.reduce((s, p, idx) => s + getPlayerMapPower(p, curMap, idx, ms.oppDayForm[p.id] ? ms.oppDayForm[p.id].mod : 0), 0) / 5;
 
-  // 2. Proficiência no Mapa & Identidade CT/TR
+  // 2. Proficiência no Mapa & Identidade CT/TR (Simetria Completa IA)
+  ensureAISymmetryState(ms.opp);
   const mapBonus = ((G.mapPool[curMap] || 50) - 55) * 0.10;
-  const oppMapBonus = ms.opp.strongMaps.includes(curMap) ? 2.2 : 0;
+  const oppMapProf = (ms.opp.mapPool && ms.opp.mapPool[curMap] !== undefined) ? ms.opp.mapPool[curMap] : (ms.opp.strongMaps.includes(curMap) ? 77 : 55);
+  const oppMapBonus = (oppMapProf - 55) * 0.10;
   const sideBias = ms.userSide === 'CT' ? meta.ctBias : -meta.ctBias;
 
-  // 3. Moral & Stamina
+  // 3. Moral & Stamina (Simetria Completa IA)
   const avgMorale = G.starters.reduce((s, p) => s + p.morale, 0) / 5;
   const moraleMod = ((avgMorale - 50) / 50) * 2.5;
+  const oppMoraleMod = (((ms.opp.morale || 72) - 50) / 50) * 2.5;
   const avgStam = G.starters.reduce((s, p) => s + p.stamina, 0) / 5;
   const latePenalty = ms.round >= 19 && avgStam < 70 ? 1.35 : 1.0;
   const stamMod = avgStam < 75 ? -((75 - avgStam) * 0.11 * latePenalty) : 0;
 
-  // 4. Química (Matriz de 10 Pares)
+  // 4. Química (Matriz de 10 Pares vs Química Dinâmica da IA)
   const chem = getUserChemistry();
   const chemMod = chem < 70 ? -((70 - chem) * 0.09) : ((chem - 70) * 0.05);
+  const oppChem = ms.opp.chem || 75;
+  const oppChemMod = oppChem < 70 ? -((70 - oppChem) * 0.09) : ((oppChem - 70) * 0.05);
 
   // 5. Noção (gs) -> Adaptação Tática (peso extra no IGL) & Proteção contra Eco Win
   const userAvgGs = G.starters.reduce((s, p) => s + p.gs, 0) / 5;
@@ -7014,13 +7232,18 @@ function simulateSingleRound() {
     });
   }
 
-  // 7. Halftime 1-Click Adjustment
+  // 7. Halftime 1-Click Adjustment (Usuário + Simetria de Halftime para a IA)
   let htBonus = 0;
+  let oppHtBonus = 0;
   let kFactor = 14.5;
   if (ms.round >= 13) {
     if (ms.htPlan === 'timeout' && ms.userScore <= ms.oppScore) htBonus += (hasManagerStyle('tactical') ? 3.7 : 2.2);
     else if (ms.htPlan === 'star') htBonus += (Math.max(...effPowers) - userMapPower) * 0.28;
     else if (ms.htPlan === 'chaos') kFactor = 18.5;
+
+    if (ms.oppScore <= ms.userScore) {
+      oppHtBonus = (ms.opp.coach && ms.opp.coach.style === 'tactical') ? 3.2 : 2.2;
+    }
   }
 
   // 8. Economia Calibrada + Proteção de Noção contra Eco Win
@@ -7030,10 +7253,12 @@ function simulateSingleRound() {
   if (!isPistol && ms.userMoney >= 4000 && ms.oppMoney < 2100) antiEcoMod += (userAvgGs - 60) * 0.04;
   if (!isPistol && ms.oppMoney >= 4000 && ms.userMoney < 2100) antiEcoMod -= (oppAvgGs - 60) * 0.04;
 
-  // 9. Probabilidade Logística Final
+  // 9. Probabilidade Logística Final (com Simetria IA + Anti-Strat contra o #1)
   const powerDiff = (userMapPower - oppMapPower) * (isPistol ? 0.45 : 1.0);
   const coachTacBonus = (hasManagerStyle('tactical') && ['Inferno', 'Nuke', 'Overpass'].includes(curMap)) ? 2.5 : 0;
-  const delta = powerDiff + (mapBonus - oppMapBonus) + sideBias + moraleMod + stamMod + chemMod + stageMod + clutchMod + htBonus + coachTacBonus + (uBuy - oBuy) + (uAdapt - oAdapt) + antiEcoMod;
+  const oppCoachTacBonus = (ms.opp.coach && ms.opp.coach.style === 'tactical' && ['Inferno', 'Nuke', 'Overpass'].includes(curMap)) ? 2.0 : 0;
+  const antiStrat = getAntiStratInfo(ms.opp.id, curMap);
+  const delta = powerDiff + (mapBonus - oppMapBonus) + sideBias + (moraleMod - oppMoraleMod) + stamMod + (chemMod - oppChemMod) + stageMod + clutchMod + (htBonus - oppHtBonus) + (coachTacBonus - oppCoachTacBonus) + (uBuy - oBuy) + (uAdapt - oAdapt) + antiEcoMod - antiStrat.penalty;
   const rawProb = 1 / (1 + Math.exp(-delta / kFactor));
   const winProb = isPistol ? clamp(rawProb, 0.30, 0.70) : clamp(rawProb, 0.24, 0.76);
   let userWon = Math.random() < winProb;
@@ -7320,6 +7545,7 @@ function finishSeries() {
       G.rmrQualifiedIds = Array.from(new Set(qList));
     }
     const mvp = electTournamentMVP(t.tourneyStats, champTag, semiTags, t.tier);
+    checkSuperteamEgoConflict(t.tourneyStats, t.name);
     G.globalHistory.push({
       id: 'hist_' + aw + '_' + t.id,
       year: G.year, week: G.week, absWeek: aw, event: t.name, tier: t.tier, prize: t.prize,
