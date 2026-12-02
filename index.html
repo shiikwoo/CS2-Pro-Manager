@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>CS2 Pro Manager v41</title>
+<title>CS2 Pro Manager v42</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -617,8 +617,26 @@ details.save-adv summary { cursor: pointer; font-size: 0.78rem; color: var(--mut
 
 
 /* v41 Team Logos & Player Portraits (Real Photos + Newgen Facepack + Procedural SVG Fallback) */
-.team-logo-wrap { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; vertical-align: middle; }
-.team-logo-img { object-fit: contain; display: block; filter: drop-shadow(0 2px 4px rgba(0,0,0,0.45)); }
+.team-logo-wrap {
+  display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; vertical-align: middle;
+  border-radius: 999px;
+  background: radial-gradient(circle, rgba(255,255,255,0.13) 0%, rgba(255,255,255,0.03) 65%, transparent 100%);
+}
+.team-logo-img {
+  object-fit: contain; display: block;
+  filter: drop-shadow(0 0 1.4px rgba(255,255,255,0.85)) drop-shadow(0 2px 5px rgba(0,0,0,0.65));
+}
+.game-hero-logo-wrap {
+  width: 120px; height: 120px; margin: 0 auto 6px;
+  border-radius: 18px; overflow: hidden;
+  display: flex; align-items: center; justify-content: center;
+  background: radial-gradient(circle at center, rgba(56,189,248,0.16), rgba(13,18,29,0.85));
+  border: 1.5px solid rgba(255,255,255,0.16);
+  box-shadow: 0 8px 24px rgba(0,0,0,0.45);
+}
+.game-hero-logo-img {
+  width: 100%; height: 100%; object-fit: cover; display: block;
+}
 .player-avatar-wrap {
   display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
   border-radius: 11px; overflow: hidden; background: linear-gradient(145deg, #162033, #0b101b);
@@ -653,7 +671,11 @@ details.save-adv summary { cursor: pointer; font-size: 0.78rem; color: var(--mut
 <!-- SETUP SCREEN -->
 <div id="setup-screen">
   <div class="setup-hero">
-    <div id="setup-shield-preview" class="flex-center"></div>
+    <div class="game-hero-logo-wrap">
+      <img class="game-hero-logo-img" src="assets/game-logo.png" alt="CS2 Pro Manager"
+        onerror="this.style.display='none';if(this.nextElementSibling)this.nextElementSibling.style.display='flex';">
+      <span style="display:none;width:100%;height:100%;align-items:center;justify-content:center"><svg width="76" height="76" viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg"><path d="M32 4 L56 14 V32 C56 47 45 56 32 61 C19 56 8 47 8 32 V14 Z" fill="#111827" stroke="#38bdf8" stroke-width="3.5"/><circle cx="32" cy="27" r="10" fill="none" stroke="#f59e0b" stroke-width="2.2"/><line x1="18" y1="27" x2="25" y2="27" stroke="#f59e0b" stroke-width="2"/><line x1="39" y1="27" x2="46" y2="27" stroke="#f59e0b" stroke-width="2"/><line x1="32" y1="13" x2="32" y2="20" stroke="#f59e0b" stroke-width="2"/><line x1="32" y1="34" x2="32" y2="41" stroke="#f59e0b" stroke-width="2"/><text x="32" y="52" text-anchor="middle" fill="#ffffff" font-family="sans-serif" font-weight="900" font-size="11">CS2</text></svg></span>
+    </div>
     <h1>CS2 PRO MANAGER</h1>
     <p class="text-muted text-sm mt-8">Economia Realista • Escalada Tier 2 → Tier S • Ranking 52 Semanas</p>
   </div>
@@ -842,7 +864,7 @@ const SafeStorage = (() => {
     remove(k) { try { window.localStorage.removeItem(k); } catch (e) { delete mem[k]; } }
   };
 })();
-const SAVE_KEY = 'cs2_pro_manager_save_v41';
+const SAVE_KEY = 'cs2_pro_manager_save_v42';
 
 /* =========================================================
    2. CONSTANTS & 2026 PRO DATABASE (CLEAR TIER GAP)
@@ -4980,7 +5002,7 @@ function handleSaveFileUpload(ev) {
    ========================================================= */
 function saveGame() { if (!G) return; try { SafeStorage.set(SAVE_KEY, JSON.stringify(G)); } catch (e) {} }
 function loadGame() {
-  const raw = SafeStorage.get(SAVE_KEY) || SafeStorage.get('cs2_pro_manager_save_v40') || SafeStorage.get('cs2_pro_manager_save_v39') || SafeStorage.get('cs2_pro_manager_save_v38') || SafeStorage.get('cs2_pro_manager_save_v37') || SafeStorage.get('cs2_pro_manager_save_v36') || SafeStorage.get('cs2_pro_manager_save_v35') || SafeStorage.get('cs2_pro_manager_save_v34') || SafeStorage.get('cs2_pro_manager_save_v33') || SafeStorage.get('cs2_pro_manager_save_v32') || SafeStorage.get('cs2_pro_manager_save_v31') || SafeStorage.get('cs2_pro_manager_save_v30') || SafeStorage.get('cs2_pro_manager_save_v29') || SafeStorage.get('cs2_pro_manager_save_v28') || SafeStorage.get('cs2_pro_manager_save_v27') || SafeStorage.get('cs2_pro_manager_save_v26') || SafeStorage.get('cs2_pro_manager_save_v25') || SafeStorage.get('cs2_pro_manager_save_v24') || SafeStorage.get('cs2_pro_manager_save_v23') || SafeStorage.get('cs2_pro_manager_save_v22') || SafeStorage.get('cs2_pro_manager_save_v21') || SafeStorage.get('cs2_pro_manager_save_v20') || SafeStorage.get('cs2_pro_manager_save_v19') || SafeStorage.get('cs2_pro_manager_save_v18') || SafeStorage.get('cs2_pro_manager_save_v17') || SafeStorage.get('cs2_pro_manager_save_v16') || SafeStorage.get('cs2_pro_manager_save_v15') || SafeStorage.get('cs2_pro_manager_save_v14') || SafeStorage.get('cs2_pro_manager_save_v13') || SafeStorage.get('cs2_pro_manager_save_v12') || SafeStorage.get('cs2_pro_manager_save_v11') || SafeStorage.get('cs2_pro_manager_save_v10') || SafeStorage.get('cs2_pro_manager_save_v9') || SafeStorage.get('cs2_pro_manager_save_v8') || SafeStorage.get('cs2_pro_manager_save_v7') || SafeStorage.get('cs2_pro_manager_save_v6') || SafeStorage.get('cs2_pro_manager_save_v5') || SafeStorage.get('cs2_pro_manager_save_v4');
+  const raw = SafeStorage.get(SAVE_KEY) || SafeStorage.get('cs2_pro_manager_save_v41') || SafeStorage.get('cs2_pro_manager_save_v40') || SafeStorage.get('cs2_pro_manager_save_v39') || SafeStorage.get('cs2_pro_manager_save_v38') || SafeStorage.get('cs2_pro_manager_save_v37') || SafeStorage.get('cs2_pro_manager_save_v36') || SafeStorage.get('cs2_pro_manager_save_v35') || SafeStorage.get('cs2_pro_manager_save_v34') || SafeStorage.get('cs2_pro_manager_save_v33') || SafeStorage.get('cs2_pro_manager_save_v32') || SafeStorage.get('cs2_pro_manager_save_v31') || SafeStorage.get('cs2_pro_manager_save_v30') || SafeStorage.get('cs2_pro_manager_save_v29') || SafeStorage.get('cs2_pro_manager_save_v28') || SafeStorage.get('cs2_pro_manager_save_v27') || SafeStorage.get('cs2_pro_manager_save_v26') || SafeStorage.get('cs2_pro_manager_save_v25') || SafeStorage.get('cs2_pro_manager_save_v24') || SafeStorage.get('cs2_pro_manager_save_v23') || SafeStorage.get('cs2_pro_manager_save_v22') || SafeStorage.get('cs2_pro_manager_save_v21') || SafeStorage.get('cs2_pro_manager_save_v20') || SafeStorage.get('cs2_pro_manager_save_v19') || SafeStorage.get('cs2_pro_manager_save_v18') || SafeStorage.get('cs2_pro_manager_save_v17') || SafeStorage.get('cs2_pro_manager_save_v16') || SafeStorage.get('cs2_pro_manager_save_v15') || SafeStorage.get('cs2_pro_manager_save_v14') || SafeStorage.get('cs2_pro_manager_save_v13') || SafeStorage.get('cs2_pro_manager_save_v12') || SafeStorage.get('cs2_pro_manager_save_v11') || SafeStorage.get('cs2_pro_manager_save_v10') || SafeStorage.get('cs2_pro_manager_save_v9') || SafeStorage.get('cs2_pro_manager_save_v8') || SafeStorage.get('cs2_pro_manager_save_v7') || SafeStorage.get('cs2_pro_manager_save_v6') || SafeStorage.get('cs2_pro_manager_save_v5') || SafeStorage.get('cs2_pro_manager_save_v4');
   if (!raw) return false;
   try {
     const parsed = JSON.parse(raw);
@@ -7926,10 +7948,8 @@ function updateSetupShield() {
     const tag = (document.getElementById('inp-start-club') && document.getElementById('inp-start-club').value) || 'COACH';
     const col = getClubColorFromTag(tag);
     applyAccentColor(col);
-    document.getElementById('setup-shield-preview').innerHTML = renderTeamLogo(tag, col.hex, 64);
   } else {
     applyAccentColor(setupConfig.color);
-    document.getElementById('setup-shield-preview').innerHTML = renderTeamLogo(document.getElementById('inp-org-tag').value || 'NOVA', setupConfig.color.hex, 64);
   }
 }
 
