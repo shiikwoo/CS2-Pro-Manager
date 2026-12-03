@@ -1,7 +1,9 @@
+import gzip
 import json
 import os
 import re
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 
@@ -15,9 +17,9 @@ PS_HEADERS = {
     "User-Agent": "CS2-Pro-Manager/1.0",
 }
 LP_HEADERS = {
-    "User-Agent": "CS2ProManagerAssetFetcher/1.0 (https://github.com/shiikwoo/CS2-Pro-Manager)",
+    "User-Agent": "CS2ProManagerAssetFetcher/1.1 (https://github.com/shiikwoo/CS2-Pro-Manager)",
     "Accept": "application/json",
-    "Accept-Encoding": "identity",
+    "Accept-Encoding": "gzip",
 }
 LOGOS_DIR = "assets/logos"
 PLAYERS_DIR = "assets/players"
@@ -56,23 +58,31 @@ def parse_index_html(path="index.html"):
     return teams, sorted(players, key=lambda x: x.lower())
 
 
-def get_json(url: str, headers: dict):
+def get_json(url: str, headers: dict, log_err: bool = False):
     req = urllib.request.Request(url, headers=headers)
     try:
         with urllib.request.urlopen(req, timeout=20) as resp:
-            if resp.status == 200:
-                return json.loads(resp.read().decode("utf-8"))
-    except Exception:
-        pass
+            raw = resp.read()
+            if resp.headers.get("Content-Encoding", "").lower() == "gzip":
+                raw = gzip.decompress(raw)
+            return json.loads(raw.decode("utf-8"))
+    except urllib.error.HTTPError as e:
+        if log_err:
+            print(f"  [HTTP {e.code}] {url[:90]}")
+    except Exception as e:
+        if log_err:
+            print(f"  [ERR] {e}")
     return None
 
 
 def download_image(url: str, dest: str, headers: dict = None) -> bool:
-    hdrs = headers or {"User-Agent": "CS2ProManagerAssetFetcher/1.0"}
+    hdrs = headers or {"User-Agent": "CS2ProManagerAssetFetcher/1.1"}
     req = urllib.request.Request(url, headers=hdrs)
     try:
         with urllib.request.urlopen(req, timeout=20) as resp:
             content = resp.read()
+            if resp.headers.get("Content-Encoding", "").lower() == "gzip":
+                content = gzip.decompress(content)
             if resp.status == 200 and len(content) > 500:
                 with open(dest, "wb") as f:
                     f.write(content)
@@ -121,40 +131,72 @@ def fetch_player_pandascore(nick: str, dest: str) -> bool:
     return False
 
 
-def liquipedia_page_image(title: str):
+def lp_get_image_from_title(title: str):
+    # 1. Lê o wikitexto da página para extrair |image=... da Infobox
     params = {
         "action": "query",
         "titles": title,
         "redirects": 1,
-        "prop": "pageimages",
-        "piprop": "original|thumbnail",
-        "pithumbsize": 500,
+        "prop": "revisions",
+        "rvprop": "content",
+        "rvslots": "main",
         "format": "json",
     }
     url = "https://liquipedia.net/counterstrike/api.php?" + urllib.parse.urlencode(params)
-    data = get_json(url, LP_HEADERS)
+    data = get_json(url, LP_HEADERS, log_err=True)
     time.sleep(2.1)
     if not data:
         return None
+
     pages = data.get("query", {}).get("pages", {})
+    wikitext = ""
     for pid, page in pages.items():
         if str(pid) == "-1":
             continue
-        if "original" in page and page["original"].get("source"):
-            return page["original"]["source"]
-        if "thumbnail" in page and page["thumbnail"].get("source"):
-            return page["thumbnail"]["source"]
+        revs = page.get("revisions") or []
+        if revs:
+            wikitext = revs[0].get("slots", {}).get("main", {}).get("*", "") or revs[0].get("*", "")
+            break
+
+    if not wikitext:
+        return None
+
+    m = re.search(r"\|\s*image\s*=\s*([^\n|\}<]+)", wikitext, re.IGNORECASE)
+    if not m:
+        return None
+    img_file = m.group(1).strip()
+    if not img_file or img_file.lower().startswith("playerimageplaceholder"):
+        return None
+
+    # 2. Resolve a URL direta da imagem via imageinfo
+    img_title = img_file if img_file.lower().startswith("file:") else f"File:{img_file}"
+    info_params = {
+        "action": "query",
+        "titles": img_title,
+        "prop": "imageinfo",
+        "iiprop": "url",
+        "format": "json",
+    }
+    info_url = "https://liquipedia.net/counterstrike/api.php?" + urllib.parse.urlencode(info_params)
+    info_data = get_json(info_url, LP_HEADERS, log_err=True)
+    time.sleep(2.1)
+    if not info_data:
+        return None
+
+    for pid, page in info_data.get("query", {}).get("pages", {}).items():
+        ii = page.get("imageinfo") or []
+        if ii and ii[0].get("url"):
+            return ii[0]["url"]
     return None
 
 
 def fetch_player_liquipedia(nick: str, dest: str) -> bool:
-    # 1. Tenta pelo título direto (com redirects)
-    img_url = liquipedia_page_image(nick)
+    img_url = lp_get_image_from_title(nick)
     if img_url and download_image(img_url, dest, LP_HEADERS):
         print(f"  [OK LP] {nick} -> {os.path.basename(dest)}")
         return True
 
-    # 2. Se não encontrou direto, pesquisa o título exato na Liquipedia
+    # Fallback: pesquisa o título exato caso tenha capitalização diferente ou desambiguação
     search_url = "https://liquipedia.net/counterstrike/api.php?" + urllib.parse.urlencode({
         "action": "query",
         "list": "search",
@@ -162,22 +204,20 @@ def fetch_player_liquipedia(nick: str, dest: str) -> bool:
         "srlimit": 5,
         "format": "json",
     })
-    sdata = get_json(search_url, LP_HEADERS)
+    sdata = get_json(search_url, LP_HEADERS, log_err=True)
     time.sleep(2.1)
     if not sdata:
         return False
 
     results = sdata.get("query", {}).get("search", [])
-    # Prioriza títulos que batam com o nick (ignorando maiúsculas/minúsculas)
     results.sort(key=lambda r: r.get("title", "").lower() != nick.lower())
     for r in results[:2]:
         title = r.get("title", "")
         if not title or "/" in title or ":" in title:
             continue
-        # Evita baixar foto de outra pessoa se o título não contiver o nick
         if nick.lower().rstrip("-") not in title.lower():
             continue
-        img_url = liquipedia_page_image(title)
+        img_url = lp_get_image_from_title(title)
         if img_url and download_image(img_url, dest, LP_HEADERS):
             print(f"  [OK LP-SEARCH] {nick} ({title}) -> {os.path.basename(dest)}")
             return True
