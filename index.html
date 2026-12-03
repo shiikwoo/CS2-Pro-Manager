@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>CS2 Pro Manager v43</title>
+<title>CS2 Pro Manager v44</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -864,7 +864,7 @@ const SafeStorage = (() => {
     remove(k) { try { window.localStorage.removeItem(k); } catch (e) { delete mem[k]; } }
   };
 })();
-const SAVE_KEY = 'cs2_pro_manager_save_v43';
+const SAVE_KEY = 'cs2_pro_manager_save_v44';
 
 /* =========================================================
    2. CONSTANTS & 2026 PRO DATABASE (CLEAR TIER GAP)
@@ -907,49 +907,78 @@ const FLAG_MAP = {
 
 // Clear skill gap: Tier S (83-97), Tier 1 (70-84), Tier 2 (50-60)
 const REAL_TEAMS_DATA = [
-  { name:'Team Vitality', tag:'VIT', tier:'TS', pts:960, cash:950000, p:[['apEX','FR',33,83],['ZywOo','FR',25,96],['flameZ','IL',23,89],['ropz','EE',26,93],['mezii','GB',27,85]] },
-  { name:'Team Spirit', tag:'SPR', tier:'TS', pts:940, cash:900000, p:[['chopper','RU',29,82],['sh1ro','RU',25,92],['donk','RU',19,97],['zont1x','UA',21,87],['magixx','RU',23,84]] },
-  { name:'MOUZ', tag:'MOUZ', tier:'TS', pts:895, cash:780000, p:[['Brollan','SE',24,85],['torzsi','HU',24,89],['xertioN','IL',22,90],['Spinx','IL',25,90],['Jimpphat','FI',20,89]] },
-  { name:'Team Falcons', tag:'FLC', tier:'TS', pts:875, cash:1200000, p:[['kyxsan','MK',25,83],['m0NESY','RU',21,95],['NiKo','BA',29,94],['TeSeS','DK',25,86],['Magisk','DK',28,85]] },
-  { name:'NAVI', tag:'NAVI', tier:'TS', pts:855, cash:820000, p:[['Aleksib','FI',29,84],['w0nderful','UA',21,88],['jL','LT',26,88],['b1t','UA',23,90],['iM','RO',26,87]] },
-  { name:'The MongolZ', tag:'MGLZ', tier:'TS', pts:825, cash:600000, p:[['bLitz','MN',25,85],['910','MN',24,88],['Senzu','MN',20,90],['Techno','MN',21,86],['mzinho','MN',19,85]] },
-  { name:'FURIA', tag:'FUR', tier:'TS', pts:805, cash:720000, p:[['FalleN','BR',35,82],['molodoy','KZ',21,89],['YEKINDAR','LV',26,87],['KSCERATO','BR',27,91],['yuurih','BR',26,86]] },
-  { name:'FaZe Clan', tag:'FAZE', tier:'TS', pts:785, cash:850000, p:[['karrigan','DK',36,81],['broky','LV',25,88],['EliGE','US',29,90],['frozen','SK',24,90],['rain','NO',32,84]] },
-  { name:'G2 Esports', tag:'G2', tier:'T1', pts:710, cash:800000, p:[['Snax','PL',33,74],['hades','PL',26,78],['malbsMd','GT',23,84],['HeavyGod','IL',23,81],['huNter-','BA',30,78]] },
-  { name:'Aurora / Eternal Fire', tag:'AUR', tier:'T1', pts:680, cash:520000, p:[['MAJ3R','TR',35,73],['woxic','TR',28,79],['XANTARES','TR',31,84],['Wicadia','TR',21,79],['jottAAA','TR',24,76]] },
-  { name:'Team Liquid', tag:'TL', tier:'T1', pts:650, cash:750000, p:[['siuhy','PL',24,78],['ultimate','PL',23,79],['NertZ','IL',27,82],['Twistzz','CA',26,82],['NAF','CA',28,79]] },
-  { name:'Astralis', tag:'AST', tier:'T1', pts:615, cash:650000, p:[['HooXi','DK',31,72],['device','DK',31,82],['jabbi','DK',23,78],['stavn','DK',24,78],['Staehr','DK',22,77]] },
-  { name:'Virtus.pro', tag:'VP', tier:'T1', pts:585, cash:680000, p:[['electroNic','RU',28,76],['ICY','KZ',21,78],['FL1T','RU',25,79],['fame','RU',23,78],['FL4MUS','RU',22,78]] },
-  { name:'paiN Gaming', tag:'PAIN', tier:'T1', pts:555, cash:420000, p:[['biguzera','BR',29,77],['nqz','BR',21,78],['snow','BR',19,77],['dav1deuS','CL',25,76],['dgt','UY',25,76]] },
-  { name:'3DMAX', tag:'3DM', tier:'T1', pts:525, cash:380000, p:[['Maka','FR',28,77],['Lucky','FR',28,75],['Graviti','FR',22,75],['Ex3rcice','FR',24,76],['bodyy','FR',29,74]] },
-  { name:'HEROIC', tag:'HERO', tier:'T1', pts:495, cash:460000, p:[['LNZ','SE',24,73],['SunPayus','ES',27,79],['tN1R','BY',25,79],['yxngstxr','SE',21,75],['xfl0ud','TR',23,75]] },
-  { name:'Complexity', tag:'COL', tier:'T1', pts:465, cash:480000, p:[['JT','ZA',27,73],['hallzerk','NO',26,77],['Grim','US',25,77],['cxzi','US',25,73],['nicx','US',21,73]] },
-  { name:'GamerLegion', tag:'GL', tier:'T1', pts:440, cash:360000, p:[['ztr','SE',23,73],['sl3nd','HU',21,76],['PR','CZ',19,77],['REZ','SE',28,77],['Tauson','DK',20,74]] },
-  { name:'MIBR', tag:'MIBR', tier:'T1', pts:415, cash:410000, p:[['exit','BR',30,73],['saffee','BR',31,74],['insani','BR',22,81],['Lucaozy','BR',24,77],['brnz4n','BR',22,74]] },
-  { name:'SAW', tag:'SAW', tier:'T1', pts:390, cash:310000, p:[['MUTiRiS','PT',33,73],['story','PT',24,77],['ag1l','PT',23,74],['cej0t','PL',19,74],['AZUWU','GB',20,73]] },
-  { name:'BIG', tag:'BIG', tier:'T1', pts:365, cash:390000, p:[['tabseN','DE',31,73],['hyped','DE',25,74],['JDC','DE',26,74],['Krimbo','DE',24,78],['kyuubii','DE',21,73]] },
-  // Tier 2 teams strictly in 50-60 OVR range
-  { name:'BetBoom', tag:'BB', tier:'T2', pts:240, cash:240000, p:[['Boombl4','RU',27,59],['zorte','RU',28,59],['Ax1Le','RU',24,60],['Magnojez','RU',21,59],['S1ren','RU',23,58]] },
-  { name:'B8', tag:'B8', tier:'T2', pts:225, cash:190000, p:[['npl','UA',21,59],['headtr1ck','UA',22,60],['alex666','UA',23,58],['esenthial','UA',20,57],['kensizor','UA',20,59]] },
-  { name:'M80', tag:'M80', tier:'T2', pts:210, cash:210000, p:[['s1n','DE',24,57],['slaxz-','DE',27,59],['Lake','US',22,60],['Swisher','US',27,58],['reck','US',22,57]] },
-  { name:'Wildcard', tag:'WC', tier:'T2', pts:198, cash:200000, p:[['stanislaw','CA',32,56],['phzy','SE',23,59],['Sonic','ZA',27,58],['JBa','US',21,58],['susp','SE',21,58]] },
-  { name:'Imperial', tag:'IMP', tier:'T2', pts:186, cash:220000, p:[['VINI','BR',27,58],['try','AR',22,60],['noway','BR',21,58],['decenty','BR',22,58],['chayJESUS','BR',24,56]] },
-  { name:'Legacy', tag:'LGC', tier:'T2', pts:174, cash:190000, p:[['lux','BR',24,59],['saadzin','BR',22,58],['dumau','BR',22,59],['latto','BR',23,58],['n1ssim','BR',24,57]] },
-  { name:'Nemiga', tag:'NEM', tier:'T2', pts:164, cash:160000, p:[['1eeR','BY',24,56],['khaN','KZ',22,57],['zweih','RU',18,60],['riskyb0b','RU',21,57],['Xant3r','RU',22,57]] },
-  { name:'Ninjas in Pyjamas', tag:'NIP', tier:'T2', pts:155, cash:300000, p:[['Snappi','DK',36,56],['r1nkle','UA',22,60],['sjuush','DK',27,58],['ewjerkz','PT',25,58],['arrozdoce','PT',24,57]] },
-  { name:'fnatic', tag:'FNC', tier:'T2', pts:146, cash:290000, p:[['fear','UA',25,57],['jambo','UA',22,59],['MATYS','SK',24,59],['blameF','DK',29,60],['KRIMZ','SE',32,56]] },
-  { name:'ENCE', tag:'ENCE', tier:'T2', pts:138, cash:240000, p:[['gla1ve','DK',31,56],['podi','FI',22,57],['xKacpersky','PL',19,60],['Neityu','FR',22,57],['sdy','UA',29,57]] },
-  { name:'Passion UA', tag:'PUA', tier:'T2', pts:130, cash:170000, p:[['Topa','UA',26,55],['Woro2k','UA',25,59],['Kvem','UA',24,57],['jackasmo','UA',19,57],['zeRRoFIX','UA',20,56]] },
-  { name:'9z Team', tag:'9Z', tier:'T2', pts:122, cash:180000, p:[['max','UY',26,56],['martinezSa','ES',25,58],['HUASOPEEK','CL',25,56],['adamS','ES',25,56],['buda','AR',23,55]] },
-  { name:'RED Canids', tag:'RED', tier:'T2', pts:114, cash:160000, p:[['coldzera','BR',31,55],['hen1','BR',31,57],['venomzera','BR',21,57],['felps','BR',29,56],['nython','BR',25,55]] },
-  { name:'Fluxo', tag:'FLX', tier:'T2', pts:106, cash:170000, p:[['arT','BR',30,55],['history','BR',22,57],['kye','BR',21,56],['piriajr','BR',23,56],['mlhzin','BR',19,55]] },
-  { name:'NRG', tag:'NRG', tier:'T2', pts:98, cash:230000, p:[['nitr0','US',31,55],['oSee','US',27,58],['HexT','CA',24,56],['Jeorge','US',22,56],['br0','DK',24,55]] },
-  { name:'OG', tag:'OG', tier:'T2', pts:90, cash:220000, p:[['Chr1zN','DK',20,56],['nicoodoz','DK',26,58],['spooke','SE',24,56],['Buzz','DK',23,55],['F1KU','PL',23,55]] },
-  { name:'Monte', tag:'MNT', tier:'T2', pts:82, cash:150000, p:[['hadesM','PL',24,55],['Gizmy','GB',21,56],['DemQQ','UA',25,56],['ryu','LT',21,55],['legoo','PL',20,54]] },
-  { name:'Lynn Vision', tag:'LVG', tier:'T2', pts:74, cash:140000, p:[['Westmelon','CN',26,54],['z4kr','CN',24,57],['Starry','CN',21,57],['EmiliaQAQ','CN',20,55],['C4LLM3SU3','CN',22,53]] },
-  { name:'Sangal', tag:'SNG', tier:'T2', pts:66, cash:135000, p:[['jottA','TR',23,54],['danistzz','RU',22,55],['yxng','SE',21,55],['SaMey','RU',21,56],['L00m1','RU',22,54]] },
-  { name:'Sharks', tag:'SHK', tier:'T2', pts:58, cash:130000, p:[['gafolo','BR',25,53],['doc','BR',20,54],['rdnzao','BR',21,55],['koala','BR',22,53],['peu','BR',22,52]] },
-  { name:'BESTIA', tag:'BST', tier:'T2', pts:50, cash:120000, p:[['Noktse','AR',31,52],['tomaszin','AR',21,54],['luchov','AR',24,54],['naz','AR',23,53],['cass1n','BR',21,51]] }
+  // TIER S (Top 8 — Dezembro 2026)
+  { name:'FURIA', tag:'FUR', tier:'TS', pts:970, cash:920000, p:[['FalleN','BR',35,84],['molodoy','KZ',21,92],['YEKINDAR','LV',27,89],['KSCERATO','BR',27,93],['yuurih','BR',27,88]], b:[['biguzera','BR',30,77,'IGL']] },
+  { name:'MOUZ', tag:'MOUZ', tier:'TS', pts:945, cash:850000, p:[['xertioN','IL',22,90],['torzsi','HU',24,91],['PR','CZ',20,89],['Spinx','IL',26,91],['xelex','HU',18,86]], b:[['Senzu','MN',20,84,'Entry Fragger']] },
+  { name:'Team Spirit', tag:'SPR', tier:'TS', pts:925, cash:950000, p:[['magixx','RU',23,84],['sh1ro','RU',25,93],['donk','RU',19,97],['tN1R','BY',25,88],['zont1x','UA',21,88]], b:[['chopper','RU',30,82,'IGL']] },
+  { name:'Team Vitality', tag:'VIT', tier:'TS', pts:905, cash:980000, p:[['apEX','FR',33,84],['ZywOo','FR',26,96],['flameZ','IL',23,90],['ropz','EE',26,93],['mezii','GB',28,86]], b:[['bodyy','FR',29,74,'Support']] },
+  { name:'Team Falcons', tag:'FLC', tier:'TS', pts:880, cash:1250000, p:[['karrigan','DK',36,83],['m0NESY','RU',21,95],['NiKo','BA',29,94],['kyousuke','RU',18,90],['TeSeS','DK',26,86]], b:[['kyxsan','MK',26,82,'IGL'],['Magisk','DK',28,83,'Support']] },
+  { name:'Aurora', tag:'AUR', tier:'TS', pts:845, cash:680000, p:[['MAJ3R','TR',35,82],['woxic','TR',28,87],['XANTARES','TR',31,91],['Wicadia','TR',21,87],['Jimpphat','FI',20,89]], b:[['jL','LT',27,84,'Entry Fragger']] },
+  { name:'BetBoom', tag:'BB', tier:'TS', pts:815, cash:560000, p:[['Boombl4','RU',27,82],['zorte','RU',28,85],['d1Ledez','RU',22,86],['Magnojez','RU',22,86],['S1ren','RU',24,84]], b:[['FL4MUS','RU',22,78,'Support']] },
+  { name:'NAVI', tag:'NAVI', tier:'TS', pts:795, cash:880000, p:[['Aleksib','FI',29,83],['w0nderful','UA',22,88],['makazze','XK',19,86],['b1t','UA',23,90],['iM','RO',27,86]], b:[['broky','LV',25,84,'AWPer']] },
+
+  // TIER 1 (Ranks #9–#21 — Dezembro 2026)
+  { name:'The MongolZ', tag:'MGLZ', tier:'T1', pts:735, cash:620000, p:[['bLitz','MN',25,80],['910','MN',24,82],['nin9','MN',25,77],['Techno','MN',21,80],['cobrazera','MN',20,78]], b:[['mzinho','MN',19,79,'Support']] },
+  { name:'Nemiga', tag:'NEM', tier:'T1', pts:700, cash:420000, p:[['1eeR','BY',25,75],['syph0','KZ',19,78],['Kair0N-','RU',22,80],['Xant3r','RU',23,79],['robo','RU',21,76]], b:[['ICY','KZ',21,77,'AWPer']] },
+  { name:'FUT Esports', tag:'FUT', tier:'T1', pts:670, cash:540000, p:[['krabeni','BG',21,75],['SunPayus','ES',28,81],['xfl0ud','TR',24,79],['dem0n','UA',19,79],['dziugss','LT',19,77]], b:[['hades','PL',26,77,'AWPer']] },
+  { name:'G2 Esports', tag:'G2', tier:'T1', pts:645, cash:840000, p:[['huNter-','BA',30,78],['r1nkle','UA',22,81],['MATYS','SK',24,80],['NertZ','IL',27,82],['HeavyGod','IL',24,81]], b:[['Snax','PL',33,74,'IGL']] },
+  { name:'PARIVISION', tag:'PV', tier:'T1', pts:615, cash:480000, p:[['Jame','RU',28,79],['xielo','RU',20,78],['zweih','RU',19,80],['FL1T','RU',25,81],['HObbit','KZ',32,77]], b:[['electroNic','RU',28,76,'IGL']] },
+  { name:'Legacy', tag:'LGC', tier:'T1', pts:585, cash:390000, p:[['arT','BR',30,75],['try','AR',22,80],['dumau','BR',23,79],['latto','BR',23,79],['ksloks','BR',20,76]], b:[['snow','BR',19,76,'Entry Fragger']] },
+  { name:'1win', tag:'1WIN', tier:'T1', pts:555, cash:450000, p:[['nafany','RU',25,74],['ArtFr0st','RU',25,78],['Ax1Le','RU',24,80],['fame','RU',23,79],['belchonokk','RU',22,76]], b:[['Ex3rcice','FR',24,75,'Lurker']] },
+  { name:'Team Liquid', tag:'TL', tier:'T1', pts:530, cash:760000, p:[['JT','ZA',27,75],['jorko','BG',20,77],['EliGE','US',29,82],['malbsMd','GT',24,83],['NAF','CA',29,79]], b:[['ultimate','PL',23,78,'AWPer'],['Grim','US',26,76,'Entry Fragger']] },
+  { name:'MIBR', tag:'MIBR', tier:'T1', pts:500, cash:440000, p:[['LNZ','SE',24,75],['nqz','BR',21,79],['insani','BR',22,82],['venomzera','BR',22,77],['tomaszin','AR',22,76]], b:[['Lucaozy','BR',25,76,'Lurker'],['exit','BR',30,73,'IGL']] },
+  { name:'Ninjas in Pyjamas', tag:'NIP', tier:'T1', pts:470, cash:520000, p:[['sjuush','DK',27,76],['adamb','SE',22,76],['xKacpersky','PL',19,79],['stavn','DK',24,79],['Krimbo','DE',24,79]], b:[['jabbi','DK',23,77,'Entry Fragger']] },
+  { name:'Eternal Fire', tag:'EF', tier:'T1', pts:440, cash:380000, p:[['MisteM','ZA',25,73],['regali','RO',24,78],['Soulfly','TR',21,76],['Kvem','UA',25,77],['jottAAA','TR',24,77]], b:[['yxngstxr','SE',22,74,'Lurker']] },
+  { name:'9z Team', tag:'9Z', tier:'T1', pts:415, cash:340000, p:[['max','UY',27,74],['dav1deuS','CL',25,76],['HUASOPEEK','CL',25,76],['dgt','UY',25,78],['luchov','AR',24,75]], b:[['saffee','BR',31,73,'AWPer']] },
+  { name:'Astralis', tag:'AST', tier:'T1', pts:385, cash:650000, p:[['siuhy','PL',24,78],['phzy','SE',24,77],['anlelele','DK',19,75],['Staehr','DK',22,78],['ryu','LT',21,75]], b:[['HooXi','DK',31,72,'IGL']] },
+
+  // TIER 2 (Ranks #22–#42 — Dezembro 2026, estritamente 51–60 OVR)
+  { name:'FaZe Clan', tag:'FAZE', tier:'T2', pts:265, cash:680000, p:[['jboen','DK',20,57],['Twistzz','CA',27,60],['jcobbb','PL',22,59],['frozen','SK',24,60],['Neityu','FR',22,58]], b:[['sl3nd','HU',21,59,'AWPer']] },
+  { name:'M80', tag:'M80', tier:'T2', pts:250, cash:240000, p:[['s1n','DE',24,58],['slaxz-','DE',27,59],['Lake','US',22,60],['Swisher','US',27,58],['reck','US',22,57]], b:[['hallzerk','NO',26,59,'AWPer']] },
+  { name:'100 Thieves', tag:'100T', tier:'T2', pts:238, cash:520000, p:[['rain','NO',32,59],['device','DK',31,60],['sirah','DK',20,58],['poiii','SE',19,59],['Gizmy','GB',22,57]], b:[['ztr','SE',23,58,'IGL']] },
+  { name:'fnatic', tag:'FNC', tier:'T2', pts:225, cash:310000, p:[['fear','UA',25,57],['jambo','UA',22,60],['jackasmo','UA',19,58],['cairne','UA',21,58],['mazay','UA',20,56]], b:[['story','PT',24,59,'AWPer']] },
+  { name:'HEROIC', tag:'HERO', tier:'T2', pts:212, cash:380000, p:[['Brollan','SE',24,60],['susp','SE',22,58],['nilo','SE',21,60],['ag1l','PT',23,57],['AZUWU','GB',21,57]], b:[['cej0t','PL',19,58,'Lurker']] },
+  { name:'B8', tag:'B8', tier:'T2', pts:200, cash:210000, p:[['npl','UA',21,59],['headtr1ck','UA',22,60],['alex666','UA',23,58],['kensizor','UA',20,59],['esenthial','UA',21,57]], b:[['MUTiRiS','PT',33,57,'IGL']] },
+  { name:'FlyQuest', tag:'FQ', tier:'T2', pts:188, cash:260000, p:[['INS','AU',28,57],['alistair','AU',28,58],['jks','AU',30,60],['Vexite','AU',22,58],['Liazz','AU',29,56]], b:[['cxzi','US',26,57,'Lurker']] },
+  { name:'HOTU', tag:'HOTU', tier:'T2', pts:176, cash:170000, p:[['n0rb3r7','RU',25,59],['mizu','RU',21,58],['kade0','KZ',23,58],['frontales','RU',21,57],['dwushka','RU',20,56]], b:[['nicx','US',21,56,'Support']] },
+  { name:'GamerLegion', tag:'GL', tier:'T2', pts:164, cash:320000, p:[['REZ','SE',28,60],['hyped','DE',25,58],['shalfey','RU',24,58],['Tauson','DK',20,57],['kyuubii','DE',21,56]], b:[['brnz4n','BR',23,57,'Support']] },
+  { name:'BIG', tag:'BIG', tier:'T2', pts:154, cash:360000, p:[['tabseN','DE',31,58],['gr1ks','BY',21,59],['JDC','DE',26,58],['blameF','DK',29,60],['faveN','DE',26,57]], b:[['sdy','UA',29,57,'Support']] },
+  { name:'magic', tag:'MGC', tier:'T2', pts:144, cash:150000, p:[['masval','RU',21,56],['lattykk','RU',21,58],['sfade8','RU',20,57],['riskyb0b','RU',21,56],['khaN','KZ',22,56]], b:[['podi','FI',22,56,'AWPer']] },
+  { name:'TYLOO', tag:'TYL', tier:'T2', pts:134, cash:240000, p:[['Mercury','CN',25,56],['Jee','CN',22,59],['JamYoung','CN',25,60],['Moseyuh','CN',21,57],['Attacker','CN',29,56]], b:[['ewjerkz','PT',25,57,'Lurker']] },
+  { name:'Luminosity', tag:'LG', tier:'T2', pts:124, cash:220000, p:[['lux','BR',24,58],['afro','FR',27,58],['Rainwaker','BG',25,58],['arrozdoce','PT',24,57],['n1ssim','BR',24,56]], b:[['saadzin','BR',22,57,'AWPer']] },
+  { name:'Lynn Vision', tag:'LVG', tier:'T2', pts:114, cash:160000, p:[['Westmelon','CN',26,55],['z4kr','CN',24,58],['Starry','CN',21,58],['EmiliaQAQ','CN',20,56],['C4LLM3SU3','CN',22,54]], b:[['nicoodoz','DK',26,57,'AWPer']] },
+  { name:'Virtus.pro', tag:'VP', tier:'T2', pts:105, cash:480000, p:[['mir','RU',30,58],['b1st','RU',20,57],['Patsi','RU',23,58],['tO0RO','RU',19,57],['zeRRoFIX','UA',20,56]], b:[['Woro2k','UA',25,58,'AWPer']] },
+  { name:'Imperial', tag:'IMP', tier:'T2', pts:96, cash:210000, p:[['VINI','BR',27,57],['noway','BR',21,58],['chelo','BR',28,58],['decenty','BR',22,58],['chayJESUS','BR',24,56]], b:[['hen1','BR',31,57,'AWPer']] },
+  { name:'3DMAX', tag:'3DM', tier:'T2', pts:88, cash:280000, p:[['Maka','FR',29,58],['Kursy','FR',24,56],['Lucky','FR',28,57],['Graviti','FR',23,57],['misutaaa','FR',23,57]], b:[['Snappi','DK',36,56,'IGL']] },
+  { name:'Sangal', tag:'SNG', tier:'T2', pts:78, cash:150000, p:[['jottA','TR',23,55],['danistzz','RU',22,56],['adamS','ES',25,57],['SaMey','RU',21,56],['L00m1','RU',22,55]], b:[['DemQQ','UA',25,56,'Entry Fragger']] },
+  { name:'DENDELE', tag:'DND', tier:'T2', pts:68, cash:135000, p:[['gafolo','BR',25,55],['doc','BR',20,55],['rdnzao','BR',21,56],['koala','BR',22,55],['maxxkor','BR',21,54]], b:[['peu','BR',22,53,'Support']] },
+  { name:'SINNERS', tag:'SIN', tier:'T2', pts:60, cash:140000, p:[['beastik','CZ',29,54],['oskar','CZ',35,57],['SHOCK','CZ',26,55],['Majky','CZ',22,55],['MoriiSko','CZ',23,54]], b:[['KRIMZ','SE',32,56,'Support']] },
+  { name:'Inner Circle', tag:'IC', tier:'T2', pts:52, cash:130000, p:[['Chr1zN','DK',20,56],['oSee','US',27,58],['spooke','SE',24,56],['Buzz','DK',23,55],['F1KU','PL',23,55]], b:[['stanislaw','CA',32,55,'IGL']] }
+];
+
+const REAL_FREE_AGENTS_DATA = [
+  ['coldzera','BR',31,56,'IGL'],
+  ['felps','BR',29,56,'Lurker'],
+  ['nython','BR',25,55,'Support'],
+  ['history','BR',22,57,'AWPer'],
+  ['kye','BR',21,56,'Entry Fragger'],
+  ['piriajr','BR',23,56,'Lurker'],
+  ['mlhzin','BR',19,55,'Support'],
+  ['nitr0','US',31,55,'IGL'],
+  ['HexT','CA',24,56,'Entry Fragger'],
+  ['Jeorge','US',22,56,'Lurker'],
+  ['br0','DK',24,55,'Support'],
+  ['Sonic','ZA',27,57,'Entry Fragger'],
+  ['JBa','US',21,57,'Lurker'],
+  ['martinezSa','ES',25,58,'AWPer'],
+  ['buda','AR',23,55,'Support'],
+  ['Topa','UA',26,55,'IGL'],
+  ['hadesM','PL',24,55,'IGL'],
+  ['legoo','PL',20,54,'Support'],
+  ['yxng','SE',21,55,'Entry Fragger'],
+  ['Noktse','AR',31,52,'IGL'],
+  ['naz','AR',23,53,'Lurker'],
+  ['cass1n','BR',21,52,'Support']
 ];
 
 const STAGES = [
@@ -989,48 +1018,48 @@ const COACH_STYLES = [
 
 
 const REAL_COACHES_BY_TAG = {
+  FUR:  ['sidde', 'BR', 30, 'motivator', 94],
+  MOUZ: ['sycrone', 'DK', 30, 'youth', 93],
+  SPR:  ['hally', 'RU', 33, 'youth', 92],
   VIT:  ['XTQZZZ', 'FR', 37, 'tactical', 92],
-  SPR:  ['hally', 'RU', 33, 'youth', 91],
-  MOUZ: ['sycrone', 'DK', 30, 'youth', 88],
   FLC:  ['zonic', 'DK', 40, 'tactical', 94],
+  AUR:  ['Fabre', 'TR', 31, 'tactical', 86],
+  BB:   ['RAiLWAY', 'RU', 32, 'tactical', 83],
   NAVI: ['B1ad3', 'UA', 39, 'tactical', 95],
   MGLZ: ['maaRaa', 'MN', 34, 'youth', 86],
-  FUR:  ['sidde', 'BR', 29, 'motivator', 82],
-  FAZE: ['NEO', 'PL', 39, 'motivator', 85],
+  NEM:  ['boX', 'BY', 34, 'tactical', 77],
+  FUT:  ['sAw', 'FI', 33, 'tactical', 81],
   G2:   ['TaZ', 'PL', 40, 'motivator', 78],
-  AUR:  ['Fabre', 'TR', 31, 'tactical', 76],
-  TL:   ['flashie', 'HU', 31, 'tactical', 75],
+  PV:   ['dastan', 'KZ', 32, 'tactical', 82],
+  LGC:  ['chucky', 'BR', 33, 'youth', 75],
+  '1WIN':['F_1N', 'RU', 41, 'tactical', 74],
+  TL:   ['flashie', 'HU', 31, 'tactical', 77],
+  MIBR: ['nak', 'BR', 38, 'motivator', 76],
+  NIP:  ['Xizt', 'SE', 35, 'tactical', 75],
+  EF:   ['hardstyle', 'TR', 32, 'motivator', 73],
+  '9Z': ['tge', 'BR', 32, 'motivator', 73],
   AST:  ['ruggah', 'DK', 37, 'tactical', 77],
-  VP:   ['F_1N', 'RU', 41, 'tactical', 74],
-  PAIN: ['rikz', 'BR', 31, 'youth', 75],
-  '3DM':['wasiNk', 'FR', 30, 'tactical', 72],
-  HERO: ['sAw', 'FI', 33, 'tactical', 81],
-  COL:  ['T.c', 'ZA', 34, 'tactical', 74],
-  GL:   ['ash', 'GB', 35, 'youth', 80],
-  MIBR: ['nak', 'BR', 38, 'motivator', 72],
-  SAW:  ['BERRY', 'DK', 36, 'tactical', 71],
-  BIG:  ['gob b', 'DE', 39, 'tactical', 75],
-  BB:   ['RAiLWAY', 'RU', 32, 'tactical', 60],
-  B8:   ['maddened', 'UA', 33, 'youth', 58],
-  M80:  ['dephh', 'GB', 34, 'tactical', 62],
-  WC:   ['vinS', 'PL', 33, 'tactical', 59],
-  IMP:  ['zakk', 'BR', 35, 'motivator', 64],
-  LGC:  ['chucky', 'BR', 33, 'youth', 58],
-  NEM:  ['boX', 'BY', 34, 'tactical', 56],
-  NIP:  ['Xizt', 'SE', 35, 'tactical', 70],
+  FAZE: ['NEO', 'PL', 39, 'motivator', 83],
+  M80:  ['dephh', 'GB', 34, 'tactical', 64],
+  '100T':['gla1ve', 'DK', 31, 'tactical', 74],
   FNC:  ['keita', 'GB', 34, 'tactical', 65],
-  ENCE: ['enkay J', 'DE', 37, 'tactical', 66],
-  PUA:  ['T.cK', 'UA', 30, 'youth', 55],
-  '9Z': ['tge', 'BR', 32, 'motivator', 58],
-  RED:  ['betinho', 'BR', 30, 'motivator', 54],
-  FLX:  ['tacitus', 'BR', 29, 'tactical', 56],
-  NRG:  ['daps', 'CA', 33, 'tactical', 67],
-  OG:   ['Lambert', 'FR', 31, 'tactical', 62],
-  MNT:  ['lmbt', 'UA', 39, 'tactical', 64],
-  LVG:  ['GUM', 'CN', 31, 'tactical', 52],
+  HERO: ['TOBIZ', 'DK', 30, 'youth', 66],
+  B8:   ['maddened', 'UA', 33, 'youth', 62],
+  FQ:   ['erkaSt', 'MN', 31, 'tactical', 63],
+  HOTU: ['mou', 'KZ', 35, 'tactical', 58],
+  GL:   ['ash', 'GB', 35, 'youth', 78],
+  BIG:  ['gob b', 'DE', 39, 'tactical', 74],
+  MGC:  ['lmbt', 'UA', 39, 'tactical', 60],
+  TYL:  ['zhokiNg', 'CN', 31, 'motivator', 61],
+  LG:   ['zakk', 'BR', 35, 'motivator', 64],
+  LVG:  ['GUM', 'CN', 31, 'tactical', 55],
+  VP:   ['PASHANOJ', 'RU', 29, 'tactical', 68],
+  IMP:  ['rikz', 'BR', 31, 'youth', 68],
+  '3DM':['wasiNk', 'FR', 30, 'tactical', 69],
   SNG:  ['Jumpy', 'SE', 39, 'tactical', 58],
-  SHK:  ['coachi', 'BR', 32, 'youth', 52],
-  BST:  ['pino', 'AR', 31, 'motivator', 50]
+  DND:  ['coachi', 'BR', 32, 'youth', 54],
+  SIN:  ['Tomkeejs', 'CZ', 35, 'tactical', 56],
+  IC:   ['Lambert', 'FR', 31, 'tactical', 60]
 };
 
 const FREE_COACHES_SEED = [
@@ -1386,17 +1415,15 @@ function renderProceduralAvatarSVG(p, size = 44) {
 function renderPlayerAvatar(p, size = 44, clickable = true) {
   if (!p) return '';
   const fallbackSvg = renderProceduralAvatarSVG(p, size);
-  let src = '';
-  if (p.isNewgen) {
-    const idx = (hashStrSeed(p.id || p.name) % NEWGEN_FACEPACK_SIZE) + 1;
-    src = `assets/newgens/ng_${idx}.png`;
-  } else {
-    src = `assets/players/${getPlayerAssetSlug(p.name)}.png`;
-  }
+  const ngIdx = (hashStrSeed(p.id || p.name) % NEWGEN_FACEPACK_SIZE) + 1;
+  const ngSrc = `assets/newgens/ng_${ngIdx}.png`;
+  const primarySrc = p.isNewgen ? ngSrc : `assets/players/${getPlayerAssetSlug(p.name)}.png`;
   const clickAttr = clickable ? `class="player-avatar-wrap ovr-clickable" onclick="openPlayerModal('${p.id}')" title="Ver perfil de ${p.name}"` : `class="player-avatar-wrap"`;
+  const onErr = p.isNewgen
+    ? `this.style.display='none';if(this.nextElementSibling)this.nextElementSibling.style.display='block';`
+    : `if(!this.dataset.ngFallback){this.dataset.ngFallback='1';this.src='${ngSrc}';}else{this.style.display='none';if(this.nextElementSibling)this.nextElementSibling.style.display='block';}`;
   return `<div ${clickAttr} style="width:${size}px;height:${size}px">` +
-    `<img class="player-avatar-img" src="${src}" alt="${p.name}" ` +
-    `onerror="this.style.display='none';if(this.nextElementSibling)this.nextElementSibling.style.display='block';">` +
+    `<img class="player-avatar-img" src="${primarySrc}" alt="${p.name}" onerror="${onErr}">` +
     `<span style="display:none;width:100%;height:100%;line-height:0">${fallbackSvg}</span>` +
     `</div>`;
 }
@@ -2502,19 +2529,30 @@ function buildUserRoster(tier) {
     : tier === 'T1' ? ['Kael','Raptor','Lince','Frost','Atlas']
     : ['Breno','Tigo','Kauan','Natan','Davi'];
   const ages = tier === 'T2' ? [19, 18, 18, 20, 19] : [25, 22, 21, 24, 23];
-  const starters = ROLES.map((r, i) => makePlayer(names[i], r, base + rand(-2, 3), 'USER', ages[i], 'BR'));
-  const bench = [makePlayer('Lucca', ROLES[rand(0, 4)], Math.max(50, base - 2), 'USER', 18, 'BR')];
-  return { starters, bench };
+  const starters = ROLES.map((r, i) => {
+    const p = makePlayer(names[i], r, base + rand(-2, 3), 'USER', ages[i], 'BR');
+    p.isNewgen = true;
+    return p;
+  });
+  const b0 = makePlayer('Lucca', ROLES[rand(0, 4)], Math.max(50, base - 2), 'USER', 18, 'BR');
+  b0.isNewgen = true;
+  return { starters, bench: [b0] };
 }
 
 function buildAITeams() {
   return REAL_TEAMS_DATA.map((t, idx) => {
     const players = t.p.map((pd, i) => makePlayer(pd[0], ROLES[i], pd[3], t.tag, pd[2], pd[1]));
     const avgOvr = Math.round(players.reduce((s, p) => s + p.ovr, 0) / 5);
-    // Give each AI team 1-2 bench players so clicking any team shows starters + bench
-    const benchMin = t.tier === 'TS' ? 76 : t.tier === 'T1' ? 66 : 50;
-    const benchMax = t.tier === 'TS' ? 83 : t.tier === 'T1' ? 73 : 56;
-    const bench = [makePlayer(NATIONALITIES[rand(0,11)].names[rand(0,9)] + rand(1,9), ROLES[rand(0,4)], rand(benchMin, benchMax), t.tag, rand(18, 24), t.p[0][1])];
+    let bench = [];
+    if (Array.isArray(t.b) && t.b.length) {
+      bench = t.b.map(bd => makePlayer(bd[0], bd[4] || ROLES[rand(0, 4)], bd[3], t.tag, bd[2], bd[1]));
+    } else {
+      const benchMin = t.tier === 'TS' ? 76 : t.tier === 'T1' ? 66 : 50;
+      const benchMax = t.tier === 'TS' ? 83 : t.tier === 'T1' ? 73 : 56;
+      const fb = makePlayer(NATIONALITIES[rand(0,11)].names[rand(0,9)] + rand(1,9), ROLES[rand(0,4)], rand(benchMin, benchMax), t.tag, rand(18, 24), t.p[0][1]);
+      fb.isNewgen = true;
+      bench = [fb];
+    }
     const shuffledMaps = [...MAPS].sort(() => Math.random() - 0.5);
     return {
       id: 'ai_' + idx, name: t.name, tag: t.tag, tier: t.tier, cash: t.cash,
@@ -2528,14 +2566,13 @@ function buildAITeams() {
 
 function buildInitialFreeAgents() {
   const fas = [];
-  for (let i = 0; i < 40; i++) {
+  // Jogadores reais de Tier 2 sem clube na base de Dezembro 2026
+  (REAL_FREE_AGENTS_DATA || []).forEach(pd => {
+    fas.push(makePlayer(pd[0], pd[4] || ROLES[rand(0, 4)], pd[3], null, pd[2], pd[1]));
+  });
+  // Newgens jovens (50–60 OVR) com rostos fotorrealistas
+  for (let i = 0; i < 32; i++) {
     fas.push(generateNewgen(50, 60));
-  }
-  // A few older experienced FAs in 60-68 range
-  for (let i = 0; i < 8; i++) {
-    const p = generateNewgen(60, 68);
-    p.age = rand(24, 30); p.isNewgen = false; recalcPlayerMetrics(p);
-    fas.push(p);
   }
   return fas;
 }
@@ -5025,7 +5062,7 @@ function handleSaveFileUpload(ev) {
    ========================================================= */
 function saveGame() { if (!G) return; try { SafeStorage.set(SAVE_KEY, JSON.stringify(G)); } catch (e) {} }
 function loadGame() {
-  const raw = SafeStorage.get(SAVE_KEY) || SafeStorage.get('cs2_pro_manager_save_v42') || SafeStorage.get('cs2_pro_manager_save_v41') || SafeStorage.get('cs2_pro_manager_save_v40') || SafeStorage.get('cs2_pro_manager_save_v39') || SafeStorage.get('cs2_pro_manager_save_v38') || SafeStorage.get('cs2_pro_manager_save_v37') || SafeStorage.get('cs2_pro_manager_save_v36') || SafeStorage.get('cs2_pro_manager_save_v35') || SafeStorage.get('cs2_pro_manager_save_v34') || SafeStorage.get('cs2_pro_manager_save_v33') || SafeStorage.get('cs2_pro_manager_save_v32') || SafeStorage.get('cs2_pro_manager_save_v31') || SafeStorage.get('cs2_pro_manager_save_v30') || SafeStorage.get('cs2_pro_manager_save_v29') || SafeStorage.get('cs2_pro_manager_save_v28') || SafeStorage.get('cs2_pro_manager_save_v27') || SafeStorage.get('cs2_pro_manager_save_v26') || SafeStorage.get('cs2_pro_manager_save_v25') || SafeStorage.get('cs2_pro_manager_save_v24') || SafeStorage.get('cs2_pro_manager_save_v23') || SafeStorage.get('cs2_pro_manager_save_v22') || SafeStorage.get('cs2_pro_manager_save_v21') || SafeStorage.get('cs2_pro_manager_save_v20') || SafeStorage.get('cs2_pro_manager_save_v19') || SafeStorage.get('cs2_pro_manager_save_v18') || SafeStorage.get('cs2_pro_manager_save_v17') || SafeStorage.get('cs2_pro_manager_save_v16') || SafeStorage.get('cs2_pro_manager_save_v15') || SafeStorage.get('cs2_pro_manager_save_v14') || SafeStorage.get('cs2_pro_manager_save_v13') || SafeStorage.get('cs2_pro_manager_save_v12') || SafeStorage.get('cs2_pro_manager_save_v11') || SafeStorage.get('cs2_pro_manager_save_v10') || SafeStorage.get('cs2_pro_manager_save_v9') || SafeStorage.get('cs2_pro_manager_save_v8') || SafeStorage.get('cs2_pro_manager_save_v7') || SafeStorage.get('cs2_pro_manager_save_v6') || SafeStorage.get('cs2_pro_manager_save_v5') || SafeStorage.get('cs2_pro_manager_save_v4');
+  const raw = SafeStorage.get(SAVE_KEY) || SafeStorage.get('cs2_pro_manager_save_v43') || SafeStorage.get('cs2_pro_manager_save_v42') || SafeStorage.get('cs2_pro_manager_save_v41') || SafeStorage.get('cs2_pro_manager_save_v40') || SafeStorage.get('cs2_pro_manager_save_v39') || SafeStorage.get('cs2_pro_manager_save_v38') || SafeStorage.get('cs2_pro_manager_save_v37') || SafeStorage.get('cs2_pro_manager_save_v36') || SafeStorage.get('cs2_pro_manager_save_v35') || SafeStorage.get('cs2_pro_manager_save_v34') || SafeStorage.get('cs2_pro_manager_save_v33') || SafeStorage.get('cs2_pro_manager_save_v32') || SafeStorage.get('cs2_pro_manager_save_v31') || SafeStorage.get('cs2_pro_manager_save_v30') || SafeStorage.get('cs2_pro_manager_save_v29') || SafeStorage.get('cs2_pro_manager_save_v28') || SafeStorage.get('cs2_pro_manager_save_v27') || SafeStorage.get('cs2_pro_manager_save_v26') || SafeStorage.get('cs2_pro_manager_save_v25') || SafeStorage.get('cs2_pro_manager_save_v24') || SafeStorage.get('cs2_pro_manager_save_v23') || SafeStorage.get('cs2_pro_manager_save_v22') || SafeStorage.get('cs2_pro_manager_save_v21') || SafeStorage.get('cs2_pro_manager_save_v20') || SafeStorage.get('cs2_pro_manager_save_v19') || SafeStorage.get('cs2_pro_manager_save_v18') || SafeStorage.get('cs2_pro_manager_save_v17') || SafeStorage.get('cs2_pro_manager_save_v16') || SafeStorage.get('cs2_pro_manager_save_v15') || SafeStorage.get('cs2_pro_manager_save_v14') || SafeStorage.get('cs2_pro_manager_save_v13') || SafeStorage.get('cs2_pro_manager_save_v12') || SafeStorage.get('cs2_pro_manager_save_v11') || SafeStorage.get('cs2_pro_manager_save_v10') || SafeStorage.get('cs2_pro_manager_save_v9') || SafeStorage.get('cs2_pro_manager_save_v8') || SafeStorage.get('cs2_pro_manager_save_v7') || SafeStorage.get('cs2_pro_manager_save_v6') || SafeStorage.get('cs2_pro_manager_save_v5') || SafeStorage.get('cs2_pro_manager_save_v4');
   if (!raw) return false;
   try {
     const parsed = JSON.parse(raw);
