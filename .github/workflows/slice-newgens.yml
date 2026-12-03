@@ -1,0 +1,24 @@
+name: Recortar Newgens (Facepack)
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  slice:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install pillow
+      - run: python slice_newgens.py
+      - name: Commit dos rostos recortados
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add assets/newgens/
+          git commit -m "Adiciona 50 rostos fotorrealistas de newgens" || exit 0
+          git push
