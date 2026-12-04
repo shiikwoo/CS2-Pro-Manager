@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>CS2 Pro Manager v44</title>
+<title>CS2 Pro Manager v45</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -864,7 +864,7 @@ const SafeStorage = (() => {
     remove(k) { try { window.localStorage.removeItem(k); } catch (e) { delete mem[k]; } }
   };
 })();
-const SAVE_KEY = 'cs2_pro_manager_save_v44';
+const SAVE_KEY = 'cs2_pro_manager_save_v45';
 
 /* =========================================================
    2. CONSTANTS & 2026 PRO DATABASE (CLEAR TIER GAP)
@@ -1132,9 +1132,10 @@ function computeCoachOfTheYearList() {
   const rankMap = {};
   rankings.forEach((r, idx) => { rankMap[r.id] = idx + 1; });
 
+  const hasSeasonStarted = (G.year > 1 || G.week > 1);
   if (isManagerMode() && G.manager) {
     const uRank = isUnemployed() ? 45 : (rankMap['USER'] || 45);
-    const rankPts = uRank <= 3 ? 45 : uRank <= 8 ? 30 : uRank <= 16 ? 18 : uRank <= 25 ? 10 : 0;
+    const rankPts = hasSeasonStarted ? (uRank <= 3 ? 45 : uRank <= 8 ? 30 : uRank <= 16 ? 18 : uRank <= 25 ? 10 : 0) : 0;
     const score = (G.manager.yearCoachScore || 0) + rankPts;
     list.push({
       id: 'USER_MGR',
@@ -1151,7 +1152,7 @@ function computeCoachOfTheYearList() {
   G.aiTeams.forEach(ai => {
     if (!ai.coach) return;
     const rk = rankMap[ai.id] || 40;
-    const rankPts = rk <= 3 ? 45 : rk <= 8 ? 30 : rk <= 16 ? 18 : rk <= 25 ? 10 : 0;
+    const rankPts = hasSeasonStarted ? (rk <= 3 ? 45 : rk <= 8 ? 30 : rk <= 16 ? 18 : rk <= 25 ? 10 : 0) : 0;
     const score = (ai.coach.yearScore || 0) + rankPts;
     list.push({
       id: ai.coach.id,
@@ -1175,11 +1176,12 @@ function getWorldCoachesSnapshot() {
   const rankMap = {};
   rankings.forEach((r, idx) => { rankMap[r.id] = idx + 1; });
 
+  const hasSeasonStarted = (G.year > 1 || G.week > 1);
   const allCoaches = [];
   if (isManagerMode() && G.manager) {
     const m = G.manager;
     const uRank = isUnemployed() ? 45 : (rankMap['USER'] || 45);
-    const rankPts = uRank <= 3 ? 45 : uRank <= 8 ? 30 : uRank <= 16 ? 18 : uRank <= 25 ? 10 : 0;
+    const rankPts = hasSeasonStarted ? (uRank <= 3 ? 45 : uRank <= 8 ? 30 : uRank <= 16 ? 18 : uRank <= 25 ? 10 : 0) : 0;
     const t = m.titles || { major: 0, ts: 0, t1: 0, t2: 0 };
     allCoaches.push({
       name: m.name, nat: m.nat, style: m.style,
@@ -1199,7 +1201,7 @@ function getWorldCoachesSnapshot() {
     if (!ai.coach) return;
     const c = ai.coach;
     const rk = rankMap[ai.id] || 40;
-    const rankPts = rk <= 3 ? 45 : rk <= 8 ? 30 : rk <= 16 ? 18 : rk <= 25 ? 10 : 0;
+    const rankPts = hasSeasonStarted ? (rk <= 3 ? 45 : rk <= 8 ? 30 : rk <= 16 ? 18 : rk <= 25 ? 10 : 0) : 0;
     const t = c.titles || { major: 0, ts: 0, t1: 0, t2: 0 };
     const st = getCoachStatusInfo(ai);
     allCoaches.push({
@@ -2559,7 +2561,7 @@ function buildAITeams() {
       ovr: avgOvr, strongMaps: [shuffledMaps[0], shuffledMaps[1]],
       players, bench,
       pointsHistory: seedPastYearPoints(t.pts),
-      titles: { major: t.tier === 'TS' && idx < 4 ? 1 : 0, ts: t.tier === 'TS' ? rand(1, 3) : 0, t1: t.tier === 'T1' ? rand(0, 2) : 0, t2: 0 }
+      titles: { major: 0, ts: 0, t1: 0, t2: 0 }
     };
   });
 }
@@ -2578,21 +2580,7 @@ function buildInitialFreeAgents() {
 }
 
 function seedGlobalHistory(aiTeams) {
-  const hist = [];
-  [4, 10, 16, 23, 28, 34, 38, 42, 48].forEach(w => {
-    const ev = getEventsForWeek(w)[0]; if (!ev) return;
-    const top = aiTeams.filter(t => t.tier === 'TS' || t.tier === 'T1');
-    const champ = top[rand(0, 7)];
-    let runner = top[rand(0, 9)];
-    if (runner.tag === champ.tag) runner = top[0];
-    hist.push({
-      year: 0, week: w, absWeek: w - 52, event: ev.name, tier: ev.tier,
-      champion: `[${champ.tag}] ${champ.name}`, champId: champ.id,
-      runnerUp: `[${runner.tag}] ${runner.name}`,
-      userResult: '—', userPrize: 0, userPts: 0
-    });
-  });
-  return hist;
+  return [];
 }
 
 /* =========================================================
@@ -2686,7 +2674,14 @@ function getNextDodgePenaltyInfo(board) {
 }
 
 function shouldApplyDodgePenalty() {
-  return !isUnemployed() && getUserOvr() > 68;
+  if (isUnemployed() || getUserOvr() <= 68) return false;
+  if (isManagerMode() && G.board) {
+    ensureBoardSemester(G.board);
+    const sem = G.board.semester;
+    const passedTier1 = (sem.currentTier > 1) || (Array.isArray(sem.completedTiers) && sem.completedTiers.includes(1));
+    if (!passedTier1) return false;
+  }
+  return true;
 }
 
 function isNoTrustGainTournament(t) {
@@ -2705,7 +2700,7 @@ const SEMESTER_TIERS = [
     evaluate(s, ctx) {
       return [
         { text: `Entrar no Top 28 HLTV (atual: #${ctx.rank})`, done: ctx.rank <= 28 },
-        { text: `Vencer 1 título Tier 2 ou 2 Finais T2 (${s.t2Titles} tít. / ${s.t2Finals} fin.)`, done: s.t2Titles >= 1 || s.t2Finals >= 2 },
+        { text: `Vencer 2 títulos Tier 2 ou 4 Finais T2 (${s.t2Titles} tít. / ${s.t2Finals} fin.)`, done: s.t2Titles >= 2 || s.t2Finals >= 4 },
         { text: `Manter caixa positivo (${fmtMoney(ctx.cash)})`, done: ctx.cash >= 0 }
       ];
     }
@@ -2779,7 +2774,8 @@ function getSemesterTierObj(tierId) {
 
 function createSemesterState(week, rank) {
   const num = week <= 26 ? 1 : 2;
-  const startTier = getSemesterTierForRank(rank || 32);
+  const isT2Club = (G && G.org && G.org.tier === 'T2') || (G && !isUnemployed() && getUserOvr() <= 66);
+  const startTier = isT2Club ? 1 : getSemesterTierForRank(rank || 32);
   return {
     num,
     year: G ? G.year : 1,
@@ -3041,6 +3037,12 @@ function leaveCurrentClub(endReason = 'Pedido de Demissão') {
   const curClubTag = G.org.tag;
   const curClubTier = G.org.tier || 'T2';
 
+  // Registrar bloqueio se foi demitido (não pode aplicar de volta ao último clube que o demitiu)
+  if (/demitido/i.test(endReason)) {
+    G.manager.lastFiredClubId = G.org.clubId || null;
+    G.manager.lastFiredClubTag = curClubTag;
+  }
+
   // 1. Registrar passagem no currículo do técnico
   G.manager.careerHistory.push({
     clubName: curClubName,
@@ -3184,6 +3186,9 @@ function joinClubAsManager(aiTeamId, skipConfirm = false) {
   G.rankHistory = [];
   G.cashHistory = [];
 
+  // Ao assumir um novo clube, limpa o bloqueio de demissão anterior
+  G.manager.lastFiredClubId = null;
+  G.manager.lastFiredClubTag = null;
   G.manager.currentClubStartY = G.year;
   G.manager.currentClubStartW = G.week;
   G.manager.currentClubWins = 0;
@@ -3209,6 +3214,9 @@ function applyForClubJob(aiTeamId) {
   if (!isManagerMode()) return;
   const club = G.aiTeams.find(t => t.id === aiTeamId);
   if (!club) return;
+  if ((G.manager.lastFiredClubId && club.id === G.manager.lastFiredClubId) || (G.manager.lastFiredClubTag && club.tag === G.manager.lastFiredClubTag)) {
+    return showToast(`Você foi demitido recentemente por [${club.tag}] ${club.name} e não pode se candidatar novamente a este clube.`);
+  }
   if (!Array.isArray(G.coachRejectedThisWeek)) G.coachRejectedThisWeek = [];
   if (G.coachRejectedThisWeek.includes(aiTeamId)) {
     return showToast(`[${club.tag}] já rejeitou sua candidatura nesta semana. Tente na próxima semana.`);
@@ -4547,6 +4555,7 @@ function simulateAIEcosystemForWeek() {
     if (Math.random() < inviteChance) {
       const mRep = G.manager.reputation;
       const eligibleClubs = G.aiTeams.filter(ai => {
+        if ((G.manager.lastFiredClubId && ai.id === G.manager.lastFiredClubId) || (G.manager.lastFiredClubTag && ai.tag === G.manager.lastFiredClubTag)) return false;
         const req = getRequiredRepForTier(ai.tier);
         if (mRep < req) return false;
         const st = getCoachStatusInfo(ai);
@@ -5062,7 +5071,7 @@ function handleSaveFileUpload(ev) {
    ========================================================= */
 function saveGame() { if (!G) return; try { SafeStorage.set(SAVE_KEY, JSON.stringify(G)); } catch (e) {} }
 function loadGame() {
-  const raw = SafeStorage.get(SAVE_KEY) || SafeStorage.get('cs2_pro_manager_save_v43') || SafeStorage.get('cs2_pro_manager_save_v42') || SafeStorage.get('cs2_pro_manager_save_v41') || SafeStorage.get('cs2_pro_manager_save_v40') || SafeStorage.get('cs2_pro_manager_save_v39') || SafeStorage.get('cs2_pro_manager_save_v38') || SafeStorage.get('cs2_pro_manager_save_v37') || SafeStorage.get('cs2_pro_manager_save_v36') || SafeStorage.get('cs2_pro_manager_save_v35') || SafeStorage.get('cs2_pro_manager_save_v34') || SafeStorage.get('cs2_pro_manager_save_v33') || SafeStorage.get('cs2_pro_manager_save_v32') || SafeStorage.get('cs2_pro_manager_save_v31') || SafeStorage.get('cs2_pro_manager_save_v30') || SafeStorage.get('cs2_pro_manager_save_v29') || SafeStorage.get('cs2_pro_manager_save_v28') || SafeStorage.get('cs2_pro_manager_save_v27') || SafeStorage.get('cs2_pro_manager_save_v26') || SafeStorage.get('cs2_pro_manager_save_v25') || SafeStorage.get('cs2_pro_manager_save_v24') || SafeStorage.get('cs2_pro_manager_save_v23') || SafeStorage.get('cs2_pro_manager_save_v22') || SafeStorage.get('cs2_pro_manager_save_v21') || SafeStorage.get('cs2_pro_manager_save_v20') || SafeStorage.get('cs2_pro_manager_save_v19') || SafeStorage.get('cs2_pro_manager_save_v18') || SafeStorage.get('cs2_pro_manager_save_v17') || SafeStorage.get('cs2_pro_manager_save_v16') || SafeStorage.get('cs2_pro_manager_save_v15') || SafeStorage.get('cs2_pro_manager_save_v14') || SafeStorage.get('cs2_pro_manager_save_v13') || SafeStorage.get('cs2_pro_manager_save_v12') || SafeStorage.get('cs2_pro_manager_save_v11') || SafeStorage.get('cs2_pro_manager_save_v10') || SafeStorage.get('cs2_pro_manager_save_v9') || SafeStorage.get('cs2_pro_manager_save_v8') || SafeStorage.get('cs2_pro_manager_save_v7') || SafeStorage.get('cs2_pro_manager_save_v6') || SafeStorage.get('cs2_pro_manager_save_v5') || SafeStorage.get('cs2_pro_manager_save_v4');
+  const raw = SafeStorage.get(SAVE_KEY) || SafeStorage.get('cs2_pro_manager_save_v44') || SafeStorage.get('cs2_pro_manager_save_v43') || SafeStorage.get('cs2_pro_manager_save_v42') || SafeStorage.get('cs2_pro_manager_save_v41') || SafeStorage.get('cs2_pro_manager_save_v40') || SafeStorage.get('cs2_pro_manager_save_v39') || SafeStorage.get('cs2_pro_manager_save_v38') || SafeStorage.get('cs2_pro_manager_save_v37') || SafeStorage.get('cs2_pro_manager_save_v36') || SafeStorage.get('cs2_pro_manager_save_v35') || SafeStorage.get('cs2_pro_manager_save_v34') || SafeStorage.get('cs2_pro_manager_save_v33') || SafeStorage.get('cs2_pro_manager_save_v32') || SafeStorage.get('cs2_pro_manager_save_v31') || SafeStorage.get('cs2_pro_manager_save_v30') || SafeStorage.get('cs2_pro_manager_save_v29') || SafeStorage.get('cs2_pro_manager_save_v28') || SafeStorage.get('cs2_pro_manager_save_v27') || SafeStorage.get('cs2_pro_manager_save_v26') || SafeStorage.get('cs2_pro_manager_save_v25') || SafeStorage.get('cs2_pro_manager_save_v24') || SafeStorage.get('cs2_pro_manager_save_v23') || SafeStorage.get('cs2_pro_manager_save_v22') || SafeStorage.get('cs2_pro_manager_save_v21') || SafeStorage.get('cs2_pro_manager_save_v20') || SafeStorage.get('cs2_pro_manager_save_v19') || SafeStorage.get('cs2_pro_manager_save_v18') || SafeStorage.get('cs2_pro_manager_save_v17') || SafeStorage.get('cs2_pro_manager_save_v16') || SafeStorage.get('cs2_pro_manager_save_v15') || SafeStorage.get('cs2_pro_manager_save_v14') || SafeStorage.get('cs2_pro_manager_save_v13') || SafeStorage.get('cs2_pro_manager_save_v12') || SafeStorage.get('cs2_pro_manager_save_v11') || SafeStorage.get('cs2_pro_manager_save_v10') || SafeStorage.get('cs2_pro_manager_save_v9') || SafeStorage.get('cs2_pro_manager_save_v8') || SafeStorage.get('cs2_pro_manager_save_v7') || SafeStorage.get('cs2_pro_manager_save_v6') || SafeStorage.get('cs2_pro_manager_save_v5') || SafeStorage.get('cs2_pro_manager_save_v4');
   if (!raw) return false;
   try {
     const parsed = JSON.parse(raw);
@@ -5409,6 +5418,12 @@ function renderHomeTab(el) {
 function advanceWeek() {
   if (isUnemployed()) {
     simulateAIEcosystemForWeek();
+    let repRecMsg = '';
+    if (G.manager && (G.manager.reputation || 0) < 15) {
+      const oldRep = G.manager.reputation || 0;
+      G.manager.reputation = Math.min(15, oldRep + 5);
+      repRecMsg = ` 📈 Reputação +${G.manager.reputation - oldRep} (${G.manager.reputation}/15).`;
+    }
     G.week++;
     let yrMsg = '';
     if (G.week > 52) {
@@ -5423,7 +5438,7 @@ function advanceWeek() {
     initWeekEvents();
     saveGame();
     renderCurrentTab();
-    showToast(`Semana ${G.week} — Aguardando novo clube.${yrMsg}`);
+    showToast(`Semana ${G.week} — Aguardando novo clube.${repRecMsg}${yrMsg}`);
     return;
   }
 
@@ -5973,8 +5988,9 @@ function renderCareerTab(el) {
       clubs.forEach(c => {
         const reqRep = getRequiredRepForTier(c.tier);
         const stInfo = getCoachStatusInfo(c);
+        const wasFiredHere = (m.lastFiredClubId && c.id === m.lastFiredClubId) || (m.lastFiredClubTag && c.tag === m.lastFiredClubTag);
         const rejected = Array.isArray(G.coachRejectedThisWeek) && G.coachRejectedThisWeek.includes(c.id);
-        const canApply = m.reputation >= (reqRep - 5) && !rejected;
+        const canApply = m.reputation >= (reqRep - 5) && !rejected && !wasFiredHere;
         const tierBadge = c.tier === 'TS' ? 'badge-purple' : c.tier === 'T1' ? 'badge-blue' : 'badge-green';
         const rk = rankMap[c.id] || '—';
         const coachLine = c.coach
@@ -5982,7 +5998,9 @@ function renderCareerTab(el) {
           : `<strong class="text-green">Sem técnico — diretoria aceita currículos!</strong>`;
 
         let btnHtml;
-        if (rejected) {
+        if (wasFiredHere) {
+          btnHtml = `<button class="btn-red btn-xs" disabled title="Você foi demitido recentemente por este clube">🚫 Demitido daqui</button>`;
+        } else if (rejected) {
           btnHtml = `<button class="btn-red btn-xs" disabled>❌ Recusou esta sem.</button>`;
         } else if (!canApply) {
           btnHtml = `<button class="btn-secondary btn-xs" disabled>🔒 Rep. ${reqRep}+</button>`;
@@ -6594,6 +6612,9 @@ function renderMarketTab(el) {
         <option value="COST" ${marketState.sort==='COST'?'selected':''}>Menor Custo</option>
       </select>
     </div>
+    ${hasManagerStyle('negotiator') ? `<div class="mt-8" style="background:rgba(34,197,94,0.12);border:1px solid rgba(34,197,94,0.45);border-radius:8px;padding:7px 10px;font-size:0.74rem;color:#86efac">
+      <strong>💼 Bônus Negociador Ativo:</strong> Todos os valores abaixo (multas e luvas) já estão com <strong>10% de desconto</strong> aplicado!
+    </div>` : ''}
     <div class="flex-between text-xs text-muted mt-8">
       <span>Valor de Mercado = Idade/Potencial × OVR × Contrato</span>
       <span>Caixa: <strong class="text-green">${fmtMoneyFull(G.cash)}</strong></span>
@@ -6634,7 +6655,14 @@ function renderMarketTab(el) {
           <div class="attr-box"><span>CLUTCH</span><strong>${p.clutch}</strong></div>
         </div>
         <div class="text-xs text-muted">Salário: ${fmtMoneyFull(p.salary)}/sem ${p.teamTag ? `• Contrato: ${p.contractWeeks} sem` : ''}</div>
-        <div class="text-xs mt-6">${p.teamTag ? `Valor de Mercado${p.listed ? ' (-20%)' : ''}: <strong>${fmtMoneyFull(cost)}</strong>` : `Luvas (2x sal.): <strong>${fmtMoneyFull(cost)}</strong>`}</div>
+        ${(() => {
+          const isNeg = hasManagerStyle('negotiator');
+          const rawCost = p.teamTag ? getBuyoutCost(p) : (p.salary * 2);
+          const lbl = p.teamTag ? `Valor de Mercado${p.listed ? ' (-20%)' : ''}` : 'Luvas (2x sal.)';
+          return isNeg
+            ? `<div class="text-xs mt-6">${lbl}: <s class="text-muted">${fmtMoneyFull(rawCost)}</s> <strong class="text-green">${fmtMoneyFull(cost)}</strong> <span class="badge badge-green" style="font-size:0.58rem;padding:1px 4px">-10% Neg.</span></div>`
+            : `<div class="text-xs mt-6">${lbl}: <strong>${fmtMoneyFull(cost)}</strong></div>`;
+        })()}
         ${(() => {
           const rej = Array.isArray(G.rejectedThisWeek) && G.rejectedThisWeek.includes(p.id);
           if (locked) return `<button class="btn-green btn-sm btn-full mt-8" disabled>🔒 BLOQUEADO (${p.transferLockWeeks}s)</button>`;
