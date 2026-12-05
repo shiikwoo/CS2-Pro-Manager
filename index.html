@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>CS2 Pro Manager v45</title>
+<title>CS2 Pro Manager v46</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -864,7 +864,7 @@ const SafeStorage = (() => {
     remove(k) { try { window.localStorage.removeItem(k); } catch (e) { delete mem[k]; } }
   };
 })();
-const SAVE_KEY = 'cs2_pro_manager_save_v45';
+const SAVE_KEY = 'cs2_pro_manager_save_v46';
 
 /* =========================================================
    2. CONSTANTS & 2026 PRO DATABASE (CLEAR TIER GAP)
@@ -2772,10 +2772,12 @@ function getSemesterTierObj(tierId) {
   return SEMESTER_TIERS.find(t => t.id === tierId) || SEMESTER_TIERS[0];
 }
 
-function createSemesterState(week, rank) {
+function createSemesterState(week, rank, forcedStartTier = null) {
   const num = week <= 26 ? 1 : 2;
   const isT2Club = (G && G.org && G.org.tier === 'T2') || (G && !isUnemployed() && getUserOvr() <= 66);
-  const startTier = isT2Club ? 1 : getSemesterTierForRank(rank || 32);
+  const startTier = forcedStartTier != null
+    ? clamp(forcedStartTier, 1, 6)
+    : (isT2Club ? 1 : getSemesterTierForRank(rank || 32));
   return {
     num,
     year: G ? G.year : 1,
@@ -2891,7 +2893,19 @@ function evaluateSemesterEnd(semNum) {
 function startNewSemesterForBoard(week) {
   if (!isManagerMode() || isUnemployed() || !G.board) return;
   const rk = getUserRank();
-  G.board.semester = createSemesterState(week, rk);
+  const prevSem = G.board.semester;
+  let nextTier = null;
+  if (prevSem) {
+    const doneList = Array.isArray(prevSem.completedTiers) ? prevSem.completedTiers : [];
+    if (doneList.length > 0) {
+      nextTier = Math.min(6, Math.max(...doneList) + 1);
+    } else if (prevSem.mandatoryCompleted) {
+      nextTier = Math.min(6, (prevSem.mandatoryTier || 1) + 1);
+    } else {
+      nextTier = clamp(prevSem.mandatoryTier || 1, 1, 6);
+    }
+  }
+  G.board.semester = createSemesterState(week, rk, nextTier);
   const tierObj = getSemesterTierObj(G.board.semester.currentTier);
   G.board.targetRank = tierObj.targetRank;
   G.board.minRank = tierObj.minRank;
@@ -2916,7 +2930,7 @@ function doPrepBootcamp() {
   G.cash -= cost;
   logFinance('buys', cost);
   G.bootcampActiveThisWeek = true;
-  G.prepActionDoneThisWeek = '🏕️ Bootcamp Intensivo (2x XP nos treinos + 5% Química)';
+  G.prepActionDoneThisWeek = '🏕️ Bootcamp Intensivo (2x XP, +5% Química, Decay de Mapas congelado e stamina -6%/-4%)';
   const starters = getActiveStarters();
   for (let i = 0; i < starters.length; i++) {
     for (let j = i + 1; j < starters.length; j++) {
@@ -2924,7 +2938,7 @@ function doPrepBootcamp() {
     }
   }
   saveGame(); renderCurrentTab();
-  showToast(`🏕️ Bootcamp iniciado (-${fmtMoneyFull(cost)})! Treinos desta semana dão 2x XP + 5% Química!`);
+  showToast(`🏕️ Bootcamp iniciado (-${fmtMoneyFull(cost)})! 2x XP, +5% Química, decay congelado e stamina reduzida (-6%/-4%)!`);
 }
 
 function doPrepScrim() {
@@ -2961,17 +2975,35 @@ function doPrepScrim() {
   showToast(resTxt);
 }
 
+function getMediaDayBonus() {
+  const rk = getUserRank();
+  const tier = (G && G.org) ? G.org.tier : 'T2';
+  let floor = 40000;
+  if (tier === 'TS' || rk <= 8) floor = 250000;
+  else if (tier === 'T1' || rk <= 21) floor = 120000;
+  return Math.max(floor, Math.round(getBaseWeeklySponsor() * 3.0));
+}
+
 function doPrepMediaDay() {
   if (isPlayerBreak(G.week) || G.weekEvents.length > 0) return;
   if (G.prepActionDoneThisWeek) return showToast('Você já realizou a Ação Especial desta semana de preparação.');
-  const bonus = Math.max(15000, Math.round(getBaseWeeklySponsor() * 1.50));
+  const bonus = getMediaDayBonus();
   G.cash += bonus;
   logFinance('sponsor', bonus);
-  G.mediaBoostWeeks = 4;
-  getAllUserPlayers().forEach(p => { p.stamina = clamp(p.stamina - 5, 15, 100); });
-  G.prepActionDoneThisWeek = `📸 Campanha de Mídia (+${fmtMoneyFull(bonus)} à vista + 20% patrocínio por 4 sem., -5% stamina)`;
+  G.mediaBoostWeeks = 6;
+  getAllUserPlayers().forEach(p => {
+    p.stamina = clamp(p.stamina - 5, 15, 100);
+    p.morale = clamp(p.morale + 5, 0, 100);
+  });
+  let mgrNote = '';
+  if (isManagerMode() && !isUnemployed()) {
+    const repGain = adjustManagerRep(1, 100);
+    adjustBoardTrust(4);
+    mgrNote = repGain > 0 ? ', +1 Rep., +4% Confiança' : ', +4% Confiança';
+  }
+  G.prepActionDoneThisWeek = `📸 Campanha de Mídia (+${fmtMoneyFull(bonus)} à vista, +35% patrocínio por 6 sem., +5% Moral${mgrNote}, -5% stamina)`;
   saveGame(); renderCurrentTab();
-  showToast(`📸 Campanha de Mídia fechada! +${fmtMoneyFull(bonus)} no caixa e +20% patrocínio por 4 semanas.`);
+  showToast(`📸 Campanha de Mídia fechada! +${fmtMoneyFull(bonus)}, +35% patrocínio (6s), +5% Moral${mgrNote}.`);
 }
 
 function doPrepTeamBuilding() {
@@ -3800,7 +3832,7 @@ function getBaseWeeklySponsor() {
 
 function getWeeklySponsor() {
   const base = getBaseWeeklySponsor();
-  const mediaMult = (G && (G.mediaBoostWeeks || 0) > 0) ? 1.20 : 1.0;
+  const mediaMult = (G && (G.mediaBoostWeeks || 0) > 0) ? 1.35 : 1.0;
   return Math.round(base * mediaMult);
 }
 
@@ -5071,7 +5103,7 @@ function handleSaveFileUpload(ev) {
    ========================================================= */
 function saveGame() { if (!G) return; try { SafeStorage.set(SAVE_KEY, JSON.stringify(G)); } catch (e) {} }
 function loadGame() {
-  const raw = SafeStorage.get(SAVE_KEY) || SafeStorage.get('cs2_pro_manager_save_v44') || SafeStorage.get('cs2_pro_manager_save_v43') || SafeStorage.get('cs2_pro_manager_save_v42') || SafeStorage.get('cs2_pro_manager_save_v41') || SafeStorage.get('cs2_pro_manager_save_v40') || SafeStorage.get('cs2_pro_manager_save_v39') || SafeStorage.get('cs2_pro_manager_save_v38') || SafeStorage.get('cs2_pro_manager_save_v37') || SafeStorage.get('cs2_pro_manager_save_v36') || SafeStorage.get('cs2_pro_manager_save_v35') || SafeStorage.get('cs2_pro_manager_save_v34') || SafeStorage.get('cs2_pro_manager_save_v33') || SafeStorage.get('cs2_pro_manager_save_v32') || SafeStorage.get('cs2_pro_manager_save_v31') || SafeStorage.get('cs2_pro_manager_save_v30') || SafeStorage.get('cs2_pro_manager_save_v29') || SafeStorage.get('cs2_pro_manager_save_v28') || SafeStorage.get('cs2_pro_manager_save_v27') || SafeStorage.get('cs2_pro_manager_save_v26') || SafeStorage.get('cs2_pro_manager_save_v25') || SafeStorage.get('cs2_pro_manager_save_v24') || SafeStorage.get('cs2_pro_manager_save_v23') || SafeStorage.get('cs2_pro_manager_save_v22') || SafeStorage.get('cs2_pro_manager_save_v21') || SafeStorage.get('cs2_pro_manager_save_v20') || SafeStorage.get('cs2_pro_manager_save_v19') || SafeStorage.get('cs2_pro_manager_save_v18') || SafeStorage.get('cs2_pro_manager_save_v17') || SafeStorage.get('cs2_pro_manager_save_v16') || SafeStorage.get('cs2_pro_manager_save_v15') || SafeStorage.get('cs2_pro_manager_save_v14') || SafeStorage.get('cs2_pro_manager_save_v13') || SafeStorage.get('cs2_pro_manager_save_v12') || SafeStorage.get('cs2_pro_manager_save_v11') || SafeStorage.get('cs2_pro_manager_save_v10') || SafeStorage.get('cs2_pro_manager_save_v9') || SafeStorage.get('cs2_pro_manager_save_v8') || SafeStorage.get('cs2_pro_manager_save_v7') || SafeStorage.get('cs2_pro_manager_save_v6') || SafeStorage.get('cs2_pro_manager_save_v5') || SafeStorage.get('cs2_pro_manager_save_v4');
+  const raw = SafeStorage.get(SAVE_KEY) || SafeStorage.get('cs2_pro_manager_save_v45') || SafeStorage.get('cs2_pro_manager_save_v44') || SafeStorage.get('cs2_pro_manager_save_v43') || SafeStorage.get('cs2_pro_manager_save_v42') || SafeStorage.get('cs2_pro_manager_save_v41') || SafeStorage.get('cs2_pro_manager_save_v40') || SafeStorage.get('cs2_pro_manager_save_v39') || SafeStorage.get('cs2_pro_manager_save_v38') || SafeStorage.get('cs2_pro_manager_save_v37') || SafeStorage.get('cs2_pro_manager_save_v36') || SafeStorage.get('cs2_pro_manager_save_v35') || SafeStorage.get('cs2_pro_manager_save_v34') || SafeStorage.get('cs2_pro_manager_save_v33') || SafeStorage.get('cs2_pro_manager_save_v32') || SafeStorage.get('cs2_pro_manager_save_v31') || SafeStorage.get('cs2_pro_manager_save_v30') || SafeStorage.get('cs2_pro_manager_save_v29') || SafeStorage.get('cs2_pro_manager_save_v28') || SafeStorage.get('cs2_pro_manager_save_v27') || SafeStorage.get('cs2_pro_manager_save_v26') || SafeStorage.get('cs2_pro_manager_save_v25') || SafeStorage.get('cs2_pro_manager_save_v24') || SafeStorage.get('cs2_pro_manager_save_v23') || SafeStorage.get('cs2_pro_manager_save_v22') || SafeStorage.get('cs2_pro_manager_save_v21') || SafeStorage.get('cs2_pro_manager_save_v20') || SafeStorage.get('cs2_pro_manager_save_v19') || SafeStorage.get('cs2_pro_manager_save_v18') || SafeStorage.get('cs2_pro_manager_save_v17') || SafeStorage.get('cs2_pro_manager_save_v16') || SafeStorage.get('cs2_pro_manager_save_v15') || SafeStorage.get('cs2_pro_manager_save_v14') || SafeStorage.get('cs2_pro_manager_save_v13') || SafeStorage.get('cs2_pro_manager_save_v12') || SafeStorage.get('cs2_pro_manager_save_v11') || SafeStorage.get('cs2_pro_manager_save_v10') || SafeStorage.get('cs2_pro_manager_save_v9') || SafeStorage.get('cs2_pro_manager_save_v8') || SafeStorage.get('cs2_pro_manager_save_v7') || SafeStorage.get('cs2_pro_manager_save_v6') || SafeStorage.get('cs2_pro_manager_save_v5') || SafeStorage.get('cs2_pro_manager_save_v4');
   if (!raw) return false;
   try {
     const parsed = JSON.parse(raw);
@@ -5223,7 +5255,13 @@ function renderHomeTab(el) {
           <strong>💼 Proposta de Compra</strong>
           <span class="badge ${diffPct >= 0 ? 'badge-green' : 'badge-amber'}">${fmtMoneyFull(of.amount)} (${diffStr})</span>
         </div>
-        <p class="text-sm mt-6"><strong>${of.buyerName}</strong> enviou proposta oficial por <strong>${of.playerName}</strong>.</p>
+        ${(() => {
+          const pRole = of.playerRole || (pl ? pl.role : '');
+          const pOvr = of.playerOvr || (pl ? pl.ovr : null);
+          const roleBadge = pRole ? ` <span class="badge badge-blue">${pRole}</span>` : '';
+          const ovrBadge = pOvr != null ? ` <span class="ovr-pill ${getOvrTier(pOvr).cls}">OVR ${pOvr}</span>` : '';
+          return `<p class="text-sm mt-6"><strong>${of.buyerName}</strong> enviou proposta oficial por <strong>${of.playerName}</strong>${roleBadge}${ovrBadge}.</p>`;
+        })()}
         <div class="flex-between text-xs mt-6" style="background:#0d121e;padding:7px 9px;border-radius:8px">
           <span>Valor de Mercado: <strong>${fmtMoneyFull(mktVal)}</strong></span>
           <span>Oferta Oficial: <strong class="${diffCls}">${fmtMoneyFull(of.amount)} (${diffStr})</strong></span>
@@ -5273,7 +5311,7 @@ function renderHomeTab(el) {
       </div>`;
     } else if (!G.weekEvents.length) {
       const bcCost = getBootcampCost();
-      const mediaBonus = Math.max(15000, Math.round(getBaseWeeklySponsor() * 1.50));
+      const mediaBonus = getMediaDayBonus();
       const doneAction = G.prepActionDoneThisWeek;
       html += `<div class="card card-accent">
         <div class="flex-between mb-6 flex-wrap gap-6">
@@ -5287,7 +5325,7 @@ function renderHomeTab(el) {
         html += `<div style="display:grid;gap:8px">
           <div class="sub-card">
             <div class="flex-between gap-8 flex-wrap">
-              <div><strong>🏕️ Bootcamp Intensivo</strong><div class="text-xs text-muted mt-6">Dobra o XP de todos os treinos esta semana (2x) e dá +5% Química.</div></div>
+              <div><strong>🏕️ Bootcamp Intensivo</strong><div class="text-xs text-muted mt-6"><strong>2x XP</strong> nos treinos, <strong>+5% Química</strong>, <strong>congela o decay dos mapas</strong> e reduz custo de stamina (<strong>-6%</strong> geral / <strong>-4%</strong> mapas).</div></div>
               <button class="btn-purple btn-sm" onclick="doPrepBootcamp()">Iniciar (-${fmtMoney(bcCost)})</button>
             </div>
           </div>
@@ -5304,7 +5342,7 @@ function renderHomeTab(el) {
           </div>
           <div class="sub-card">
             <div class="flex-between gap-8 flex-wrap">
-              <div><strong>📸 Dia de Mídia / Campanha</strong><div class="text-xs text-muted mt-6">Cachê imediato (1.5x patrocínio, mín. $15k) + <strong>+20% patrocínio fixo por 4 sem.</strong> (-5% stamina).</div></div>
+              <div><strong>📸 Dia de Mídia / Campanha</strong><div class="text-xs text-muted mt-6">Cachê imediato por Tier (pisos $40k/$120k/$250k) + <strong>+35% patrocínio por 6 sem.</strong>, <strong>+5% Moral</strong>, <strong>+1 Rep.</strong> e <strong>+4% Confiança</strong> (-5% stamina).</div></div>
               <button class="btn-green btn-sm" onclick="doPrepMediaDay()">+${fmtMoney(mediaBonus)}</button>
             </div>
           </div>
@@ -5377,7 +5415,7 @@ function renderHomeTab(el) {
   const net = sponsor - payroll;
   html += `<div class="card">
     <div class="flex-between mb-6"><strong>Finanças Semanais</strong><span class="badge ${net >= 0 ? 'badge-green' : 'badge-amber'}">${net >= 0 ? '+' : ''}${fmtMoney(net)}/sem</span></div>
-    <div class="flex-between text-sm"><span class="text-muted">Patrocínios Fixos ${getBaseWeeklySponsor() >= getWeeklySponsorCap() ? `<span class="badge badge-amber" style="font-size:0.58rem;padding:1px 4px">Teto ${fmtMoney(getWeeklySponsorCap())}</span>` : ''} ${(G.mediaBoostWeeks || 0) > 0 ? `<span class="badge badge-green" style="font-size:0.58rem;padding:1px 4px">📸 +20% (${G.mediaBoostWeeks}s)</span>` : ''}</span><span class="text-green">+${fmtMoneyFull(sponsor)}</span></div>
+    <div class="flex-between text-sm"><span class="text-muted">Patrocínios Fixos ${getBaseWeeklySponsor() >= getWeeklySponsorCap() ? `<span class="badge badge-amber" style="font-size:0.58rem;padding:1px 4px">Teto ${fmtMoney(getWeeklySponsorCap())}</span>` : ''} ${(G.mediaBoostWeeks || 0) > 0 ? `<span class="badge badge-green" style="font-size:0.58rem;padding:1px 4px">📸 +35% (${G.mediaBoostWeeks}s)</span>` : ''}</span><span class="text-green">+${fmtMoneyFull(sponsor)}</span></div>
     <div class="flex-between text-sm mt-6"><span class="text-muted">Folha Salarial</span><span class="text-red">-${fmtMoneyFull(payroll)}</span></div>
     <button class="btn-purple btn-full mt-12" onclick="advanceWeek()">⏭ AVANÇAR PARA SEMANA ${G.week < 52 ? G.week + 1 : 1}</button>
   </div>`;
@@ -5458,18 +5496,21 @@ function advanceWeek() {
   wkFin.benchPayroll += wkBenchPay;
   wkFin.endCash = Math.round(G.cash);
 
-  // Map Pool Decay: sem tolerância — qualquer mapa sem uso na semana (idle >= 1) sofre decay, inclusive em semanas de preparação
+  // Map Pool Decay: sem tolerância — qualquer mapa sem uso na semana (idle >= 1) sofre decay (exceto se Bootcamp estiver ativo!)
   const aw = curAbsWeek();
   const wasBreak = isPlayerBreak(G.week);
+  const decayFrozen = Boolean(G.bootcampActiveThisWeek);
   let decayedMaps = [];
-  MAPS.forEach(m => {
-    const idle = aw - (G.mapLastPlayed[m] || 1);
-    if (idle >= 1) {
-      const loss = rand(2, 4);
-      G.mapPool[m] = clamp((G.mapPool[m] || 50) - loss, 20, 100);
-      decayedMaps.push(`${m} -${loss}%`);
-    }
-  });
+  if (!decayFrozen) {
+    MAPS.forEach(m => {
+      const idle = aw - (G.mapLastPlayed[m] || 1);
+      if (idle >= 1) {
+        const loss = rand(2, 4);
+        G.mapPool[m] = clamp((G.mapPool[m] || 50) - loss, 20, 100);
+        decayedMaps.push(`${m} -${loss}%`);
+      }
+    });
+  }
 
   // Queda de moral no banco de reservas (Gestor de Elenco reduz pela metade)
   G.bench.forEach(p => {
@@ -5574,7 +5615,8 @@ function advanceWeek() {
     const rawAmount = Math.round(mktVal * mult);
     const amount = Math.min(rawAmount, Math.max(5000, Math.round(buyer.cash * 0.85)));
     G.pendingOffers.push({
-      playerId: p.id, playerName: p.name, buyerId: buyer.id, buyerName: buyer.name,
+      playerId: p.id, playerName: p.name, playerRole: p.role, playerOvr: p.ovr,
+      buyerId: buyer.id, buyerName: buyer.name,
       amount, marketValue: mktVal, isUnprovenFA
     });
   });
@@ -5653,7 +5695,7 @@ function advanceWeek() {
   initWeekEvents();
   saveGame();
   renderCurrentTab();
-  showToast(`Semana ${G.week} iniciada!${decayedMaps.length ? ' Decay: ' + decayedMaps.slice(0,2).join(', ') : ''}${yrMsg}`);
+  showToast(`Semana ${G.week} iniciada!${decayFrozen ? ' 🏕️ Decay congelado!' : decayedMaps.length ? ' Decay: ' + decayedMaps.slice(0,2).join(', ') : ''}${yrMsg}`);
 }
 
 function acceptOffer(idx) {
@@ -6274,6 +6316,8 @@ function releasePlayer(id) {
 const MIN_TRAIN_STAMINA = 20;
 const COST_GENERAL_TRAIN = 8;
 const COST_MAP_TRAIN = 6;
+function getGeneralTrainCost() { return (G && G.bootcampActiveThisWeek) ? 6 : COST_GENERAL_TRAIN; }
+function getMapTrainCost() { return (G && G.bootcampActiveThisWeek) ? 4 : COST_MAP_TRAIN; }
 
 function getFirstTiredPlayer(players, cost) {
   return (players || []).find(p => (p.stamina - cost) < MIN_TRAIN_STAMINA) || null;
@@ -6287,9 +6331,11 @@ function renderTrainingTab(el) {
   const starters = getActiveStarters();
   const userOvr = getUserOvr();
 
+  const genCost = getGeneralTrainCost();
+  const mapCost = getMapTrainCost();
   const lowestPlayer = allPlayers.slice().sort((a, b) => a.stamina - b.stamina)[0];
-  const tiredGeneral = getFirstTiredPlayer(allPlayers, COST_GENERAL_TRAIN);
-  const tiredMap = getFirstTiredPlayer(starters, COST_MAP_TRAIN);
+  const tiredGeneral = getFirstTiredPlayer(allPlayers, genCost);
+  const tiredMap = getFirstTiredPlayer(starters, mapCost);
 
   const canGeneral = !inBreak && mode !== 'RESTED' && !tiredGeneral && allPlayers.length > 0;
   const canMap = !inBreak && mode !== 'RESTED' && !tiredMap && starters.length > 0;
@@ -6306,13 +6352,13 @@ function renderTrainingTab(el) {
     const pb = getPlayerBreakInfo(G.week);
     warnHtml = `<div class="train-warn-box" style="background:rgba(168,85,247,0.16);border-color:#a855f7;color:#e9d5ff">🏖️ <strong>${pb.label} (Sem ${pb.step}/${pb.total}):</strong> Elenco de férias! Todos os treinos (coletivo, mapas e individual) estão bloqueados até o fim do Player Break.</div>`;
   } else if (G.bootcampActiveThisWeek) {
-    warnHtml = `<div class="train-warn-box" style="background:rgba(56,189,248,0.14);border-color:#38bdf8;color:#bae6fd">🏕️ <strong>Bootcamp Intensivo Ativo!</strong> Todos os treinos coletivos e individuais desta semana rendem <strong>2x XP</strong>!</div>`;
+    warnHtml = `<div class="train-warn-box" style="background:rgba(56,189,248,0.14);border-color:#38bdf8;color:#bae6fd">🏕️ <strong>Bootcamp Intensivo Ativo!</strong> Treinos com <strong>2x XP</strong>, stamina reduzida (<strong>-${genCost}%</strong> geral / <strong>-${mapCost}%</strong> mapas) e <strong>decay de mapas congelado</strong> nesta semana!</div>`;
   } else if (mode === 'RESTED') {
     warnHtml = `<div class="train-warn-box" style="background:rgba(34,197,94,0.12);border-color:rgba(34,197,94,0.45);color:#86efac">🛌 Descanso coletivo aplicado esta semana. Treinos coletivos e de mapas estão bloqueados, mas o <strong>Treino Individual</strong> abaixo continua liberado!</div>`;
   } else if (tiredGeneral || tiredMap) {
     const msgs = [];
-    if (tiredGeneral) msgs.push(`<strong>${tiredGeneral.name}</strong> (${tiredGeneral.stamina}%) sem stamina para Mira/Táticas (mín. ${MIN_TRAIN_STAMINA + COST_GENERAL_TRAIN}%).`);
-    if (tiredMap) msgs.push(`<strong>${tiredMap.name}</strong> (${tiredMap.stamina}%) sem stamina para Mapas (mín. ${MIN_TRAIN_STAMINA + COST_MAP_TRAIN}%).`);
+    if (tiredGeneral) msgs.push(`<strong>${tiredGeneral.name}</strong> (${tiredGeneral.stamina}%) sem stamina para Mira/Táticas (mín. ${MIN_TRAIN_STAMINA + genCost}%).`);
+    if (tiredMap) msgs.push(`<strong>${tiredMap.name}</strong> (${tiredMap.stamina}%) sem stamina para Mapas (mín. ${MIN_TRAIN_STAMINA + mapCost}%).`);
     warnHtml = `<div class="train-warn-box">⚠️ ${msgs.join(' ')}</div>`;
   }
 
@@ -6324,11 +6370,11 @@ function renderTrainingTab(el) {
     <div class="train-compare-box">
       <div class="train-compare-item" style="border-left:3px solid #f59e0b">
         <strong style="color:#fbbf24">⚡ Treino Coletivo (55–75 XP base)</strong>
-        <div class="mt-6">Dá <strong>mais XP</strong> para todo o elenco de uma vez, porém consome <strong>-${COST_GENERAL_TRAIN}% stamina de todos</strong> e <strong>bloqueia o Descanso</strong> na semana.</div>
+        <div class="mt-6">Dá <strong>mais XP</strong> para todo o elenco de uma vez, porém consome <strong>-${genCost}% stamina de todos</strong> e <strong>bloqueia o Descanso</strong> na semana.</div>
       </div>
       <div class="train-compare-item" style="border-left:3px solid #38bdf8">
         <strong style="color:#7dd3fc">🎯 Treino Individual (30–45 XP base)</strong>
-        <div class="mt-6">Dá menos XP, mas foca no atributo escolhido, gasta <strong>-${COST_GENERAL_TRAIN}% stamina só daquele jogador</strong> e <strong>pode ser usado mesmo com o time em Descanso</strong>.</div>
+        <div class="mt-6">Dá menos XP, mas foca no atributo escolhido, gasta <strong>-${genCost}% stamina só daquele jogador</strong> e <strong>pode ser usado mesmo com o time em Descanso</strong>.</div>
       </div>
     </div>
     ${lowestPlayer ? `<div class="flex-between text-xs mt-8" style="background:#0d121e;padding:7px 10px;border-radius:8px">
@@ -6336,14 +6382,14 @@ function renderTrainingTab(el) {
       <strong>${lowestPlayer.name}: <span class="${lowestPlayer.stamina < 30 ? 'text-red' : lowestPlayer.stamina < 50 ? 'text-amber' : 'text-green'}">${lowestPlayer.stamina}%</span></strong>
     </div>` : ''}
     <div class="flex gap-8 mt-12 flex-wrap">
-      <button class="btn-orange" style="flex:1" ${!canGeneral ? 'disabled' : ''} onclick="doGeneralTrain('aim')">🎯 Mira (-${COST_GENERAL_TRAIN}%)</button>
-      <button class="btn-purple" style="flex:1" ${!canGeneral ? 'disabled' : ''} onclick="doGeneralTrain('tac')">🧠 Táticas (-${COST_GENERAL_TRAIN}%)</button>
+      <button class="btn-orange" style="flex:1" ${!canGeneral ? 'disabled' : ''} onclick="doGeneralTrain('aim')">🎯 Mira (-${genCost}%)</button>
+      <button class="btn-purple" style="flex:1" ${!canGeneral ? 'disabled' : ''} onclick="doGeneralTrain('tac')">🧠 Táticas (-${genCost}%)</button>
       <button class="btn-green" style="flex:1" ${!canRest ? 'disabled' : ''} onclick="doGeneralTrain('rest')">🛌 Descanso</button>
     </div>
     ${warnHtml}
   </div>`;
 
-  html += `<div class="card"><strong class="mb-8" style="display:block">Active Duty Map Pool (Treinar: +5% a +8% | +1% Química | -${COST_MAP_TRAIN}% Stamina)</strong>`;
+  html += `<div class="card"><strong class="mb-8" style="display:block">Active Duty Map Pool (Treinar: +5% a +8% | +1% Química | -${mapCost}% Stamina${G.bootcampActiveThisWeek ? ' | ❄️ Decay Congelado' : ''})</strong>`;
   MAPS.forEach(m => {
     const val = G.mapPool[m] || 50;
     const idle = aw - (G.mapLastPlayed[m] || 1);
@@ -6372,7 +6418,7 @@ function renderTrainingTab(el) {
     const isStarter = starters.some(s => s.id === p.id);
     const ageSt = getAgeStage(p.age);
     const noXpGrowth = ageSt.growthMult <= 0;
-    const canInd = !inBreak && !noXpGrowth && (p.stamina - COST_GENERAL_TRAIN) >= MIN_TRAIN_STAMINA;
+    const canInd = !inBreak && !noXpGrowth && (p.stamina - genCost) >= MIN_TRAIN_STAMINA;
     const stamCls = p.stamina < 30 ? 'text-red' : p.stamina < 55 ? 'text-amber' : 'text-green';
     const thresh = getXpThreshold(p.ovr);
     const xpCur = Math.round(p.xp || 0);
@@ -6429,7 +6475,8 @@ function doIndividualTrain(pid, attr) {
   if (getAgeStage(p.age).growthMult <= 0) {
     return showToast(`${p.name} não evolui mais XP (${getAgeStage(p.age).label}).`);
   }
-  if ((p.stamina - COST_GENERAL_TRAIN) < MIN_TRAIN_STAMINA) {
+  const genCost = getGeneralTrainCost();
+  if ((p.stamina - genCost) < MIN_TRAIN_STAMINA) {
     return showToast(`${p.name} (${p.stamina}%) está sem stamina suficiente.`);
   }
   const attrLabels = { aim: 'MIRA', gs: 'NOÇÃO', util: 'UTIL', clutch: 'CLUTCH' };
@@ -6438,7 +6485,7 @@ function doIndividualTrain(pid, attr) {
   }
   const bcMult = G.bootcampActiveThisWeek ? 2 : 1;
   const up = grantPlayerXP(p, rand(30, 45) * bcMult, attr, getUserOvr());
-  p.stamina = clamp(p.stamina - COST_GENERAL_TRAIN, 0, 100);
+  p.stamina = clamp(p.stamina - genCost, 0, 100);
   saveGame(); renderCurrentTab();
   showToast(up ? `Treino individual: ${p.name} evoluiu +1 ${attrLabels[up] || up.toUpperCase()}!` : `Treino individual concluído para ${p.name} (+XP em ${attrLabels[attr] || attr.toUpperCase()}).`);
 }
@@ -6458,7 +6505,8 @@ function doGeneralTrain(type) {
   }
 
   if (mode === 'RESTED') return showToast('Semana definida como Descanso — treinos bloqueados.');
-  const tired = getFirstTiredPlayer(all, COST_GENERAL_TRAIN);
+  const genCost = getGeneralTrainCost();
+  const tired = getFirstTiredPlayer(all, genCost);
   if (tired) return showToast(`${tired.name} (${tired.stamina}%) está sem stamina para este treino!`);
 
   let ups = [];
@@ -6467,7 +6515,7 @@ function doGeneralTrain(type) {
     const bcMult = G.bootcampActiveThisWeek ? 2 : 1;
     const up = grantPlayerXP(p, rand(55, 75) * bcMult, focus, getUserOvr());
     if (up) ups.push(`${p.name} (+1 ${up.toUpperCase()})`);
-    p.stamina = clamp(p.stamina - COST_GENERAL_TRAIN, 0, 100);
+    p.stamina = clamp(p.stamina - genCost, 0, 100);
   });
   G.weekTrainMode = 'TRAINED';
   saveGame(); renderCurrentTab();
@@ -6479,13 +6527,14 @@ function trainMap(mapName) {
   const mode = G.weekTrainMode || 'NONE';
   if (mode === 'RESTED') return showToast('Semana definida como Descanso — treinos bloqueados.');
   const starters = getActiveStarters();
-  const tired = getFirstTiredPlayer(starters, COST_MAP_TRAIN);
+  const mapCost = getMapTrainCost();
+  const tired = getFirstTiredPlayer(starters, mapCost);
   if (tired) return showToast(`${tired.name} (${tired.stamina}%) está sem stamina para treinar mapa!`);
 
   const gain = rand(5, 8);
   G.mapPool[mapName] = clamp((G.mapPool[mapName] || 50) + gain, 0, 100);
   G.mapLastPlayed[mapName] = curAbsWeek();
-  starters.forEach(p => p.stamina = clamp(p.stamina - COST_MAP_TRAIN, 0, 100));
+  starters.forEach(p => p.stamina = clamp(p.stamina - mapCost, 0, 100));
   // Treinar mapas aumenta +1% de química entre todos os titulares
   for (let i = 0; i < starters.length; i++) {
     for (let j = i + 1; j < starters.length; j++) {
